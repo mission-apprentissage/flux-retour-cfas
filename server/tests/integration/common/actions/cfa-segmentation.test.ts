@@ -87,11 +87,26 @@ const insererInvitation = (organisationId: ObjectId, created_at: Date, role?: II
     { bypassDocumentValidation: true }
   );
 
-const insererDemande = (organismeId: ObjectId, statut: StatutDemandeActivation, envoyee_at: Date) =>
+const insererDemande = (
+  organismeId: ObjectId,
+  statut: StatutDemandeActivation,
+  envoyee_at: Date | null,
+  overrides: Partial<IDemandeActivationCfa> = {}
+) =>
   demandesActivationCfaDb().insertOne(
-    testDoc<IDemandeActivationCfa>({ organisme_id: organismeId, statut, envoyee_at, email: "demande@cfa.fr" }),
+    testDoc<IDemandeActivationCfa>({
+      organisme_id: organismeId,
+      statut,
+      envoyee_at,
+      email: "demande@cfa.fr",
+      branche: "activation",
+      branche_envoyee: envoyee_at ? "activation" : null,
+      ...overrides,
+    }),
     { bypassDocumentValidation: true }
   );
+
+const REFUS = { branche: "refus", branche_envoyee: "refus" } as const;
 
 async function insererCollaboration(organismeId: ObjectId, accConjointAt: Date, overrides = {}) {
   const base = generateMissionLocaleEffectifFixture({
@@ -189,20 +204,49 @@ describe("loadCfaSegmentationFacts", () => {
       expect(faitsMembre.derniereInvitation).toEqual(date("2026-10-01T00:00:00.000Z"));
     });
 
-    it("retient une demande d'activation envoyée ou dont l'invitation a expiré, pas un échec d'envoi", async () => {
+    it("retient une demande d'activation non refusée, envoyée ou non, et ne date l'invitation que d'un envoi réel", async () => {
       const envoyee = await insererCfa();
       await insererDemande(envoyee.organisme._id, "envoyee", date("2026-10-05T00:00:00.000Z"));
       const expiree = await insererCfa();
       await insererDemande(expiree.organisme._id, "invitation_expiree", date("2026-10-06T00:00:00.000Z"));
       const echec = await insererCfa();
       await insererDemande(echec.organisme._id, "echec", date("2026-10-07T00:00:00.000Z"));
+      const pret = await insererCfa();
+      await insererDemande(pret.organisme._id, "pret", null);
 
       expect(await faitsDe(envoyee.organisme)).toMatchObject({
         contactAdmin: true,
         derniereInvitation: date("2026-10-05T00:00:00.000Z"),
       });
-      expect((await faitsDe(expiree.organisme)).contactAdmin).toBe(true);
-      expect(await faitsDe(echec.organisme)).toMatchObject({ contactAdmin: false, derniereInvitation: null });
+      expect(await faitsDe(expiree.organisme)).toMatchObject({
+        contactAdmin: true,
+        derniereInvitation: date("2026-10-06T00:00:00.000Z"),
+      });
+      expect(await faitsDe(echec.organisme)).toMatchObject({ contactAdmin: true, derniereInvitation: null });
+      expect(await faitsDe(pret.organisme)).toMatchObject({ contactAdmin: true, derniereInvitation: null });
+    });
+
+    it("écarte une demande refusée par la moulinette, même quand un mail de refus a été envoyé", async () => {
+      const refusee = await insererCfa();
+      await insererDemande(refusee.organisme._id, "pret", null, { branche: "refus", branche_envoyee: null });
+      const refuseeEtMailee = await insererCfa();
+      await insererDemande(refuseeEtMailee.organisme._id, "envoyee", date("2026-10-05T00:00:00.000Z"), REFUS);
+
+      expect(await faitsDe(refusee.organisme)).toMatchObject({ contactAdmin: false, derniereInvitation: null });
+      expect(await faitsDe(refuseeEtMailee.organisme)).toMatchObject({
+        contactAdmin: false,
+        derniereInvitation: null,
+      });
+    });
+
+    it("retient une demande refusée puis corrigée, sans compter le mail de refus comme une invitation", async () => {
+      const { organisme } = await insererCfa();
+      await insererDemande(organisme._id, "envoyee", date("2026-10-05T00:00:00.000Z"), {
+        branche: "activation",
+        branche_envoyee: "refus",
+      });
+
+      expect(await faitsDe(organisme)).toMatchObject({ contactAdmin: true, derniereInvitation: null });
     });
   });
 
@@ -451,12 +495,21 @@ describe("loadCfaContactsAdmin", () => {
     ]);
   });
 
-  it("écarte les membres, les comptes non confirmés, les invitations de membre et les demandes en échec", async () => {
+  it("retient les demandes non refusées même non envoyées ou en échec", async () => {
+    const { organisme } = await insererCfa();
+    await insererDemande(organisme._id, "pret", null, { email: "pret@cfa.fr" });
+    await insererDemande(organisme._id, "echec", date("2026-10-07T00:00:00.000Z"), { email: "echec@cfa.fr" });
+
+    expect(await contactsDe(organisme)).toEqual(["echec@cfa.fr", "pret@cfa.fr"]);
+  });
+
+  it("écarte les membres, les comptes non confirmés, les invitations de membre et les demandes refusées", async () => {
     const { organisme, organisationId } = await insererCfa();
     await insererUtilisateur(organisationId, { email: "membre@cfa.fr", organisation_role: "member" });
     await insererUtilisateur(organisationId, { email: "attente@cfa.fr", account_status: "PENDING_EMAIL_VALIDATION" });
     await insererInvitation(organisationId, date("2026-10-01T00:00:00.000Z"), "member");
-    await insererDemande(organisme._id, "echec", date("2026-10-07T00:00:00.000Z"));
+    await insererDemande(organisme._id, "envoyee", date("2026-10-07T00:00:00.000Z"), REFUS);
+    await insererDemande(organisme._id, "pret", null, { branche: "refus", branche_envoyee: null, email: "r@cfa.fr" });
 
     expect(await contactsDe(organisme)).toBeUndefined();
   });
