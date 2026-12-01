@@ -38,6 +38,7 @@ import {
   listCfaCollaborationsParMl,
 } from "@/common/actions/cfa/cfa-collaborations.actions";
 import { getCfaFiche, getCfaMembres } from "@/common/actions/cfa/cfa-fiche.actions";
+import { getCfaDeploiementStats } from "@/common/actions/cfa/cfa-segmentation.actions";
 import {
   type CfaEtablissementsFilters,
   exportCfaEtablissements,
@@ -141,6 +142,11 @@ const traitementMlQuery = z.object({
   departements: zCsvList,
   utilise_service: zBooleanStringSchema.optional(),
   engagee: zBooleanStringSchema.optional(),
+});
+const cfaDeploiementQuery = z.object({
+  region: z.string().optional(),
+  departement: z.string().optional(),
+  national: zBooleanStringSchema.optional(),
 });
 const cfaEtablissementsExportQuery = z.object({
   region: z.string().optional(),
@@ -328,6 +334,11 @@ export default () => {
     "/stats/cfa/adoption",
     validateRequestMiddleware({ query: syntheseQuery }),
     returnResult(getCfaAdoptionRoute)
+  );
+  router.get(
+    "/stats/cfa/deploiement",
+    validateRequestMiddleware({ query: cfaDeploiementQuery }),
+    returnResult(getCfaDeploiementRoute)
   );
   router.get(
     "/stats/cfa/etablissements",
@@ -717,6 +728,9 @@ const getCfaAdoptionRoute: IndicateursHandler<z.infer<typeof syntheseQuery>> = a
 
   return await getCfaAdoptionStats(req.query.period || "30days", scope.territoire);
 };
+
+const getCfaDeploiementRoute: IndicateursHandler<z.infer<typeof cfaDeploiementQuery>> = async (req, { locals }) =>
+  getCfaDeploiementStats(resolveTerritoire(req.query, locals.regions));
 
 const buildCfaEtablissementsFilters = (
   query: z.infer<typeof cfaEtablissementsExportQuery>,
