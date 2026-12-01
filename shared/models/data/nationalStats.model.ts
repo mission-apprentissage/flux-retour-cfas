@@ -437,6 +437,10 @@ const zCfaEtablissement = z.object({
 
 export type ICfaEtablissement = z.output<typeof zCfaEtablissement>;
 
+const zCfaEtablissementExport = zCfaEtablissement.extend({ compatible_collab: z.boolean() });
+
+export type ICfaEtablissementExport = z.output<typeof zCfaEtablissementExport>;
+
 export interface ICfaEtablissementsResponse {
   data: ICfaEtablissement[];
   pagination: { page: number; limit: number; total: number; totalPages: number };
