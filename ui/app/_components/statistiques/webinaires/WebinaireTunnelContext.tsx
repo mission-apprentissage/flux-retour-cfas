@@ -1,6 +1,6 @@
 "use client";
 
-import { createContext, type ReactNode, useContext, useEffect, useState } from "react";
+import { createContext, type ReactNode, useCallback, useContext, useEffect, useState } from "react";
 import type { WebinaireModele } from "shared/constants/webinaires";
 
 import {
@@ -10,11 +10,17 @@ import {
   lireDepartTunnelWebinaire,
   modeleDepuisListe,
 } from "./depart";
+import { INFOS_VIDES, type InfosWebinaire } from "./infos";
 
 interface WebinaireTunnelValeur {
   depart: DepartTunnelWebinaire;
   modele: WebinaireModele | null;
   choisirModele: (modele: WebinaireModele) => void;
+  infos: InfosWebinaire;
+  modifierInfos: (modifications: Partial<InfosWebinaire>) => void;
+  /** Titre saisi par l'organisateur ; `null` tant qu'il n'y a pas touché, le titre suit alors le modèle choisi. */
+  titreSaisi: string | null;
+  saisirTitre: (titre: string) => void;
 }
 
 const WebinaireTunnelContext = createContext<WebinaireTunnelValeur | null>(null);
@@ -26,11 +32,19 @@ const WebinaireTunnelContext = createContext<WebinaireTunnelValeur | null>(null)
 export function WebinaireTunnelProvider({ children }: { children: ReactNode }) {
   const [depart] = useState(() => lireDepartTunnelWebinaire() ?? DEPART_VIDE);
   const [modele, choisirModele] = useState<WebinaireModele | null>(() => modeleDepuisListe(depart.liste));
+  const [infos, setInfos] = useState<InfosWebinaire>(INFOS_VIDES);
+  const [titreSaisi, saisirTitre] = useState<string | null>(null);
+  const modifierInfos = useCallback(
+    (modifications: Partial<InfosWebinaire>) => setInfos((courantes) => ({ ...courantes, ...modifications })),
+    []
+  );
 
   useEffect(() => effacerDepartTunnelWebinaire(), []);
 
   return (
-    <WebinaireTunnelContext.Provider value={{ depart, modele, choisirModele }}>
+    <WebinaireTunnelContext.Provider
+      value={{ depart, modele, choisirModele, infos, modifierInfos, titreSaisi, saisirTitre }}
+    >
       {children}
     </WebinaireTunnelContext.Provider>
   );
