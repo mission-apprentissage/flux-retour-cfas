@@ -52,6 +52,7 @@ import organismesV2ModelDescriptor, { IOrganismeV2 } from "shared/models/data/v2
 import personV2ModelDescriptor, { IPersonV2 } from "shared/models/data/v2/person.v2.model";
 import transmissionV2Descriptor, { ITransmissionV2 } from "shared/models/data/v2/transmission.v2.model";
 import voeuxAffelnetDescriptor, { IVoeuAffelnet } from "shared/models/data/voeuxAffelnet.model";
+import webinairesModelDescriptor, { IWebinaire } from "shared/models/data/webinaires.model";
 
 import { getDbCollection } from "@/common/mongodb";
 
@@ -93,6 +94,7 @@ export const modelDescriptors = [
   romeSecteurActivitesDescriptor,
   sipaUsersModelDescriptor,
   communesVoiesModelDescriptor,
+  webinairesModelDescriptor,
 ];
 
 export const formationsCatalogueDb = () =>
@@ -102,6 +104,7 @@ export const jwtSessionsDb = () => getDbCollection<IJwtSession>(JwtSessionsModel
 export const sipaUsersDb = () => getDbCollection<ISipaUser>(sipaUsersModelDescriptor.collectionName);
 export const organismesDb = () => getDbCollection<IOrganisme>(OrganismesModelDescriptor.collectionName);
 export const invitationsDb = () => getDbCollection<IInvitation>(invitationsModelDescriptor.collectionName);
+export const webinairesDb = () => getDbCollection<IWebinaire>(webinairesModelDescriptor.collectionName);
 export const demandesActivationCfaDb = () =>
   getDbCollection<IDemandeActivationCfa>(demandesActivationCfaModelDescriptor.collectionName);
 export const invitationsArchiveDb = () =>

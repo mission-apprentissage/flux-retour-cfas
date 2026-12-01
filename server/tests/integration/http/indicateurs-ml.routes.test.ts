@@ -19,6 +19,7 @@ import {
   regionsDb,
   telechargementListesNominativesLogsDb,
   usersMigrationDb,
+  webinairesDb,
 } from "@/common/model/collections";
 import { useMongo } from "@tests/jest/setupMongo";
 import { useNock } from "@tests/jest/setupNock";
@@ -1648,6 +1649,110 @@ describe("Indicateurs ML routes (territoriales)", () => {
       const exportAdmin = await requestAsOrganisation(ADMIN, "get", `${BASE}/export?sort_by=nom&sort_order=asc`);
       expect(exportAdmin.status).toBe(200);
       expect(noms({ data: exportAdmin.data })).toEqual(["Alpha", "Beta", "Delta", "Gamma"]);
+    });
+  });
+
+  describe("webinaires à venir", () => {
+    const JOUR = 24 * 60 * 60 * 1000;
+    const ORGANISATEUR_ORGANISATION = new ObjectId();
+    const ORGANISATEUR = new ObjectId();
+
+    const insererWebinaire = (overrides: Record<string, unknown>) =>
+      webinairesDb().insertOne(
+        {
+          _id: new ObjectId(),
+          titre: "Webinaire de test",
+          modele: "sans_modele",
+          date_debut: new Date(Date.now() + 7 * JOUR),
+          date_fin: new Date(Date.now() + 7 * JOUR + 3600000),
+          lien_visio: "https://visio.example.fr/salle",
+          territoire: { region: "11", departement: "75" },
+          organisateur: { user_id: ORGANISATEUR, organisation_id: ORGANISATEUR_ORGANISATION },
+          cfa_invites: [],
+          created_at: new Date(),
+          updated_at: new Date(),
+          ...overrides,
+        } as never,
+        { bypassDocumentValidation: true }
+      );
+
+    beforeEach(async () => {
+      await organisationsDb().insertOne(
+        { _id: ORGANISATEUR_ORGANISATION, type: "DDETS", code_departement: "75" } as never,
+        { bypassDocumentValidation: true }
+      );
+      await usersMigrationDb().insertOne(
+        { _id: ORGANISATEUR, organisation_id: ORGANISATEUR_ORGANISATION, prenom: "alexandra", nom: "Durand" } as never,
+        { bypassDocumentValidation: true }
+      );
+      await organismesDb().insertMany(
+        [CFA_A, CFA_B].map((id, index) => ({
+          _id: id,
+          created_at: new Date(),
+          updated_at: new Date(),
+          siret: id.toString().slice(0, 14),
+          adresse: index === 0 ? { region: "11", departement: "75" } : { region: "84", departement: "69" },
+          est_dans_le_referentiel: "present",
+          enseigne: index === 0 ? "Alpha" : "Beta",
+          formations_count: 1,
+        })) as never[],
+        { bypassDocumentValidation: true }
+      );
+      await insererWebinaire({
+        cfa_invites: [{ organisme_id: CFA_A, invite_at: new Date() }],
+      });
+      await insererWebinaire({
+        territoire: { region: "84", departement: "69" },
+        cfa_invites: [{ organisme_id: CFA_B, invite_at: new Date() }],
+      });
+      await insererWebinaire({
+        date_debut: new Date(Date.now() - JOUR),
+        cfa_invites: [{ organisme_id: CFA_B, invite_at: new Date() }],
+      });
+    });
+
+    describe("dans la liste des établissements", () => {
+      const BASE =
+        "/api/v1/organisation/indicateurs-ml/stats/cfa/etablissements?national=true&sort_by=nom&sort_order=asc";
+      const webinairesParNom = (response: {
+        data: { data: Array<{ nom: string; webinaires_a_venir: Array<Record<string, unknown>> }> };
+      }) => Object.fromEntries(response.data.data.map((row) => [row.nom, row.webinaires_a_venir]));
+
+      it.each([
+        ["l'admin", ADMIN],
+        ["la DREETS", DREETS_IDF],
+        ["la DDETS", DDETS_PARIS],
+      ])("montre à %s les webinaires à venir de chaque CFA, avec organisateur et organisation", async (_, profil) => {
+        const parNom = webinairesParNom(await requestAsOrganisation(profil, "get", BASE));
+
+        expect(parNom.Alpha).toEqual([
+          expect.objectContaining({ organisateur: "Alexandra.D", organisation: expect.stringMatching(/^DDETS /) }),
+        ]);
+        expect(parNom.Beta).toHaveLength(1);
+      });
+
+      it("ne montre rien à l'ARML", async () => {
+        const response = await requestAsOrganisation(ARML_IDF, "get", BASE);
+
+        expect(response.status).toBe(200);
+        expect(Object.values(webinairesParNom(response)).every((webinaires) => webinaires.length === 0)).toBe(true);
+      });
+    });
+
+    describe("GET /webinaires/a-venir/count", () => {
+      const COUNT = "/api/v1/organisation/indicateurs-ml/webinaires/a-venir/count";
+
+      it("compte les webinaires à venir du périmètre", async () => {
+        expect((await requestAsOrganisation(ADMIN, "get", `${COUNT}?national=true`)).data).toEqual({ count: 2 });
+        expect((await requestAsOrganisation(ADMIN, "get", `${COUNT}?region=84`)).data).toEqual({ count: 1 });
+        expect((await requestAsOrganisation(DREETS_IDF, "get", COUNT)).data).toEqual({ count: 1 });
+        expect((await requestAsOrganisation(DDETS_PARIS, "get", `${COUNT}?departement=75`)).data).toEqual({ count: 1 });
+        expect((await requestAsOrganisation(DDETS_PARIS, "get", `${COUNT}?departement=77`)).data).toEqual({ count: 0 });
+      });
+
+      it("refuse l'ARML", async () => {
+        expect((await requestAsOrganisation(ARML_IDF, "get", COUNT)).status).toBe(403);
+      });
     });
   });
 

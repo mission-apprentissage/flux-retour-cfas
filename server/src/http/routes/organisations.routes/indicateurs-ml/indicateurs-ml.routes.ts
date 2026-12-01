@@ -72,6 +72,7 @@ import { getOrganisationOrganismeByOrganismeId } from "@/common/actions/organisa
 import { rechercherEtablissements } from "@/common/actions/recherche/recherche-etablissements.actions";
 import { createSession } from "@/common/actions/sessions.actions";
 import { createTelechargementListeNomLog } from "@/common/actions/telechargementListeNomLogs.actions";
+import { countWebinairesAVenir, listWebinairesAVenirParCfa } from "@/common/actions/webinaires/webinaires.actions";
 import { organisationsDb, organismesDb } from "@/common/model/collections";
 import type { AuthContext } from "@/common/model/internal/AuthContext";
 import { responseWithCookie } from "@/common/utils/httpUtils";
@@ -350,6 +351,11 @@ export default () => {
     "/stats/cfa/etablissements/export",
     validateRequestMiddleware({ query: cfaEtablissementsExportQuery }),
     returnResult(getCfaEtablissementsExportRoute)
+  );
+  router.get(
+    "/webinaires/a-venir/count",
+    validateRequestMiddleware({ query: cfaTerritoireQuery }),
+    returnResult(getWebinairesAVenirCountRoute)
   );
   router.get(
     "/stats/cfa/invites-sans-collab",
@@ -756,9 +762,13 @@ const getCfaEtablissementsRoute: IndicateursHandler<z.infer<typeof cfaEtablissem
 ) => {
   const { page, limit } = req.query;
   const rows = await findCfaEtablissements(req.query, locals.regions);
+  const pageRows = rows.slice((page - 1) * limit, page * limit);
+  const webinaires = peutOrganiserWebinaire(locals)
+    ? await listWebinairesAVenirParCfa(pageRows.map((row) => new ObjectId(row.id)))
+    : new Map();
 
   return {
-    data: rows.slice((page - 1) * limit, page * limit),
+    data: pageRows.map((row) => ({ ...row, webinaires_a_venir: webinaires.get(row.id) ?? [] })),
     pagination: { page, limit, total: rows.length, totalPages: Math.ceil(rows.length / limit) },
   };
 };
@@ -784,6 +794,22 @@ const getCfaEtablissementsExportRoute: IndicateursHandler<z.infer<typeof cfaEtab
       contacts_admin: idsVisibles.has(row.id) ? (contacts.get(row.id) ?? []) : null,
     })),
   };
+};
+
+/** Organiser un webinaire et voir ceux déjà programmés : l'administrateur, la DREETS et la DDETS, jamais l'ARML. */
+const peutOrganiserWebinaire = ({ organisation }: IndicateursMlLocals) =>
+  [ORGANISATION_TYPE.ADMINISTRATEUR, ORGANISATION_TYPE.DREETS, ORGANISATION_TYPE.DDETS].some(
+    (type) => type === organisation.type
+  );
+
+const getWebinairesAVenirCountRoute: IndicateursHandler<z.infer<typeof cfaTerritoireQuery>> = async (
+  req,
+  { locals }
+) => {
+  if (!peutOrganiserWebinaire(locals)) {
+    throw Boom.forbidden("Accès non autorisé aux webinaires");
+  }
+  return { count: await countWebinairesAVenir(resolveTerritoire(req.query, locals.regions)) };
 };
 
 const cfaInvitesOptions = (query: TerritoireQuery, userRegions: string[]) => ({

@@ -23422,3 +23422,129 @@ exports[`validation-schema > should create validation schema for voeuxAffelnet >
   ],
 }
 `;
+
+exports[`validation-schema > should create validation schema for webinaires > webinaires 1`] = `
+{
+  "additionalProperties": false,
+  "bsonType": "object",
+  "properties": {
+    "_id": {
+      "bsonType": "objectId",
+    },
+    "cfa_invites": {
+      "bsonType": "array",
+      "description": "CFA invités au webinaire",
+      "items": {
+        "additionalProperties": false,
+        "bsonType": "object",
+        "properties": {
+          "invite_at": {
+            "bsonType": "date",
+            "description": "Date d'envoi de l'invitation",
+          },
+          "organisme_id": {
+            "bsonType": "objectId",
+            "description": "CFA invité",
+          },
+        },
+        "required": [
+          "organisme_id",
+          "invite_at",
+        ],
+      },
+    },
+    "created_at": {
+      "bsonType": "date",
+    },
+    "date_debut": {
+      "bsonType": "date",
+      "description": "Début du webinaire",
+    },
+    "date_fin": {
+      "bsonType": "date",
+      "description": "Fin du webinaire",
+    },
+    "lien_visio": {
+      "bsonType": "string",
+      "description": "Lien de la salle de visioconférence",
+    },
+    "modele": {
+      "bsonType": "string",
+      "description": "Modèle de webinaire choisi par l'organisateur",
+      "enum": [
+        "inviter_nouveaux_cfa",
+        "mobiliser_premiere_collaboration",
+        "relancer_cfa_peu_actifs",
+        "sans_modele",
+      ],
+    },
+    "organisateur": {
+      "additionalProperties": false,
+      "bsonType": "object",
+      "description": "Agent qui a créé le webinaire",
+      "properties": {
+        "organisation_id": {
+          "bsonType": "objectId",
+          "description": "Organisation de l'organisateur",
+        },
+        "user_id": {
+          "bsonType": "objectId",
+          "description": "Utilisateur qui organise le webinaire",
+        },
+      },
+      "required": [
+        "user_id",
+        "organisation_id",
+      ],
+    },
+    "territoire": {
+      "additionalProperties": false,
+      "bsonType": "object",
+      "description": "Territoire du webinaire : celui de la DREETS ou de la DDETS organisatrice",
+      "properties": {
+        "departement": {
+          "bsonType": [
+            "string",
+            "null",
+          ],
+          "description": "Code département du territoire de l'organisateur",
+        },
+        "region": {
+          "bsonType": [
+            "string",
+            "null",
+          ],
+          "description": "Code région du territoire de l'organisateur",
+        },
+      },
+    },
+    "titre": {
+      "bsonType": "string",
+      "description": "Titre du webinaire, repris dans l'invitation",
+    },
+    "updated_at": {
+      "bsonType": "date",
+    },
+    "visio_room_id": {
+      "bsonType": [
+        "string",
+        "null",
+      ],
+      "description": "Identifiant de la salle créée par l'API Visio",
+    },
+  },
+  "required": [
+    "_id",
+    "titre",
+    "modele",
+    "date_debut",
+    "date_fin",
+    "lien_visio",
+    "territoire",
+    "organisateur",
+    "cfa_invites",
+    "created_at",
+    "updated_at",
+  ],
+}
+`;

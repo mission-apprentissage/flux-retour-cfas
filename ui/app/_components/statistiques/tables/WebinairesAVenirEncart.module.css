@@ -1,0 +1,71 @@
+.encart {
+  width: 100%;
+  margin: 4px 0;
+  font-size: 12px;
+  line-height: 20px;
+  color: var(--text-default-info);
+  background-color: var(--background-contrast-info);
+}
+
+.titre {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+  padding: 4px 6px;
+  font: inherit;
+  font-weight: 700;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+  background-color: var(--background-contrast-info);
+  border: 0;
+
+  /* Teintes de survol et de clic du DSFR : sans elles, le bouton passe au gris. */
+  --hover-tint: var(--background-contrast-info-hover);
+  --active-tint: var(--background-contrast-info-active);
+}
+
+.texte {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.encart .icone::before {
+  --icon-size: 14px;
+}
+
+.liste {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 4px 6px;
+  margin: 0;
+  list-style: none;
+}
+
+.ligne {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 8px;
+  padding: 0;
+}
+
+.organisation {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  align-items: center;
+}
+
+.souligne {
+  text-decoration: underline;
+  text-decoration-thickness: from-font;
+  text-underline-position: from-font;
+}
+
+.date {
+  font-weight: 700;
+}
