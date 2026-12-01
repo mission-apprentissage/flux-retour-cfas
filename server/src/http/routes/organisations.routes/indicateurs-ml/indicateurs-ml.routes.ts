@@ -13,6 +13,7 @@ import {
   ML_ALERTE_LISTE_SORT_BY,
   ML_ALERTE_LISTE_TYPES,
   zCfaEtablissementsSortBy,
+  zCfaListe,
   zCfaInjoignablesSortBy,
   zStatsPeriod,
   zStatsSegment,
@@ -157,6 +158,7 @@ const cfaEtablissementsExportQuery = z.object({
   utilisateur: zBooleanStringSchema.optional(),
   qualiopi: zBooleanStringSchema.optional(),
   collab_active: zBooleanStringSchema.optional(),
+  liste: zCfaListe.optional(),
   sort_by: zCfaEtablissementsSortBy.default("activite"),
   sort_order: z.enum(["asc", "desc"]).default("desc"),
 });
@@ -729,7 +731,7 @@ const getCfaDeploiementRoute: IndicateursHandler<z.infer<typeof cfaTerritoireQue
   getCfaDeploiementStats(resolveTerritoire(req.query, locals.regions));
 
 const findCfaEtablissements = (query: z.infer<typeof cfaEtablissementsExportQuery>, userRegions: string[]) => {
-  const { departements, search, natures, utilisateur, qualiopi, collab_active, sort_by, sort_order } = query;
+  const { departements, search, natures, utilisateur, qualiopi, collab_active, liste, sort_by, sort_order } = query;
 
   assertDepartementsConnus(departements);
   const territoire = resolveTerritoire(query, userRegions);
@@ -742,6 +744,7 @@ const findCfaEtablissements = (query: z.infer<typeof cfaEtablissementsExportQuer
     utilisateur,
     qualiopi,
     collabActive: collab_active,
+    liste,
     sortBy: sort_by,
     sortOrder: sort_order,
   });

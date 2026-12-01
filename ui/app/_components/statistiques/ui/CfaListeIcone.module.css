@@ -1,0 +1,42 @@
+.icone {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  font-size: 16px;
+}
+
+.icone::before {
+  --icon-size: 1rem;
+}
+
+.grande {
+  width: 40px;
+  height: 40px;
+}
+
+.grande::before {
+  --icon-size: 1.5rem;
+}
+
+.a_acquerir {
+  color: var(--text-action-high-blue-france);
+  background-color: var(--background-contrast-info);
+}
+
+.a_mobiliser {
+  color: var(--text-default-success);
+  background-color: var(--background-contrast-success);
+}
+
+.a_completer {
+  color: var(--text-default-error);
+  background-color: var(--background-contrast-error);
+}
+
+.a_relancer {
+  color: var(--text-default-grey);
+  background-color: var(--background-contrast-grey);
+}

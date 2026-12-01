@@ -5,6 +5,7 @@ import type { IDemandeActivationCfa, StatutDemandeActivation } from "shared/mode
 import type { IEffectif } from "shared/models/data/effectifs.model";
 import type { IInvitation } from "shared/models/data/invitations.model";
 import type { IMissionLocaleCfaInvitation } from "shared/models/data/missionLocaleCfaInvitations.model";
+import type { CfaListe } from "shared/models/data/nationalStats.model";
 import type { IOrganisme } from "shared/models/data/organismes.model";
 import type { IUsersMigration } from "shared/models/data/usersMigration.model";
 import { generateMissionLocaleEffectifFixture } from "shared/models/fixtures/missionLocaleEffectif.fixture";
@@ -537,6 +538,36 @@ describe("listCfaEtablissements", () => {
 
     expect(nomsDe(await lister(), organismes)).toEqual(["Récent", "Ancien", "Aucune"]);
     expect(nomsDe(await lister({ sortOrder: "asc" }), organismes)).toEqual(["Ancien", "Récent", "Aucune"]);
+  });
+
+  it("restreint aux CFA d'une liste de déploiement, avec autant de lignes que la carte correspondante", async () => {
+    const organismes: IOrganisme[] = [];
+    const creer = async (enseigne: string, eligible = true) => {
+      const cfa = await insererCfa({ enseigne }, { eligible });
+      organismes.push(cfa.organisme);
+      return cfa;
+    };
+    const aAcquerir = await creer("À acquérir");
+    await insererUtilisateur(aAcquerir.organisationId, { last_connection: date("2026-08-01T00:00:00.000Z") });
+    const aMobiliser = await creer("À mobiliser");
+    await insererUtilisateur(aMobiliser.organisationId, { last_connection: date("2026-10-15T00:00:00.000Z") });
+    await creer("À compléter");
+    const aRelancer = await creer("À relancer");
+    await insererInvitation(aRelancer.organisationId, date("2026-09-01T00:00:00.000Z"));
+    await creer("Inéligible", false);
+
+    const stats = await getCfaDeploiementStats({ regions: ["75"] });
+    const noms = async (liste: CfaListe) => {
+      const rows = await lister({ liste, sortBy: "nom", sortOrder: "asc" });
+      expect(rows).toHaveLength(stats[liste]);
+      return nomsDe(rows, organismes);
+    };
+
+    expect(await noms("a_acquerir")).toEqual(["À acquérir", "À relancer"]);
+    expect(await noms("a_mobiliser")).toEqual(["À mobiliser"]);
+    expect(await noms("a_completer")).toEqual(["À compléter"]);
+    expect(await noms("a_relancer")).toEqual(["À relancer"]);
+    expect(await lister()).toHaveLength(5);
   });
 
   it("trie par éligibilité : oui, à compléter, puis non", async () => {
