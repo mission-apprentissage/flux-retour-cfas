@@ -21,39 +21,6 @@
   border-left: 1px solid var(--border-default-grey);
 }
 
-.icone {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 32px;
-  height: 32px;
-  font-size: 16px;
-}
-
-.icone::before {
-  --icon-size: 1rem;
-}
-
-.acquerir {
-  color: var(--text-action-high-blue-france);
-  background-color: var(--background-contrast-info);
-}
-
-.mobiliser {
-  color: var(--text-default-success);
-  background-color: var(--background-contrast-success);
-}
-
-.completer {
-  color: var(--text-default-error);
-  background-color: var(--background-contrast-error);
-}
-
-.relancer {
-  color: var(--text-default-grey);
-  background-color: var(--background-contrast-grey);
-}
-
 .titre {
   min-height: 48px;
   margin: 0;
@@ -75,4 +42,10 @@
   font-size: 12px;
   line-height: 20px;
   color: var(--text-mention-grey);
+}
+
+.lien {
+  align-self: flex-start;
+  margin-top: auto;
+  padding-top: 8px;
 }

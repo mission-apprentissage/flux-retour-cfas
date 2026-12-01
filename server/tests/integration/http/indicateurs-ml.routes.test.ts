@@ -1498,6 +1498,12 @@ describe("Indicateurs ML routes (territoriales)", () => {
       });
     });
 
+    it("Refuse une liste de déploiement inconnue", async () => {
+      const response = await requestAsOrganisation(DREETS_IDF, "get", `${BASE}?liste=inconnue`);
+
+      expect(response.status).toBe(400);
+    });
+
     it("Retient la dernière activité enregistrée du CFA plutôt que la dernière connexion", async () => {
       const activite = new Date("2025-02-03T00:00:00.000Z");
       await organisationsDb().updateOne(
@@ -1524,6 +1530,8 @@ describe("Indicateurs ML routes (territoriales)", () => {
       ["departement=69", ["Delta"]],
       ["search=0771", ["Alpha"]],
       ["search=melun", ["Alpha"]],
+      ["liste=a_completer", []],
+      ["liste=a_acquerir", []],
       ["sort_by=nom&sort_order=asc", ["Alpha", "Beta", "Gamma"]],
       ["sort_by=activite&sort_order=asc", ["Beta", "Alpha", "Gamma"]],
     ])("Filtre et trie : %s", async (query, expected) => {

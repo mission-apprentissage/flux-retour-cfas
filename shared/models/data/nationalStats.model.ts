@@ -419,7 +419,8 @@ const zCfaAdoptionStats = z.object({
 export type ICfaAdoptionStats = z.output<typeof zCfaAdoptionStats>;
 
 const CFA_LISTES = ["a_acquerir", "a_mobiliser", "a_completer", "a_relancer"] as const;
-export type CfaListe = (typeof CFA_LISTES)[number];
+export const zCfaListe = z.enum(CFA_LISTES);
+export type CfaListe = z.output<typeof zCfaListe>;
 
 const zCfaDeploiementStats = z.object({
   a_acquerir: z.number(),

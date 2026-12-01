@@ -4,6 +4,7 @@ import type { CfaEligibilite, ICfaEtablissementExport } from "shared/models/data
 import { cfaEtablissementsContactsExportColumn, cfaEtablissementsExportColumns } from "@/common/exports";
 import { _get } from "@/common/httpClient";
 
+import { cfaListeDefinition } from "../cfaListes";
 import { NATURE_LABELS } from "../constants";
 
 import { INDICATEURS_ML_BASE } from "./statsRoutes";
@@ -16,7 +17,7 @@ const ELIGIBILITE_LABELS: Record<CfaEligibilite, string> = { oui: "Oui", non: "N
 
 export function useCfaEtablissementsExport(params: CfaEtablissementsParams) {
   return useStatsXlsxExport(
-    "Etablissements-de-formation",
+    params.liste ? `CFA-${cfaListeDefinition(params.liste).slug}` : "Etablissements-de-formation",
     (rows) =>
       rows.some((row) => row.contacts_admin !== null)
         ? [...cfaEtablissementsExportColumns, cfaEtablissementsContactsExportColumn]

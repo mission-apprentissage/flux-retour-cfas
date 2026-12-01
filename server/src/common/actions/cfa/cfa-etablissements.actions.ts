@@ -2,6 +2,7 @@ import type { Document } from "mongodb";
 import type {
   CfaEligibilite,
   CfaEtablissementsSortBy,
+  CfaListe,
   ICfaEtablissement,
 } from "shared/models/data/nationalStats.model";
 
@@ -21,6 +22,8 @@ export interface CfaEtablissementsFilters extends CfaTerritoire {
   utilisateur?: boolean;
   qualiopi?: boolean;
   collabActive?: boolean;
+  /** Liste de déploiement (à acquérir, à mobiliser…) : seuls les CFA qui y figurent sont retenus. */
+  liste?: CfaListe;
   sortBy: CfaEtablissementsSortBy;
   sortOrder: "asc" | "desc";
 }
@@ -59,6 +62,7 @@ export async function listCfaEtablissements({
   utilisateur,
   qualiopi,
   collabActive,
+  liste,
   sortBy,
   sortOrder,
 }: CfaEtablissementsFilters): Promise<ICfaEtablissement[]> {
@@ -98,13 +102,15 @@ export async function listCfaEtablissements({
   ]);
   const now = new Date();
 
-  const rows: ICfaEtablissement[] = organismes.map((organisme) => {
+  const rows: ICfaEtablissement[] = [];
+  for (const organisme of organismes) {
     const id = organisme._id.toString();
     const fact = facts.get(id);
-    const { eligibilite, connecte, aCollabore } = fact
+    const { eligibilite, connecte, aCollabore, listes } = fact
       ? classifyCfa(fact, now)
-      : { eligibilite: "non" as const, connecte: false, aCollabore: false };
-    return {
+      : { eligibilite: "non" as const, connecte: false, aCollabore: false, listes: null };
+    if (liste && !listes?.[liste]) continue;
+    rows.push({
       id,
       nom: (organisme.enseigne || organisme.raison_sociale)?.trim() || null,
       uai: organisme.uai ?? null,
@@ -125,8 +131,8 @@ export async function listCfaEtablissements({
       collab_active: organisme.is_allowed_collab === true && !organisme.collab_suspended_at,
       nb_collaborations: fact?.nbCollaborations ?? 0,
       derniere_activite: connexions.get(id) ?? null,
-    };
-  });
+    });
+  }
 
   const direction = sortOrder === "asc" ? 1 : -1;
   const compare = ETABLISSEMENT_COMPARATORS[sortBy];

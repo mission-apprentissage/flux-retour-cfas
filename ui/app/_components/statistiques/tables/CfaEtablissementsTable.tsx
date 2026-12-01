@@ -107,7 +107,9 @@ export function CfaEtablissementsTable({
               ? `Aucun établissement trouvé pour "${params.search}"`
               : hasActiveFilters
                 ? "Aucun établissement ne correspond à ces filtres."
-                : "Aucun établissement sur ce territoire."}
+                : params.liste
+                  ? "Aucun CFA dans cette liste sur ce territoire."
+                  : "Aucun établissement sur ce territoire."}
           </p>
         ) : (
           <>

@@ -12,6 +12,7 @@ import type {
   ICfaMembre,
   ICollaborationDossiersResponse,
   CfaEtablissementsSortBy,
+  CfaListe,
   CfaInjoignablesSortBy,
   ICfaInjoignablesRow,
   ICfaNpsStats,
@@ -260,6 +261,7 @@ export interface CfaEtablissementsParams {
   utilisateur?: boolean;
   qualiopi?: boolean;
   collab_active?: boolean;
+  liste?: CfaListe;
   sort_by: CfaEtablissementsSortBy;
   sort_order: "asc" | "desc";
 }
