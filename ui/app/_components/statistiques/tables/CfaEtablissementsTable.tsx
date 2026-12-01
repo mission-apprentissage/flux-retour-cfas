@@ -22,6 +22,7 @@ import { ficheCfaUrl } from "../utils";
 import styles from "./CfaEtablissementsTable.module.css";
 import { SortableTableHeader } from "./SortableTableHeader";
 import { StatsTablePagination } from "./StatsTablePagination";
+import { WebinairesAVenirEncart } from "./WebinairesAVenirEncart";
 
 const COLUMNS: Array<{ column: CfaEtablissementsSortBy; label: string; centered?: boolean; tooltip?: string }> = [
   { column: "nom", label: "Raison sociale" },
@@ -134,6 +135,7 @@ export function CfaEtablissementsTable({
                       UAI : {row.uai ?? "—"} · SIRET : {row.siret}
                     </span>
                     <Ville adresse={row.adresse} />
+                    <WebinairesAVenirEncart webinaires={row.webinaires_a_venir} />
                     <Link
                       href={ficheCfaUrl(row.id)}
                       className="fr-link fr-link--sm fr-link--icon-right fr-icon-arrow-right-line"

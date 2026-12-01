@@ -461,8 +461,19 @@ export type ICfaEtablissement = z.output<typeof zCfaEtablissement>;
 /** Export : `contacts_admin` vaut `null` quand le périmètre de l'utilisateur ne l'autorise pas à voir les contacts. */
 export type ICfaEtablissementExport = ICfaEtablissement & { contacts_admin: string[] | null };
 
+export interface IWebinaireAVenir {
+  id: string;
+  date_debut: Date;
+  /** « Alexandra.D » */
+  organisateur: string;
+  /** « DDETS Gironde » */
+  organisation: string;
+}
+
+export type ICfaEtablissementListe = ICfaEtablissement & { webinaires_a_venir: IWebinaireAVenir[] };
+
 export interface ICfaEtablissementsResponse {
-  data: ICfaEtablissement[];
+  data: ICfaEtablissementListe[];
   pagination: { page: number; limit: number; total: number; totalPages: number };
 }
 

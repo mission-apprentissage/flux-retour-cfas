@@ -15,7 +15,15 @@
 
 .table th:first-child,
 .table td:first-child {
+  width: 39%;
   min-width: 280px;
+}
+
+/* Marges des cellules de la maquette : 8 px de part et d'autre. */
+.table :global(.fr-table) th,
+.table :global(.fr-table) td {
+  padding-right: 8px;
+  padding-left: 8px;
 }
 
 .nameCell {
