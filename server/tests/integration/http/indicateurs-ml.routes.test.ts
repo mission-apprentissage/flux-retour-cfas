@@ -1652,6 +1652,99 @@ describe("Indicateurs ML routes (territoriales)", () => {
     });
   });
 
+  describe("CFA sélectionnables pour un webinaire", () => {
+    const BASE = "/api/v1/organisation/indicateurs-ml/stats/cfa/etablissements";
+    const PARIS = new ObjectId();
+    const MELUN = new ObjectId();
+    const LYON = new ObjectId();
+    const SANS_CONTACT = new ObjectId();
+    const anneeCourante = getActiveAnneesScolaires(new Date())[0];
+
+    const buildEligible = (id: ObjectId, enseigne: string, region: string, departement: string, numero: number) => ({
+      _id: id,
+      created_at: new Date(),
+      updated_at: new Date(),
+      enseigne,
+      siret: `1300279230${String(numero).padStart(4, "0")}`,
+      uai: `016${String(numero).padStart(4, "0")}A`,
+      nature: "formateur",
+      formations_count: 1,
+      est_dans_le_referentiel: "present",
+      adresse: { region, departement },
+    });
+
+    beforeEach(async () => {
+      await organismesDb().insertMany(
+        [
+          buildEligible(PARIS, "Paris", "11", "75", 11),
+          buildEligible(MELUN, "Melun", "11", "77", 12),
+          buildEligible(LYON, "Lyon", "84", "69", 13),
+          buildEligible(SANS_CONTACT, "Sans contact", "11", "75", 14),
+        ] as never[],
+        { bypassDocumentValidation: true }
+      );
+      await effectifsDb().insertMany(
+        [PARIS, MELUN, LYON, SANS_CONTACT].map(
+          (organisme_id) => ({ _id: new ObjectId(), organisme_id, annee_scolaire: anneeCourante }) as never
+        ),
+        { bypassDocumentValidation: true }
+      );
+      for (const organismeId of [PARIS, MELUN, LYON]) {
+        const organisationId = new ObjectId();
+        await organisationsDb().insertOne(
+          { _id: organisationId, type: "ORGANISME_FORMATION", organisme_id: organismeId.toString() } as never,
+          { bypassDocumentValidation: true }
+        );
+        await usersMigrationDb().insertOne(
+          {
+            _id: new ObjectId(),
+            organisation_id: organisationId,
+            account_status: "CONFIRMED",
+            email: `${organismeId.toString()}@cfa.fr`,
+          } as never,
+          { bypassDocumentValidation: true }
+        );
+      }
+    });
+
+    const idsSelectionnables = async (profil: IOrganisationCreate, query = "national=true") =>
+      ((await requestAsOrganisation(profil, "get", `${BASE}/selectionnables?${query}`)).data.ids as string[]).sort();
+    const attendus = (...ids: ObjectId[]) => ids.map((id) => id.toString()).sort();
+
+    it("donne à l'administrateur tous les CFA éligibles « Oui », pas ceux sans contact admin", async () => {
+      expect(await idsSelectionnables(ADMIN)).toEqual(attendus(PARIS, MELUN, LYON));
+    });
+
+    it("limite la DREETS à sa région et la DDETS à son département", async () => {
+      expect(await idsSelectionnables(DREETS_IDF)).toEqual(attendus(PARIS, MELUN));
+      expect(await idsSelectionnables(DDETS_PARIS)).toEqual(attendus(PARIS));
+    });
+
+    it("ne donne rien à l'ARML", async () => {
+      const response = await requestAsOrganisation(ARML_IDF, "get", `${BASE}/selectionnables?national=true`);
+
+      expect(response.status).toBe(200);
+      expect(response.data.ids).toEqual([]);
+    });
+
+    it("applique les filtres de la liste, toutes pages confondues", async () => {
+      expect(await idsSelectionnables(ADMIN, "national=true&departements=77")).toEqual(attendus(MELUN));
+      expect(await idsSelectionnables(ADMIN, "national=true&search=lyon")).toEqual(attendus(LYON));
+    });
+
+    it("marque chaque ligne de la liste selon l'éligibilité et le périmètre de l'utilisateur", async () => {
+      const response = await requestAsOrganisation(DREETS_IDF, "get", `${BASE}?national=true&limit=100`);
+      const selectionnable = Object.fromEntries(
+        response.data.data.map((row: { nom: string; selectionnable: boolean }) => [row.nom, row.selectionnable])
+      );
+
+      expect(selectionnable).toMatchObject({ Paris: true, Melun: true, Lyon: false, "Sans contact": false });
+
+      const arml = await requestAsOrganisation(ARML_IDF, "get", `${BASE}?national=true&limit=100`);
+      expect(arml.data.data.every((row: { selectionnable: boolean }) => !row.selectionnable)).toBe(true);
+    });
+  });
+
   describe("webinaires à venir", () => {
     const JOUR = 24 * 60 * 60 * 1000;
     const ORGANISATEUR_ORGANISATION = new ObjectId();

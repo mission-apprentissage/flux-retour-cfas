@@ -1,0 +1,33 @@
+.barre {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 8px 16px 8px 8px;
+  background-color: var(--background-alt-blue-france);
+  box-shadow: var(--overlap-shadow);
+}
+
+/*
+ * Case à cocher alignée sur la ligne de texte de 24 px : le DSFR remonte son groupe de 12 px et pose la case à 4 px
+ * du haut de la ligne, ce qui la centre dans une cellule de 24 px de haut.
+ */
+.caseTout {
+  display: flex;
+  align-items: flex-start;
+  width: 32px;
+  height: 24px;
+}
+
+.caseTout :global(.fr-fieldset__element) {
+  margin: 0;
+}
+
+.compteur {
+  margin: 0;
+  font-weight: 500;
+  color: var(--text-action-high-blue-france);
+}
+
+.reserve {
+  height: 56px;
+}

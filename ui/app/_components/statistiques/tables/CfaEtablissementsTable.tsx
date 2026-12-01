@@ -1,6 +1,7 @@
 "use client";
 
 import { Badge } from "@codegouvfr/react-dsfr/Badge";
+import { Checkbox } from "@codegouvfr/react-dsfr/Checkbox";
 import { Table } from "@codegouvfr/react-dsfr/Table";
 import { format } from "date-fns/format";
 import Link from "next/link";
@@ -73,8 +74,15 @@ export function Localisation({ adresse }: { adresse: ICfaEtablissement["adresse"
   );
 }
 
+/** Sélection de CFA à inviter : la colonne de cases n'existe que si elle est fournie. */
+interface CfaEtablissementsSelection {
+  ids: ReadonlySet<string>;
+  onToggle: (id: string) => void;
+}
+
 interface CfaEtablissementsTableProps {
   params: CfaEtablissementsParams;
+  selection?: CfaEtablissementsSelection;
   onSort: (column: CfaEtablissementsSortBy) => void;
   onTotalChange: (total: number) => void;
   hasActiveFilters: boolean;
@@ -82,6 +90,7 @@ interface CfaEtablissementsTableProps {
 
 export function CfaEtablissementsTable({
   params,
+  selection,
   onSort,
   onTotalChange,
   hasActiveFilters,
@@ -114,21 +123,49 @@ export function CfaEtablissementsTable({
           </p>
         ) : (
           <>
-            <div className={styles.table}>
+            <div className={`${styles.table} ${selection ? styles.avecSelection : styles.sansSelection}`}>
               <Table
-                headers={COLUMNS.map(({ column, label, centered, tooltip }) => (
-                  <SortableTableHeader
-                    key={column}
-                    column={column}
-                    label={label}
-                    currentSortColumn={params.sort_by}
-                    sortDirection={params.sort_order}
-                    onSort={onSort}
-                    centered={centered}
-                    tooltip={tooltip}
-                  />
-                ))}
+                headers={[
+                  ...(selection
+                    ? [
+                        <span key="selection" className="fr-sr-only">
+                          Sélection
+                        </span>,
+                      ]
+                    : []),
+                  ...COLUMNS.map(({ column, label, centered, tooltip }) => (
+                    <SortableTableHeader
+                      key={column}
+                      column={column}
+                      label={label}
+                      currentSortColumn={params.sort_by}
+                      sortDirection={params.sort_order}
+                      onSort={onSort}
+                      centered={centered}
+                      tooltip={tooltip}
+                    />
+                  )),
+                ]}
                 data={rows.map((row) => [
+                  ...(selection
+                    ? [
+                        <div key={`selection-${row.id}`} className={styles.caseLigne}>
+                          <Checkbox
+                            small
+                            options={[
+                              {
+                                label: <span className="fr-sr-only">Sélectionner {row.nom ?? row.siret}</span>,
+                                nativeInputProps: {
+                                  checked: selection.ids.has(row.id),
+                                  disabled: !row.selectionnable,
+                                  onChange: () => selection.onToggle(row.id),
+                                },
+                              },
+                            ]}
+                          />
+                        </div>,
+                      ]
+                    : []),
                   <div key={`nom-${row.id}`} className={styles.nameCell}>
                     <span className={styles.name}>{row.nom ?? "Raison sociale inconnue"}</span>
                     <span className={styles.meta}>
@@ -138,7 +175,10 @@ export function CfaEtablissementsTable({
                     <WebinairesAVenirEncart webinaires={row.webinaires_a_venir} />
                     <Link
                       href={ficheCfaUrl(row.id)}
-                      className="fr-link fr-link--sm fr-link--icon-right fr-icon-arrow-right-line"
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      title={`Voir la fiche de ${row.nom ?? "ce CFA"} - ouvre une nouvelle fenêtre`}
+                      className="fr-link fr-link--sm fr-link--icon-right fr-icon-external-link-line"
                     >
                       Voir la fiche
                     </Link>

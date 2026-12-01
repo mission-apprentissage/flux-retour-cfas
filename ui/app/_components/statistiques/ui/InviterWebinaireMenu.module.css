@@ -1,0 +1,39 @@
+.menu {
+  position: relative;
+  display: inline-block;
+}
+
+.panneau {
+  position: absolute;
+  top: 100%;
+  left: 0;
+  z-index: 1000;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  align-items: center;
+  width: 386px;
+  max-width: calc(100vw - 32px);
+  padding: 16px 24px 24px;
+  background-color: var(--background-default-grey);
+  box-shadow: var(--overlap-shadow);
+}
+
+.pleineLargeur {
+  justify-content: center;
+  width: 100%;
+}
+
+.compte {
+  margin: 0;
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 20px;
+  color: var(--artwork-minor-blue-france);
+  text-align: center;
+}
+
+.ou {
+  margin: 0;
+  color: var(--text-action-high-blue-france);
+}

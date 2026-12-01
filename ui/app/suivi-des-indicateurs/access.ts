@@ -19,6 +19,17 @@ export function isAdminUser(user: AuthContext | null): boolean {
   return user?.organisation?.type === ORGANISATION_TYPE.ADMINISTRATEUR;
 }
 
+const WEBINAIRE_ORGANISATION_TYPES: ReadonlyArray<string> = [
+  ORGANISATION_TYPE.ADMINISTRATEUR,
+  ORGANISATION_TYPE.DREETS,
+  ORGANISATION_TYPE.DDETS,
+];
+
+/** Organiser un webinaire et y inviter des CFA : l'administrateur, la DREETS et la DDETS, jamais l'ARML. */
+export function peutOrganiserWebinaire(user: AuthContext | null): boolean {
+  return !!user && WEBINAIRE_ORGANISATION_TYPES.includes(user.organisation?.type ?? "");
+}
+
 export const ADMIN_DEFAULT_REGION_CODE = "84";
 
 /** Toutes les régions : les chiffres agrégés sont ouverts à tous les profils, quel que soit leur territoire. */

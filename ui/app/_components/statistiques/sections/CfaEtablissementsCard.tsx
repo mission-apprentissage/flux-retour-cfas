@@ -3,21 +3,41 @@
 import Alert from "@codegouvfr/react-dsfr/Alert";
 import { Button } from "@codegouvfr/react-dsfr/Button";
 import { SearchBar } from "@codegouvfr/react-dsfr/SearchBar";
-import { useEffect, useMemo, useRef, useState } from "react";
+import dynamic from "next/dynamic";
+import { useRouter, useSearchParams } from "next/navigation";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { CfaEtablissementsSortBy, CfaListe } from "shared/models/data/nationalStats.model";
+
+import { useAuth } from "@/app/_context/UserContext";
+import { peutOrganiserWebinaire } from "@/app/suivi-des-indicateurs/access";
 
 import { OverviewCard } from "../cards/OverviewCard";
 import { useCfaEtablissementsExport } from "../hooks/useCfaEtablissementsExport";
 import { useCfaTableFilters } from "../hooks/useCfaTableFilters";
 import { useSortableTable } from "../hooks/useSortableTable";
-import { useStatsFilters } from "../hooks/useStatsFilters";
-import type { CfaEtablissementsParams } from "../hooks/useStatsQueries";
+import { buildStatsFiltersQuery, useStatsFilters } from "../hooks/useStatsFilters";
+import {
+  type CfaEtablissementsParams,
+  fetchCfaSelectionnables,
+  useWebinairesAVenirCount,
+} from "../hooks/useStatsQueries";
 import { CfaEtablissementsTable } from "../tables/CfaEtablissementsTable";
+import barreStyles from "../ui/CfaSelectionBar.module.css";
 import { ChecklistFilter } from "../ui/ChecklistFilter";
 import { fromChecklist, OUI_NON, toChecklist, withChoice } from "../ui/ouiNonFilter";
 import { TerritoireFilter, useSelectedDepartements } from "../ui/TerritoireFilter";
+import { ouvrirTunnelWebinaire } from "../webinaireTunnel";
 
 import styles from "./SuiviTraitementMLCard.module.css";
+
+// Le script DSFR modifie les cases à cocher avant l'hydratation : la barre n'est rendue que côté client.
+const CfaSelectionBar = dynamic(
+  () => import("../ui/CfaSelectionBar").then((mod) => ({ default: mod.CfaSelectionBar })),
+  {
+    loading: () => <div className={barreStyles.reserve} />,
+    ssr: false,
+  }
+);
 
 const NATURE_OPTIONS = [
   { value: "responsable", label: "Responsable" },
@@ -40,6 +60,12 @@ export function CfaEtablissementsCard({ liste }: { liste?: CfaListe }) {
   const [searchInput, setSearchInput] = useState("");
   const [search, setSearch] = useState("");
   const [total, setTotal] = useState<number>();
+  const router = useRouter();
+  const searchParams = useSearchParams();
+  const { user } = useAuth();
+  const peutAgir = peutOrganiserWebinaire(user ?? null);
+  const [selectedIds, setSelectedIds] = useState<ReadonlySet<string>>(new Set());
+  const [selectionEnCours, setSelectionEnCours] = useState(false);
   const { sortColumn, sortDirection, handleSort } = useSortableTable<CfaEtablissementsSortBy>("activite", "desc", {
     columnDefaultDirections: { nom: "asc" },
   });
@@ -72,6 +98,48 @@ export function CfaEtablissementsCard({ liste }: { liste?: CfaListe }) {
     [region, departement, selectedDepartements, search, filters, liste, sortColumn, sortDirection]
   );
   const { exportData, isExporting, error: exportError, clearError } = useCfaEtablissementsExport(params);
+
+  // La sélection suit les filtres : dès qu'ils (ou la recherche) changent, elle est vidée. Le tri et la page la conservent.
+  const filtresKey = JSON.stringify([
+    region,
+    departement,
+    selectedDepartements,
+    search,
+    filters.natures,
+    filters.utilisateur,
+    filters.qualiopi,
+    filters.collabActive,
+    liste,
+  ]);
+  const filtresKeyRef = useRef(filtresKey);
+  filtresKeyRef.current = filtresKey;
+  useEffect(() => setSelectedIds(new Set()), [filtresKey]);
+
+  const basculerSelection = useCallback((id: string) => {
+    setSelectedIds((courante) => {
+      const suivante = new Set(courante);
+      if (!suivante.delete(id)) suivante.add(id);
+      return suivante;
+    });
+  }, []);
+
+  const basculerTout = async () => {
+    if (selectedIds.size > 0) {
+      setSelectedIds(new Set());
+      return;
+    }
+    const cle = filtresKey;
+    setSelectionEnCours(true);
+    try {
+      const ids = await fetchCfaSelectionnables(params);
+      if (cle === filtresKeyRef.current) setSelectedIds(new Set(ids));
+    } finally {
+      setSelectionEnCours(false);
+    }
+  };
+
+  const { scope } = useStatsFilters();
+  const { data: webinairesAVenir } = useWebinairesAVenirCount(scope, peutAgir);
 
   const hasActiveFilters =
     selectedDepartements.length > 0 ||
@@ -162,8 +230,24 @@ export function CfaEtablissementsCard({ liste }: { liste?: CfaListe }) {
           </>
         )}
       </div>
+      {peutAgir && (
+        <CfaSelectionBar
+          nbSelectionnes={selectedIds.size}
+          enChargement={selectionEnCours}
+          onToggleTout={basculerTout}
+          nbWebinairesAVenir={webinairesAVenir?.count}
+          onOrganiser={() =>
+            ouvrirTunnelWebinaire(router, {
+              ids: [...selectedIds],
+              liste,
+              query: buildStatsFiltersQuery(searchParams),
+            })
+          }
+        />
+      )}
       <CfaEtablissementsTable
         params={params}
+        selection={peutAgir ? { ids: selectedIds, onToggle: basculerSelection } : undefined}
         onSort={handleSort}
         onTotalChange={setTotal}
         hasActiveFilters={hasActiveFilters}

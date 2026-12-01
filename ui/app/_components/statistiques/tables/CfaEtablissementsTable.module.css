@@ -13,10 +13,47 @@
   width: 100%;
 }
 
-.table th:first-child,
-.table td:first-child {
+.sansSelection th:first-child,
+.sansSelection td:first-child {
   width: 39%;
   min-width: 280px;
+}
+
+/* Première colonne : les cases, 48 px comme la maquette ; la deuxième porte le nom du CFA. */
+.avecSelection th:first-child,
+.avecSelection td:first-child {
+  width: 48px;
+  min-width: 48px;
+  padding-right: 8px;
+  padding-left: 16px;
+  vertical-align: top;
+}
+
+.avecSelection td:first-child {
+  padding-top: 16px;
+}
+
+.avecSelection th:nth-child(2),
+.avecSelection td:nth-child(2) {
+  width: 39%;
+  min-width: 280px;
+}
+
+/* Case alignée sur la première ligne du nom (24 px sous les 16 px de marge) : voir CfaSelectionBar. */
+.caseLigne {
+  display: flex;
+  align-items: flex-start;
+  height: 24px;
+}
+
+.caseLigne :global(.fr-fieldset__element) {
+  margin: 0;
+}
+
+/* Ligne cochée : cadre bleu de 2 px, comme la maquette. */
+.avecSelection tbody tr:has(td:first-child input:checked) {
+  outline: 2px solid var(--border-active-blue-france);
+  outline-offset: -2px;
 }
 
 /* Marges des cellules de la maquette : 8 px de part et d'autre. */
