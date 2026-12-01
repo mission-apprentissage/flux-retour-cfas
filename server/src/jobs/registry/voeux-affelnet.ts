@@ -6,8 +6,9 @@ import {
   hydrateAcademieInVoeux,
 } from "../hydrate/affelnet/hydrate-voeux-effectifs";
 import { seedSipaVnext } from "../sipa/seed-sipa-vnext";
+import { seedSipaVnextVolume } from "../sipa/seed-sipa-vnext-volume";
 
-import { payloadString } from "./payload";
+import { payloadBoolean, payloadNumber, payloadString } from "./payload";
 
 export const voeuxAffelnetJobs = {
   "hydrate:voeux-effectifs-relations": {
@@ -35,5 +36,18 @@ export const voeuxAffelnetJobs = {
         maj: payload?.maj ?? false,
       });
     },
+  },
+  "sipa:vnext:seed-volume": {
+    handler: async (job) =>
+      seedSipaVnextVolume({
+        departements: (payloadString(job.payload, "departements") ?? "")
+          .split(",")
+          .map((code) => code.trim())
+          .filter(Boolean),
+        visiblesParDepartement: payloadNumber(job.payload, "visiblesParDepartement"),
+        rentree: payloadNumber(job.payload, "rentree"),
+        dryRun: payloadBoolean(job.payload, "dryRun") ?? false,
+        cleanup: payloadBoolean(job.payload, "cleanup") ?? false,
+      }),
   },
 } satisfies Record<string, JobDef>;

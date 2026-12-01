@@ -548,6 +548,19 @@ program
   .action(createJobAction("sipa:vnext:seed"));
 
 program
+  .command("sipa:vnext:seed-volume")
+  .description(
+    "Volume fictif SIPA vnext par département, en élèves visibles dans la réponse : purge puis régénère la rentrée demandée des départements donnés"
+  )
+  .requiredOption("--departements <liste>", "codes SIPA séparés par des virgules, comme 057,014,975")
+  .option("--visibles-par-departement <n>", "élèves visibles dans la réponse SIPA, par département")
+  .option("--rentree <AAAA>", "année de la rentrée, fenêtre de juin à mai")
+  .option("--dry-run", "Simulation sans écriture", false)
+  .option("--cleanup", "Supprime le volume des départements donnés, toutes rentrées confondues", false)
+  .option("-q, --queued", "Run job asynchronously", false)
+  .action(createJobAction("sipa:vnext:seed-volume"));
+
+program
   .command("seed:recette")
   .description("Jeu de données fictif ML/CFA de recette : purge puis régénère les dossiers sur les organisations hôtes")
   .option("--dry-run", "Simulation sans écriture", false)

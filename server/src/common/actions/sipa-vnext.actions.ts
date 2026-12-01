@@ -15,7 +15,7 @@ const SIPA_VNEXT_MARQUEURS = new RegExp(`^(${SIPA_VNEXT_PREFIXES_MARQUEURS.join(
 const SIPA_PAGE_SIZE = 1000;
 
 // Conversion codes départements en 0xx
-function sipaDeptToDb(code: string): string {
+export function sipaDeptToDb(code: string): string {
   if (!/^([0-9]{3}|02[AB])$/.test(code)) throw Boom.badData(`Département non conforme : ${code}`);
   const short = code.startsWith("0") ? code.slice(1) : code;
   if (!(short in DEPARTEMENTS_BY_CODE)) throw Boom.badData(`Département inconnu : ${code}`);

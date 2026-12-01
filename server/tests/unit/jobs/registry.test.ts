@@ -138,6 +138,7 @@ describe("registre des jobs", () => {
       "send-mission-locale-daily-recap",
       "send-mission-locale-weekly-recap",
       "sipa:vnext:seed",
+      "sipa:vnext:seed-volume",
       "territoire:validate",
       "tmp:force-hydrate-transmissions",
       "tmp:hydrate:inscrit-sans-contrat",
