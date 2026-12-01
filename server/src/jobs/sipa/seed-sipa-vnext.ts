@@ -5,11 +5,11 @@ import { IEffectifDECA } from "shared/models/data/effectifsDECA.model";
 
 import { withComputedFields } from "@/common/actions/effectifs.actions";
 import { getOrganismeByUAIAndSIRET } from "@/common/actions/organismes/organismes.actions";
-import { getSuiviSipaEffectifs } from "@/common/actions/sipa.actions";
+import { getSuiviSipaVnextEffectifs } from "@/common/actions/sipa-vnext.actions";
 import parentLogger from "@/common/logger";
-import { effectifsDb, effectifsDECADb } from "@/common/model/collections";
+import { sipaVnextEffectifsDb, sipaVnextEffectifsDECADb } from "@/common/model/collections";
 
-const logger = parentLogger.child({ module: "job:tmp:seed-sipa-test-nancy" });
+const logger = parentLogger.child({ module: "job:sipa:vnext:seed" });
 
 const MARKER = "SIPA_TEST_NANCY";
 const ANNEE_SCOLAIRE = "2026-2027";
@@ -524,7 +524,10 @@ function buildContrats(record: SeedRecord) {
 
 async function cleanup(): Promise<{ effectifs: number; effectifsDECA: number }> {
   const filter = { id_erp_apprenant: { $regex: `^${MARKER}_` } };
-  const [eff, deca] = await Promise.all([effectifsDb().deleteMany(filter), effectifsDECADb().deleteMany(filter)]);
+  const [eff, deca] = await Promise.all([
+    sipaVnextEffectifsDb().deleteMany(filter),
+    sipaVnextEffectifsDECADb().deleteMany(filter),
+  ]);
   logger.info(
     { effectifs: eff.deletedCount, effectifsDECA: deca.deletedCount },
     "Cleanup effectifs de test SIPA Nancy"
@@ -578,19 +581,25 @@ async function buildEffectif(record: SeedRecord, now: Date) {
 async function saveEffectif(built: NonNullable<Awaited<ReturnType<typeof buildEffectif>>>) {
   const filter = { id_erp_apprenant: built.effectif.id_erp_apprenant };
   if (built.kind === "DECA") {
-    const existing = await effectifsDECADb().findOne(filter, { projection: { created_at: 1 } });
+    const existing = await sipaVnextEffectifsDECADb().findOne(filter, { projection: { created_at: 1 } });
     if (existing) {
-      await effectifsDECADb().replaceOne({ _id: existing._id }, { ...built.effectif, created_at: existing.created_at });
+      await sipaVnextEffectifsDECADb().replaceOne(
+        { _id: existing._id },
+        { ...built.effectif, created_at: existing.created_at }
+      );
     } else {
-      await effectifsDECADb().insertOne({ ...built.effectif, _id: new ObjectId() });
+      await sipaVnextEffectifsDECADb().insertOne({ ...built.effectif, _id: new ObjectId() });
     }
     return;
   }
-  const existing = await effectifsDb().findOne(filter, { projection: { created_at: 1 } });
+  const existing = await sipaVnextEffectifsDb().findOne(filter, { projection: { created_at: 1 } });
   if (existing) {
-    await effectifsDb().replaceOne({ _id: existing._id }, { ...built.effectif, created_at: existing.created_at });
+    await sipaVnextEffectifsDb().replaceOne(
+      { _id: existing._id },
+      { ...built.effectif, created_at: existing.created_at }
+    );
   } else {
-    await effectifsDb().insertOne({ ...built.effectif, _id: new ObjectId() });
+    await sipaVnextEffectifsDb().insertOne({ ...built.effectif, _id: new ObjectId() });
   }
 }
 
@@ -628,7 +637,7 @@ async function insertRecords(dryRun: boolean): Promise<{ inserted: number; skipp
 async function applyMaj(dryRun: boolean): Promise<void> {
   for (const maj of MISES_A_JOUR) {
     const depart = recordOf(maj.key);
-    const collection = profilOf(depart).kind === "DECA" ? effectifsDECADb() : effectifsDb();
+    const collection = profilOf(depart).kind === "DECA" ? sipaVnextEffectifsDECADb() : sipaVnextEffectifsDb();
     if (!(await collection.countDocuments({ id_erp_apprenant: markerId(depart.key) }))) {
       throw new Error(`Dossier de départ ${depart.key} absent : lancer d'abord le seed sans option`);
     }
@@ -644,9 +653,7 @@ async function applyMaj(dryRun: boolean): Promise<void> {
   }
 }
 
-// Récupère toutes les pages : dès que la rentrée 2026 sera transmise par les ERP, la fenêtre
-// peut dépasser 1000 éléments et les élèves de test tomber au-delà de la page 1.
-type SipaEffectifs = Awaited<ReturnType<typeof getSuiviSipaEffectifs>>["effectifs"];
+type SipaEffectifs = Awaited<ReturnType<typeof getSuiviSipaVnextEffectifs>>["effectifs"];
 
 async function fetchAllSipaEffectifs(): Promise<{ totalElements: number; effectifs: SipaEffectifs }> {
   const params = {
@@ -654,17 +661,15 @@ async function fetchAllSipaEffectifs(): Promise<{ totalElements: number; effecti
     dateMax: d(VERIF_DATE_MAX),
     departementsDb: VERIF_DEPARTEMENTS,
   };
-  const first = await getSuiviSipaEffectifs({ ...params, page: 1 });
+  const first = await getSuiviSipaVnextEffectifs({ ...params, page: 1 });
   const effectifs: SipaEffectifs = [...first.effectifs];
   for (let page = 2; page <= first.metadonnees.totalPages; page++) {
-    const next = await getSuiviSipaEffectifs({ ...params, page });
+    const next = await getSuiviSipaVnextEffectifs({ ...params, page });
     effectifs.push(...next.effectifs);
   }
   return { totalElements: first.metadonnees.totalElements, effectifs };
 }
 
-// Même clé que la dédup SIPA (nom + prénom + date de naissance), pour ne pas confondre
-// un élève de test avec un homonyme réel présent dans la fenêtre.
 const verifKey = (nom: unknown, prenom: unknown, ddn: unknown) =>
   `${String(nom ?? "")
     .trim()
@@ -767,7 +772,7 @@ interface Options {
   maj?: boolean;
 }
 
-export async function seedSipaTestNancy({
+export async function seedSipaVnext({
   cleanup: cleanupOnly,
   verify: verifyOnly,
   dryRun = false,

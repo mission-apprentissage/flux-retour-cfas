@@ -5,7 +5,7 @@ import {
   hydrateVoeuxEffectifsRelations,
   hydrateAcademieInVoeux,
 } from "../hydrate/affelnet/hydrate-voeux-effectifs";
-import { seedSipaTestNancy } from "../tmp/seed-sipa-test-nancy";
+import { seedSipaVnext } from "../sipa/seed-sipa-vnext";
 
 import { payloadString } from "./payload";
 
@@ -23,12 +23,12 @@ export const voeuxAffelnetJobs = {
       await hydrateAcademieInVoeux();
     },
   },
-  "tmp:seed-sipa-test-nancy": {
+  "sipa:vnext:seed": {
     handler: async (job) => {
       const payload = job.payload as
         | { cleanup?: boolean; verify?: boolean; dryRun?: boolean; maj?: boolean }
         | undefined;
-      return seedSipaTestNancy({
+      return seedSipaVnext({
         cleanup: payload?.cleanup ?? false,
         verify: payload?.verify ?? false,
         dryRun: payload?.dryRun ?? false,
