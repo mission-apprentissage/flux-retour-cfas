@@ -7,7 +7,9 @@ import { addJob, startJobProcessor as startJobProcessorFn } from "job-processor"
 import { ObjectId } from "mongodb";
 
 import { getErrorMessage } from "@/common/utils/errorUtils";
+import { lireSaisieMasquee } from "@/common/utils/saisieMasquee";
 
+import { createSipaVnextUser, deleteSipaVnextUser } from "./common/actions/sipa-vnext-comptes.actions";
 import { createSipaUser, deleteSipaUser } from "./common/actions/sipa.actions";
 import logger from "./common/logger";
 import { closeMongodbConnection } from "./common/mongodb";
@@ -242,6 +244,40 @@ program
       program.error(getErrorMessage(err) || "Command failed", { exitCode: 2 });
     }
     console.log(`Compte SIPA supprimé : ${username}`);
+  });
+
+program
+  .command("sipa:vnext:user:create")
+  .description("Crée un compte SIPA vnext (bac à sable de recette, données fictives seulement)")
+  .requiredOption("-u, --username <username>", "identifiant (alphanumérique + . - _, max 64 caractères)")
+  .option("--password-hash", "reprend un hash sha512crypt existant, demandé en saisie masquée", false)
+  .action(async ({ username, passwordHash }) => {
+    const motDePasse = passwordHash ? null : crypto.randomBytes(24).toString("base64url");
+    try {
+      const secret = motDePasse
+        ? { password: motDePasse }
+        : { passwordHash: await lireSaisieMasquee("Hash sha512crypt du compte : ") };
+      await createSipaVnextUser(username, secret);
+    } catch (err) {
+      program.error(getErrorMessage(err) || "Command failed", { exitCode: 2 });
+    }
+    console.log(`Compte SIPA vnext créé : ${username}`);
+    if (motDePasse) {
+      console.log(`Mot de passe généré (affiché une seule fois, à ranger dans le coffre) : ${motDePasse}`);
+    }
+  });
+
+program
+  .command("sipa:vnext:user:delete")
+  .description("Supprime un compte SIPA vnext")
+  .requiredOption("-u, --username <username>", "identifiant du compte à supprimer")
+  .action(async ({ username }) => {
+    try {
+      await deleteSipaVnextUser(username);
+    } catch (err) {
+      program.error(getErrorMessage(err) || "Command failed", { exitCode: 2 });
+    }
+    console.log(`Compte SIPA vnext supprimé : ${username}`);
   });
 
 program

@@ -47,3 +47,9 @@ export function createUserTokenSimple(options = {}) {
 export function createSipaToken(username: string) {
   return createToken("sipa", username, { payload: { scope: "sipa" } });
 }
+
+export const SIPA_VNEXT_SCOPE = "sipa-vnext";
+
+export function createSipaVnextToken(username: string) {
+  return createToken("sipa", username, { payload: { scope: SIPA_VNEXT_SCOPE } });
+}
