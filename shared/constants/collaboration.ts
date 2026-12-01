@@ -44,3 +44,6 @@ export const CFA_DEPLOIEMENT_REFERENCE_DATE = new Date("2026-09-19T22:00:00.000Z
 
 /** Jours après lesquels un CFA invité sans avoir collaboré, ou sa dernière collaboration, justifient une relance. */
 export const CFA_RELANCE_DELAI_DAYS = 30;
+
+/** Fenêtre, en jours, sur laquelle le funnel d'adoption des CFA affiche sa variation absolue. */
+export const CFA_ADOPTION_VARIATION_DAYS = 30;

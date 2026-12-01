@@ -404,12 +404,16 @@ const zPrequalifStats = z.object({
 
 export type IPrequalifStats = z.output<typeof zPrequalifStats>;
 
+const zCfaStatVariationAbsolue = z.object({
+  current: z.number(),
+  variation: z.number().describe("Écart absolu de CFA sur les 30 derniers jours"),
+});
+
 const zCfaAdoptionStats = z.object({
   estimation: z.number(),
-  compatibles: z.number(),
-  avec_compte: zStatWithVariation,
-  avec_collaboration: zStatWithVariation,
-  period: zStatsPeriod,
+  eligibles: z.number(),
+  avec_compte: zCfaStatVariationAbsolue,
+  avec_collaboration: zCfaStatVariationAbsolue,
 });
 
 export type ICfaAdoptionStats = z.output<typeof zCfaAdoptionStats>;

@@ -1,6 +1,11 @@
 import type { ObjectId } from "bson";
-import { CFA_DEPLOIEMENT_REFERENCE_DATE, CFA_RELANCE_DELAI_DAYS } from "shared/constants/collaboration";
-import type { CfaListe, ICfaDeploiementStats } from "shared/models/data/nationalStats.model";
+import {
+  CFA_ADOPTION_VARIATION_DAYS,
+  CFA_DEPLOIEMENT_REFERENCE_DATE,
+  CFA_RELANCE_DELAI_DAYS,
+} from "shared/constants/collaboration";
+import type { CfaListe, ICfaAdoptionStats, ICfaDeploiementStats } from "shared/models/data/nationalStats.model";
+import { normalizeToUTCDay, subtractDaysUTC } from "shared/utils/date";
 
 import { buildDossierEnvoyeMatch } from "@/common/actions/admin/collaborations/collaboration-stats.actions";
 import {
@@ -29,7 +34,10 @@ export interface ICfaSegmentationFacts {
   compteConfirme: boolean;
   derniereConnexion: Date | null;
   derniereActiviteOrganisation: Date | null;
+  /** Plus ancienne connexion ou activité connue à partir du 20/09/2026 : sert à savoir si le CFA était « connecté » à une date passée. */
+  premiereActiviteDepuisReference: Date | null;
   nbCollaborations: number;
+  premiereCollaboration: Date | null;
   /** Date d'envoi du dernier dossier (`acc_conjoint_at`), qui ne bouge pas quand le dossier est modifié ensuite. */
   derniereCollaboration: Date | null;
   derniereInvitation: Date | null;
@@ -75,6 +83,17 @@ export function classifyCfa(facts: ICfaSegmentationFacts, now: Date = new Date()
   };
 }
 
+const isBefore = (date: Date | null, limit: Date) => !!date && date.getTime() < limit.getTime();
+
+export const avaitCollabore = (facts: ICfaSegmentationFacts, date: Date) => isBefore(facts.premiereCollaboration, date);
+
+/** Compte TBA : connecté depuis le 20/09/2026 ou déjà collaboré, tel qu'on pouvait le constater à `date`. */
+export const avaitCompteTba = (facts: ICfaSegmentationFacts, date: Date) =>
+  isBefore(facts.premiereActiviteDepuisReference, date) || avaitCollabore(facts, date);
+
+const minDate = (...dates: Array<Date | null | undefined>): Date | null =>
+  dates.reduce<Date | null>((min, date) => (date && (!min || date < min) ? date : min), null);
+
 const maxDate = (...dates: Array<Date | null | undefined>): Date | null =>
   dates.reduce<Date | null>((max, date) => (date && (!max || date > max) ? date : max), null);
 
@@ -97,12 +116,13 @@ export async function loadCfaSegmentationFacts(organismeIds: ObjectId[]): Promis
       )
       .toArray() as Promise<OrganisationCfa[]>,
     missionLocaleEffectifsDb()
-      .aggregate<{ _id: ObjectId; nb: number; last: Date | null }>([
+      .aggregate<{ _id: ObjectId; nb: number; first: Date | null; last: Date | null }>([
         { $match: buildDossierEnvoyeMatch(new Date(), organismeIds, null) },
         {
           $group: {
             _id: "$effectif_snapshot.organisme_id",
             nb: { $sum: 1 },
+            first: { $min: "$organisme_data.acc_conjoint_at" },
             last: { $max: "$organisme_data.acc_conjoint_at" },
           },
         },
@@ -131,13 +151,35 @@ export async function loadCfaSegmentationFacts(organismeIds: ObjectId[]): Promis
 
   const [utilisateurs, invitations, invitationsArchivees] = await Promise.all([
     usersMigrationDb()
-      .aggregate<{ _id: ObjectId; admin: number; last: Date | null }>([
+      .aggregate<{ _id: ObjectId; admin: number; last: Date | null; premiere: Date | null }>([
         { $match: { organisation_id: { $in: organisationIds }, account_status: "CONFIRMED" } },
+        {
+          $project: {
+            organisation_id: 1,
+            organisation_role: 1,
+            last_connection: 1,
+            premiere: {
+              $min: {
+                $filter: {
+                  input: {
+                    $concatArrays: [
+                      { $ifNull: ["$connection_history", []] },
+                      { $cond: [{ $ifNull: ["$last_connection", false] }, ["$last_connection"], []] },
+                    ],
+                  },
+                  as: "connexion",
+                  cond: { $gte: ["$$connexion", CFA_DEPLOIEMENT_REFERENCE_DATE] },
+                },
+              },
+            },
+          },
+        },
         {
           $group: {
             _id: "$organisation_id",
             admin: { $max: { $cond: [{ $ne: ["$organisation_role", "member"] }, 1, 0] } },
             last: { $max: "$last_connection" },
+            premiere: { $min: "$premiere" },
           },
         },
       ])
@@ -170,7 +212,9 @@ export async function loadCfaSegmentationFacts(organismeIds: ObjectId[]): Promis
       compteConfirme: false,
       derniereConnexion: null,
       derniereActiviteOrganisation: null,
+      premiereActiviteDepuisReference: null,
       nbCollaborations: 0,
+      premiereCollaboration: null,
       derniereCollaboration: null,
       derniereInvitation: null,
     });
@@ -178,8 +222,14 @@ export async function loadCfaSegmentationFacts(organismeIds: ObjectId[]): Promis
 
   for (const organisation of organisations) {
     const fact = organisation.organisme_id ? facts.get(organisation.organisme_id) : undefined;
-    if (fact)
-      fact.derniereActiviteOrganisation = maxDate(fact.derniereActiviteOrganisation, organisation.derniere_activite);
+    if (!fact) continue;
+    fact.derniereActiviteOrganisation = maxDate(fact.derniereActiviteOrganisation, organisation.derniere_activite);
+    if (isSince(organisation.derniere_activite ?? null, CFA_DEPLOIEMENT_REFERENCE_DATE)) {
+      fact.premiereActiviteDepuisReference = minDate(
+        fact.premiereActiviteDepuisReference,
+        organisation.derniere_activite
+      );
+    }
   }
 
   const factOfOrganisation = (organisationId: ObjectId) => {
@@ -193,6 +243,7 @@ export async function loadCfaSegmentationFacts(organismeIds: ObjectId[]): Promis
     fact.compteConfirme = true;
     fact.contactAdmin ||= utilisateur.admin === 1;
     fact.derniereConnexion = maxDate(fact.derniereConnexion, utilisateur.last);
+    fact.premiereActiviteDepuisReference = minDate(fact.premiereActiviteDepuisReference, utilisateur.premiere);
   }
   for (const invitation of invitations) {
     const fact = factOfOrganisation(invitation._id);
@@ -218,18 +269,22 @@ export async function loadCfaSegmentationFacts(organismeIds: ObjectId[]): Promis
     const fact = facts.get(collaboration._id.toString());
     if (!fact) continue;
     fact.nbCollaborations = collaboration.nb;
+    fact.premiereCollaboration = collaboration.first;
     fact.derniereCollaboration = collaboration.last;
   }
 
   return facts;
 }
 
-export async function getCfaDeploiementStats(territoire: CfaTerritoire = {}): Promise<ICfaDeploiementStats> {
+const loadCfaSegmentationDuTerritoire = async (territoire: CfaTerritoire) => {
   const organismes = await organismesDb()
     .find({ $and: [buildCfaTerritoireMatch(territoire), buildCfaActifMatch()] }, { projection: { _id: 1 } })
     .toArray();
+  return loadCfaSegmentationFacts(organismes.map((organisme) => organisme._id));
+};
 
-  const facts = await loadCfaSegmentationFacts(organismes.map((organisme) => organisme._id));
+export async function getCfaDeploiementStats(territoire: CfaTerritoire = {}): Promise<ICfaDeploiementStats> {
+  const facts = await loadCfaSegmentationDuTerritoire(territoire);
   const now = new Date();
   const stats: ICfaDeploiementStats = { a_acquerir: 0, a_mobiliser: 0, a_completer: 0, a_relancer: 0 };
   for (const fact of facts.values()) {
@@ -239,4 +294,36 @@ export async function getCfaDeploiementStats(territoire: CfaTerritoire = {}): Pr
     }
   }
   return stats;
+}
+
+/**
+ * Funnel d'adoption : estimation ⊇ éligibles ⊇ compte TBA ⊇ ont collaboré. Les variations comparent aux seuls CFA
+ * éligibles aujourd'hui, tels qu'ils étaient il y a 30 jours (l'éligibilité elle-même n'a pas d'historique).
+ */
+export async function getCfaAdoptionStats(territoire: CfaTerritoire = {}): Promise<ICfaAdoptionStats> {
+  const facts = await loadCfaSegmentationDuTerritoire(territoire);
+  const now = new Date();
+  const debutFenetre = subtractDaysUTC(normalizeToUTCDay(now), CFA_ADOPTION_VARIATION_DAYS);
+
+  let eligibles = 0;
+  let avecCompte = 0;
+  let avecCompteDebut = 0;
+  let avecCollaboration = 0;
+  let avecCollaborationDebut = 0;
+  for (const fact of facts.values()) {
+    if (!fact.eligible) continue;
+    eligibles += 1;
+    const { connecte, aCollabore } = classifyCfa(fact, now);
+    if (connecte || aCollabore) avecCompte += 1;
+    if (aCollabore) avecCollaboration += 1;
+    if (avaitCompteTba(fact, debutFenetre)) avecCompteDebut += 1;
+    if (avaitCollabore(fact, debutFenetre)) avecCollaborationDebut += 1;
+  }
+
+  return {
+    estimation: facts.size,
+    eligibles,
+    avec_compte: { current: avecCompte, variation: avecCompte - avecCompteDebut },
+    avec_collaboration: { current: avecCollaboration, variation: avecCollaboration - avecCollaborationDebut },
+  };
 }

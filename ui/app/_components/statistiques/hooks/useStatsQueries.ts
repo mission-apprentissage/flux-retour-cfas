@@ -235,10 +235,10 @@ export function useDossiersTraitesStats(params: SegmentStatsParams) {
   });
 }
 
-export function useCfaAdoptionStats(period: Period, scope: StatsScope) {
+export function useCfaAdoptionStats(scope: StatsScope) {
   return useQuery<ICfaAdoptionStats>({
-    queryKey: ["stats", "cfa-adoption", period, scope] as const,
-    queryFn: () => _get(`${INDICATEURS_ML_BASE}/stats/cfa/adoption`, { params: { period, ...scope } }),
+    queryKey: ["stats", "cfa-adoption", scope] as const,
+    queryFn: ({ signal }) => _get(`${INDICATEURS_ML_BASE}/stats/cfa/adoption`, { params: scope, signal }),
     ...STATS_QUERY_CONFIG_WITH_PREVIOUS_DATA,
   });
 }

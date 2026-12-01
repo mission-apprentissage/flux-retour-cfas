@@ -12,7 +12,11 @@ import { generateOrganismeFixture } from "shared/models/fixtures/organisme.fixtu
 import { getActiveAnneesScolaires } from "shared/utils/anneeScolaire";
 import { describe, expect, it } from "vitest";
 
-import { getCfaDeploiementStats, loadCfaSegmentationFacts } from "@/common/actions/cfa/cfa-segmentation.actions";
+import {
+  getCfaAdoptionStats,
+  getCfaDeploiementStats,
+  loadCfaSegmentationFacts,
+} from "@/common/actions/cfa/cfa-segmentation.actions";
 import {
   demandesActivationCfaDb,
   effectifsDb,
@@ -20,6 +24,7 @@ import {
   invitationsDb,
   missionLocaleCfaInvitationsDb,
   missionLocaleEffectifsDb,
+  organisationsDb,
   organismesDb,
   usersMigrationDb,
 } from "@/common/model/collections";
@@ -115,7 +120,9 @@ describe("loadCfaSegmentationFacts", () => {
       compteConfirme: false,
       derniereConnexion: null,
       derniereActiviteOrganisation: null,
+      premiereActiviteDepuisReference: null,
       nbCollaborations: 0,
+      premiereCollaboration: null,
       derniereCollaboration: null,
       derniereInvitation: null,
     });
@@ -196,6 +203,46 @@ describe("loadCfaSegmentationFacts", () => {
     });
   });
 
+  describe("première activité depuis le 20/09/2026", () => {
+    it("retient la plus ancienne connexion de l'historique postérieure au 20/09, pas les plus anciennes", async () => {
+      const { organisme, organisationId } = await insererCfa();
+      await insererUtilisateur(organisationId, {
+        connection_history: [
+          date("2026-08-01T00:00:00.000Z"),
+          date("2026-10-05T00:00:00.000Z"),
+          date("2026-11-10T00:00:00.000Z"),
+        ],
+        last_connection: date("2026-11-10T00:00:00.000Z"),
+      });
+
+      expect((await faitsDe(organisme)).premiereActiviteDepuisReference).toEqual(date("2026-10-05T00:00:00.000Z"));
+    });
+
+    it("n'en retient aucune quand toutes les connexions précèdent le 20/09", async () => {
+      const { organisme, organisationId } = await insererCfa();
+      await insererUtilisateur(organisationId, {
+        connection_history: [date("2026-06-01T00:00:00.000Z")],
+        last_connection: date("2026-08-01T00:00:00.000Z"),
+      });
+
+      expect((await faitsDe(organisme)).premiereActiviteDepuisReference).toBeNull();
+    });
+
+    it("compte la dernière connexion même sans historique, et l'activité enregistrée sur l'organisation", async () => {
+      const { organisme, organisationId } = await insererCfa();
+      await insererUtilisateur(organisationId, { last_connection: date("2026-10-20T00:00:00.000Z") });
+      await organisationsDb().updateOne(
+        { _id: organisationId },
+        { $set: { derniere_activite: date("2026-10-01T00:00:00.000Z") } },
+        { bypassDocumentValidation: true }
+      );
+
+      const faits = await faitsDe(organisme);
+      expect(faits.premiereActiviteDepuisReference).toEqual(date("2026-10-01T00:00:00.000Z"));
+      expect(faits.derniereActiviteOrganisation).toEqual(date("2026-10-01T00:00:00.000Z"));
+    });
+  });
+
   describe("dernière invitation", () => {
     it("prend la plus récente entre invitations, archives, demandes d'activation et invitations d'une Mission Locale", async () => {
       const { organisme, organisationId } = await insererCfa();
@@ -262,6 +309,7 @@ describe("loadCfaSegmentationFacts", () => {
 
       expect(await faitsDe(organisme)).toMatchObject({
         nbCollaborations: 2,
+        premiereCollaboration: date("2026-10-01T00:00:00.000Z"),
         derniereCollaboration: date("2026-11-10T00:00:00.000Z"),
       });
     });
@@ -310,5 +358,67 @@ describe("getCfaDeploiementStats", () => {
     expect((await getCfaDeploiementStats({ regions: ["75"] })).a_acquerir).toBe(1);
     expect((await getCfaDeploiementStats({ departements: ["75"] })).a_acquerir).toBe(1);
     expect((await getCfaDeploiementStats({})).a_acquerir).toBe(2);
+  });
+});
+
+describe("getCfaAdoptionStats", () => {
+  const jours = (nombre: number) => new Date(Date.now() - nombre * 24 * 60 * 60 * 1000);
+
+  it("imbrique estimation, éligibles, compte TBA et collaboration, avec la variation absolue des 30 derniers jours", async () => {
+    // connecté depuis plus de 30 jours : déjà un compte TBA au début de la fenêtre
+    const ancienneConnexion = await insererCfa();
+    await insererUtilisateur(ancienneConnexion.organisationId, {
+      connection_history: [jours(45), jours(2)],
+      last_connection: jours(2),
+    });
+    // première connexion récente : nouveau compte TBA sur la fenêtre
+    const nouvelleConnexion = await insererCfa();
+    await insererUtilisateur(nouvelleConnexion.organisationId, {
+      connection_history: [jours(5)],
+      last_connection: jours(5),
+    });
+    // a collaboré il y a plus de 30 jours : compte TBA et collaboration déjà acquis
+    const ancienneCollab = await insererCfa();
+    await insererCollaboration(ancienneCollab.organisme._id, jours(40));
+    // première collaboration récente : nouveau compte TBA et nouvelle collaboration
+    const nouvelleCollab = await insererCfa();
+    await insererCollaboration(nouvelleCollab.organisme._id, jours(10));
+    // éligible sans rien d'autre
+    await insererCfa();
+    // non éligible : compte dans l'estimation seulement, même avec des activités
+    const nonEligible = await insererCfa({}, { eligible: false });
+    await insererUtilisateur(nonEligible.organisationId, { last_connection: jours(2) });
+    await insererCollaboration(nonEligible.organisme._id, jours(3));
+    // autre région
+    await insererCfa({ adresse: { region: "11", departement: "75" } as IOrganisme["adresse"] });
+
+    expect(await getCfaAdoptionStats({ regions: ["75"] })).toEqual({
+      estimation: 6,
+      eligibles: 5,
+      avec_compte: { current: 4, variation: 2 },
+      avec_collaboration: { current: 2, variation: 1 },
+    });
+  });
+
+  it("ne compte qu'une fois un CFA qui s'est connecté et a collaboré", async () => {
+    const { organisme, organisationId } = await insererCfa();
+    await insererUtilisateur(organisationId, { connection_history: [jours(3)], last_connection: jours(3) });
+    await insererCollaboration(organisme._id, jours(2));
+    await insererCollaboration(organisme._id, jours(1));
+
+    expect(await getCfaAdoptionStats({ regions: ["75"] })).toMatchObject({
+      eligibles: 1,
+      avec_compte: { current: 1, variation: 1 },
+      avec_collaboration: { current: 1, variation: 1 },
+    });
+  });
+
+  it("renvoie des zéros pour un territoire sans CFA", async () => {
+    expect(await getCfaAdoptionStats({ regions: ["99"] })).toEqual({
+      estimation: 0,
+      eligibles: 0,
+      avec_compte: { current: 0, variation: 0 },
+      avec_collaboration: { current: 0, variation: 0 },
+    });
   });
 });

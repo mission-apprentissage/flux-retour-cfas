@@ -38,11 +38,10 @@ import {
   listCfaCollaborationsParMl,
 } from "@/common/actions/cfa/cfa-collaborations.actions";
 import { getCfaFiche, getCfaMembres } from "@/common/actions/cfa/cfa-fiche.actions";
-import { getCfaDeploiementStats } from "@/common/actions/cfa/cfa-segmentation.actions";
+import { getCfaAdoptionStats, getCfaDeploiementStats } from "@/common/actions/cfa/cfa-segmentation.actions";
 import {
   type CfaEtablissementsFilters,
   exportCfaEtablissements,
-  getCfaAdoptionStats,
   listCfaEtablissements,
 } from "@/common/actions/cfa/cfa-stats.actions";
 import { journaliserImposture } from "@/common/actions/impersonation.actions";
@@ -143,7 +142,7 @@ const traitementMlQuery = z.object({
   utilise_service: zBooleanStringSchema.optional(),
   engagee: zBooleanStringSchema.optional(),
 });
-const cfaDeploiementQuery = z.object({
+const cfaTerritoireQuery = z.object({
   region: z.string().optional(),
   departement: z.string().optional(),
   national: zBooleanStringSchema.optional(),
@@ -332,12 +331,12 @@ export default () => {
   );
   router.get(
     "/stats/cfa/adoption",
-    validateRequestMiddleware({ query: syntheseQuery }),
+    validateRequestMiddleware({ query: cfaTerritoireQuery }),
     returnResult(getCfaAdoptionRoute)
   );
   router.get(
     "/stats/cfa/deploiement",
-    validateRequestMiddleware({ query: cfaDeploiementQuery }),
+    validateRequestMiddleware({ query: cfaTerritoireQuery }),
     returnResult(getCfaDeploiementRoute)
   );
   router.get(
@@ -723,13 +722,10 @@ const getTraitementExportRoute: IndicateursHandler<z.infer<typeof exportQuery>> 
   return await getTraitementExportData({ ...scope.territoire, mlId: scope.mlId });
 };
 
-const getCfaAdoptionRoute: IndicateursHandler<z.infer<typeof syntheseQuery>> = async (req, { locals }) => {
-  const scope = await resolveStatsScope(req.query, locals.regions);
+const getCfaAdoptionRoute: IndicateursHandler<z.infer<typeof cfaTerritoireQuery>> = async (req, { locals }) =>
+  getCfaAdoptionStats(resolveTerritoire(req.query, locals.regions));
 
-  return await getCfaAdoptionStats(req.query.period || "30days", scope.territoire);
-};
-
-const getCfaDeploiementRoute: IndicateursHandler<z.infer<typeof cfaDeploiementQuery>> = async (req, { locals }) =>
+const getCfaDeploiementRoute: IndicateursHandler<z.infer<typeof cfaTerritoireQuery>> = async (req, { locals }) =>
   getCfaDeploiementStats(resolveTerritoire(req.query, locals.regions));
 
 const buildCfaEtablissementsFilters = (
