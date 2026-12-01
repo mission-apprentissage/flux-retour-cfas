@@ -23,17 +23,18 @@
   color: var(--artwork-minor-red-marianne);
 }
 
+/* Le haut du contenu est calé pour que le fil soit à la hauteur de « Annuler et quitter » (marge de la colonne + 8 px). */
 .contenu {
   display: flex;
   flex-direction: column;
   gap: 1.5rem;
-  padding: 1rem 0 4rem;
+  padding: 2.5rem 0 4rem;
 }
 
 .fil {
-  margin: 0;
-  font-size: 0.75rem;
-  line-height: 1.25rem;
+  margin: 0 0 0.5rem;
+  font-size: 1rem;
+  line-height: 1.5rem;
   color: var(--text-title-grey);
 }
 
@@ -103,6 +104,7 @@
 
 .question {
   padding: 0;
+  margin: 0;
   font-size: 1.125rem;
   font-weight: 700;
   line-height: 1.75rem;
@@ -171,5 +173,51 @@
   .sidebar {
     padding: 1rem 0 0;
     border-right: 0;
+  }
+
+  .contenu {
+    padding-top: 1rem;
+  }
+}
+
+.section {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.champs {
+  display: flex;
+  flex-direction: column;
+  gap: 1.5rem;
+}
+
+.champDate {
+  width: 100%;
+  max-width: 17.625rem;
+}
+
+.ligneHeures {
+  display: grid;
+  grid-template-columns: 1fr 1fr 10.6875rem;
+  gap: 1.5rem;
+}
+
+/* Champ calculé : lisible mais sans le cadre d'un champ à remplir. */
+.duree.duree {
+  color: var(--text-default-grey);
+  cursor: default;
+  border-bottom-color: transparent;
+}
+
+.hint {
+  font-size: 0.75rem;
+  line-height: 1.25rem;
+  color: var(--text-mention-grey);
+}
+
+@media (max-width: 62em) {
+  .ligneHeures {
+    grid-template-columns: 1fr 1fr;
   }
 }
