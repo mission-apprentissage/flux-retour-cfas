@@ -13,6 +13,13 @@
   color: var(--text-title-grey);
 }
 
+.subtitle {
+  margin: 0;
+  font-size: 12px;
+  line-height: 20px;
+  color: var(--text-mention-grey);
+}
+
 .kpis {
   display: flex;
   flex-wrap: wrap;

@@ -91,6 +91,11 @@ export function formatDelta(delta: number) {
   return <span className={commonStyles.deltaNegative}>{delta}</span>;
 }
 
+/** Écart absolu de CFA, avec son signe : « +12 CFA », « -3 CFA », « 0 CFA ». */
+export function formatVariationCfa(variation: number): string {
+  return `${variation > 0 ? "+" : ""}${variation.toLocaleString("fr-FR")} CFA`;
+}
+
 export function formatVariationBadge(variation: string) {
   const numValue = parseInt(variation.replace(/[+%]/g, ""));
   if (numValue === 0) return <span className={commonStyles.variationZero}>{variation}</span>;

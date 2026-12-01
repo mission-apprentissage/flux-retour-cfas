@@ -7,7 +7,11 @@ import { useStatsFilters } from "../hooks/useStatsFilters";
 import { getPeriodOptions } from "./PeriodSelector";
 import styles from "./StatsFilters.module.css";
 
-export function StatsFilters() {
+interface StatsFiltersProps {
+  showPeriod?: boolean;
+}
+
+export function StatsFilters({ showPeriod = true }: StatsFiltersProps) {
   const {
     period,
     setPeriod,
@@ -28,25 +32,27 @@ export function StatsFilters() {
 
   return (
     <div className={styles.filters}>
-      <DropdownMenu
-        label={periodLabel}
-        buttonIconId="ri-calendar-line"
-        ariaLabel={`Période : ${periodLabel}`}
-        priority="secondary"
-        align="left"
-      >
-        {() =>
-          periodOptions.map((option) => (
-            <DropdownMenuButton
-              key={option.value}
-              selected={option.value === period}
-              onClick={() => setPeriod(option.value)}
-            >
-              {option.label}
-            </DropdownMenuButton>
-          ))
-        }
-      </DropdownMenu>
+      {showPeriod && (
+        <DropdownMenu
+          label={periodLabel}
+          buttonIconId="ri-calendar-line"
+          ariaLabel={`Période : ${periodLabel}`}
+          priority="secondary"
+          align="left"
+        >
+          {() =>
+            periodOptions.map((option) => (
+              <DropdownMenuButton
+                key={option.value}
+                selected={option.value === period}
+                onClick={() => setPeriod(option.value)}
+              >
+                {option.label}
+              </DropdownMenuButton>
+            ))
+          }
+        </DropdownMenu>
+      )}
 
       <DropdownMenu
         label={regionLabel}

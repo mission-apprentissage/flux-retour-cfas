@@ -27,7 +27,7 @@ export const STATS_NAV_ITEMS = [
     isActive: (pathname: string) => pathname.startsWith(`${BASE_PATH}/cfa`),
   },
   {
-    text: "Collaborations",
+    text: "Suivi collaborations",
     href: `${BASE_PATH}/collaborations`,
     isActive: (pathname: string) => pathname.startsWith(`${BASE_PATH}/collaborations`),
   },

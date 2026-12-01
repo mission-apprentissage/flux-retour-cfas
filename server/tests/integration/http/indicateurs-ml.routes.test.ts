@@ -1236,6 +1236,10 @@ describe("Indicateurs ML routes (territoriales)", () => {
   });
 
   describe("GET /stats/cfa/adoption", () => {
+    const BASE = "/api/v1/organisation/indicateurs-ml/stats/cfa/adoption";
+    const CFA_ELIGIBLE_SANS_COLLAB = new ObjectId();
+    const anneeCourante = getActiveAnneesScolaires(new Date())[0];
+
     const buildOrganisme = (id: ObjectId, region: string, extra: Record<string, unknown> = {}) => ({
       _id: id,
       created_at: new Date(),
@@ -1244,33 +1248,43 @@ describe("Indicateurs ML routes (territoriales)", () => {
       est_dans_le_referentiel: "present",
       ...extra,
     });
+    const buildEligible = (id: ObjectId, region: string, numero: number) =>
+      buildOrganisme(id, region, {
+        siret: `1300279230${String(numero).padStart(4, "0")}`,
+        uai: `016${String(numero).padStart(4, "0")}A`,
+        nature: "formateur",
+        formations_count: 1,
+      });
 
     beforeEach(async () => {
       await organismesDb().insertMany(
         [
-          buildOrganisme(CFA_A, "11", { has_account: true }),
+          buildEligible(CFA_A, "11", 1),
+          buildEligible(CFA_ELIGIBLE_SANS_COLLAB, "11", 2),
           buildOrganisme(new ObjectId(), "11", { formations_count: 2 }),
           buildOrganisme(new ObjectId(), "11", { ferme: true, has_account: true }),
           buildOrganisme(new ObjectId(), "11", { est_dans_le_referentiel: "absent" }),
-          buildOrganisme(CFA_B, "84", { has_account: true }),
+          buildEligible(CFA_B, "84", 3),
         ] as never[],
+        { bypassDocumentValidation: true }
+      );
+      await effectifsDb().insertMany(
+        [CFA_A, CFA_ELIGIBLE_SANS_COLLAB, CFA_B].map(
+          (organisme_id) => ({ _id: new ObjectId(), organisme_id, annee_scolaire: anneeCourante }) as never
+        ),
         { bypassDocumentValidation: true }
       );
     });
 
-    it("Compte les CFA du référentiel non fermés de la région et ceux qui ont collaboré", async () => {
-      const response = await requestAsOrganisation(
-        DREETS_IDF,
-        "get",
-        "/api/v1/organisation/indicateurs-ml/stats/cfa/adoption"
-      );
+    it("Compte les CFA du référentiel non fermés de la région, les éligibles et ceux qui ont collaboré", async () => {
+      const response = await requestAsOrganisation(DREETS_IDF, "get", BASE);
 
       expect(response.status).toBe(200);
       expect(response.data).toMatchObject({
-        estimation: 2,
-        compatibles: 0,
-        avec_compte: { current: 1 },
-        avec_collaboration: { current: 1 },
+        estimation: 3,
+        eligibles: 2,
+        avec_compte: { current: 1, variation: expect.any(Number) },
+        avec_collaboration: { current: 1, variation: expect.any(Number) },
       });
     });
 
@@ -1284,80 +1298,52 @@ describe("Indicateurs ML routes (territoriales)", () => {
         { bypassDocumentValidation: true }
       );
 
-      const response = await requestAsOrganisation(
-        DREETS_IDF,
-        "get",
-        "/api/v1/organisation/indicateurs-ml/stats/cfa/adoption"
-      );
+      const response = await requestAsOrganisation(DREETS_IDF, "get", BASE);
 
-      expect(response.data).toMatchObject({ estimation: 3, avec_compte: { current: 1 } });
+      expect(response.data).toMatchObject({ estimation: 4, eligibles: 2 });
     });
 
-    it("Date la création du compte d'un CFA par la confirmation de son premier utilisateur", async () => {
+    it("Compte comme compte TBA un CFA éligible connecté depuis le 20/09/2026", async () => {
       const organisationId = new ObjectId();
-      const jours = (nombre: number) => new Date(Date.now() - nombre * 24 * 60 * 60 * 1000);
       await organisationsDb().insertOne(
         {
           _id: organisationId,
           type: "ORGANISME_FORMATION",
-          organisme_id: CFA_A.toString(),
+          organisme_id: CFA_ELIGIBLE_SANS_COLLAB.toString(),
           created_at: new Date(),
         } as never,
         { bypassDocumentValidation: true }
       );
+      const jours = (nombre: number) => new Date(Date.now() - nombre * 24 * 60 * 60 * 1000);
       await usersMigrationDb().insertOne(
         {
           _id: new ObjectId(),
           organisation_id: organisationId,
           account_status: "CONFIRMED",
           created_at: jours(200),
-          confirmed_at: jours(100),
+          last_connection: jours(2),
+          connection_history: [jours(2)],
         } as never,
         { bypassDocumentValidation: true }
       );
 
-      const response = await requestAsOrganisation(
-        DREETS_IDF,
-        "get",
-        "/api/v1/organisation/indicateurs-ml/stats/cfa/adoption?period=30days"
-      );
-      expect(response.data.avec_compte).toEqual({ current: 1, variation: "0%" });
+      const response = await requestAsOrganisation(DREETS_IDF, "get", BASE);
 
-      await usersMigrationDb().updateOne(
-        { organisation_id: organisationId },
-        { $set: { confirmed_at: jours(10) } },
-        { bypassDocumentValidation: true }
-      );
-      const recent = await requestAsOrganisation(
-        DREETS_IDF,
-        "get",
-        "/api/v1/organisation/indicateurs-ml/stats/cfa/adoption?period=30days"
-      );
-      expect(recent.data.avec_compte.current).toBe(1);
-      expect(recent.data.avec_compte.variation).not.toBe("0%");
+      expect(response.data.avec_compte.current).toBe(2);
+      expect(response.data.avec_compte.variation).toBe(1);
+      expect(response.data.avec_collaboration.current).toBe(1);
     });
 
     it("Ouvre le national et les autres régions", async () => {
-      const national = await requestAsOrganisation(
-        DREETS_IDF,
-        "get",
-        "/api/v1/organisation/indicateurs-ml/stats/cfa/adoption?national=true"
-      );
+      const national = await requestAsOrganisation(DREETS_IDF, "get", `${BASE}?national=true`);
       expect(national.data).toMatchObject({
-        estimation: 3,
+        estimation: 4,
+        eligibles: 3,
         avec_compte: { current: 2 },
         avec_collaboration: { current: 2 },
       });
 
-      expect(
-        (
-          await requestAsOrganisation(
-            DREETS_IDF,
-            "get",
-            "/api/v1/organisation/indicateurs-ml/stats/cfa/adoption?region=84"
-          )
-        ).status
-      ).toBe(200);
+      expect((await requestAsOrganisation(DREETS_IDF, "get", `${BASE}?region=84`)).status).toBe(200);
     });
   });
 

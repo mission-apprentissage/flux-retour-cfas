@@ -1,7 +1,12 @@
 import { CFA_DEPLOIEMENT_REFERENCE_DATE } from "shared/constants/collaboration";
 import { describe, expect, it } from "vitest";
 
-import { classifyCfa, type ICfaSegmentationFacts } from "@/common/actions/cfa/cfa-segmentation.actions";
+import {
+  avaitCollabore,
+  avaitCompteTba,
+  classifyCfa,
+  type ICfaSegmentationFacts,
+} from "@/common/actions/cfa/cfa-segmentation.actions";
 
 const NOW = new Date("2026-12-01T10:00:00.000Z");
 const joursAvant = (jours: number) => new Date(NOW.getTime() - jours * 24 * 60 * 60 * 1000);
@@ -12,7 +17,9 @@ const faits = (overrides: Partial<ICfaSegmentationFacts> = {}): ICfaSegmentation
   compteConfirme: false,
   derniereConnexion: null,
   derniereActiviteOrganisation: null,
+  premiereActiviteDepuisReference: null,
   nbCollaborations: 0,
+  premiereCollaboration: null,
   derniereCollaboration: null,
   derniereInvitation: null,
   ...overrides,
@@ -117,5 +124,34 @@ describe("classifyCfa", () => {
     it("ne retient jamais un CFA non éligible", () => {
       expect(listesDe({ eligible: false, derniereInvitation: joursAvant(90) })).toEqual([]);
     });
+  });
+});
+
+describe("avaitCompteTba et avaitCollabore", () => {
+  const JOURS_30 = joursAvant(30);
+
+  it("n'avait pas de compte TBA sans connexion depuis le 20/09 ni collaboration", () => {
+    expect(avaitCompteTba(faits(), JOURS_30)).toBe(false);
+    expect(avaitCollabore(faits(), JOURS_30)).toBe(false);
+  });
+
+  it("avait un compte TBA si une activité depuis le 20/09 est antérieure à la date", () => {
+    expect(avaitCompteTba(faits({ premiereActiviteDepuisReference: joursAvant(40) }), JOURS_30)).toBe(true);
+  });
+
+  it("n'avait pas encore de compte TBA si la première activité date d'après", () => {
+    expect(avaitCompteTba(faits({ premiereActiviteDepuisReference: joursAvant(10) }), JOURS_30)).toBe(false);
+  });
+
+  it("avait un compte TBA dès sa première collaboration, même sans connexion connue", () => {
+    const fait = faits({ nbCollaborations: 1, premiereCollaboration: joursAvant(35) });
+    expect(avaitCollabore(fait, JOURS_30)).toBe(true);
+    expect(avaitCompteTba(fait, JOURS_30)).toBe(true);
+  });
+
+  it("n'avait pas collaboré si le premier dossier a été envoyé depuis", () => {
+    const fait = faits({ nbCollaborations: 2, premiereCollaboration: joursAvant(5) });
+    expect(avaitCollabore(fait, JOURS_30)).toBe(false);
+    expect(avaitCompteTba(fait, JOURS_30)).toBe(false);
   });
 });
