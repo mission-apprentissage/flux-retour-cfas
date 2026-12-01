@@ -45,7 +45,7 @@ export async function loginSipaVnext(
   username: string,
   password: string
 ): Promise<{ token: string; expiresIn: number }> {
-  const user = config.auth.sipa.jwtSecret ? await sipaVnextUsersDb().findOne({ username }) : null;
+  const user = config.auth.sipa.jwtSecret ? await sipaVnextUsersDb().findOne({ username: { $eq: username } }) : null;
   const passOk = compareWithTimingSafety(password, user?.password);
   if (!user || !passOk) throw Boom.unauthorized("Identifiant ou mot de passe incorrect");
   await sipaVnextUsersDb().updateOne({ _id: user._id }, { $set: { last_connection: new Date() } });
