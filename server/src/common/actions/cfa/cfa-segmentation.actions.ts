@@ -4,7 +4,12 @@ import {
   CFA_DEPLOIEMENT_REFERENCE_DATE,
   CFA_RELANCE_DELAI_DAYS,
 } from "shared/constants/collaboration";
-import type { CfaListe, ICfaAdoptionStats, ICfaDeploiementStats } from "shared/models/data/nationalStats.model";
+import type {
+  CfaEligibilite,
+  CfaListe,
+  ICfaAdoptionStats,
+  ICfaDeploiementStats,
+} from "shared/models/data/nationalStats.model";
 import { normalizeToUTCDay, subtractDaysUTC } from "shared/utils/date";
 
 import { buildDossierEnvoyeMatch } from "@/common/actions/admin/collaborations/collaboration-stats.actions";
@@ -42,8 +47,6 @@ export interface ICfaSegmentationFacts {
   derniereCollaboration: Date | null;
   derniereInvitation: Date | null;
 }
-
-export type CfaEligibilite = "oui" | "non" | "a_completer";
 
 export interface ICfaClassification {
   eligibilite: CfaEligibilite;
@@ -274,6 +277,73 @@ export async function loadCfaSegmentationFacts(organismeIds: ObjectId[]): Promis
   }
 
   return facts;
+}
+
+/**
+ * Emails des contacts « admin » identifiés par CFA : utilisateurs confirmés, invitations en attente et demandes
+ * d'activation envoyées, hors rôle « membre ». En minuscules, dédoublonnés et triés. Données nominatives : à
+ * n'exposer que dans le périmètre autorisé.
+ */
+export async function loadCfaContactsAdmin(organismeIds: ObjectId[]): Promise<Map<string, string[]>> {
+  if (organismeIds.length === 0) return new Map();
+
+  const [organisations, demandes] = await Promise.all([
+    organisationsDb()
+      .find(
+        { type: "ORGANISME_FORMATION", organisme_id: { $in: organismeIds.map((id) => id.toString()) } },
+        { projection: { _id: 1, organisme_id: 1 } }
+      )
+      .toArray() as Promise<OrganisationCfa[]>,
+    demandesActivationCfaDb()
+      .find(
+        { organisme_id: { $in: organismeIds }, statut: { $in: ["envoyee", "invitation_expiree"] } },
+        { projection: { organisme_id: 1, email: 1 } }
+      )
+      .toArray(),
+  ]);
+
+  const organismeIdByOrganisationId = new Map<string, string>();
+  for (const organisation of organisations) {
+    if (organisation.organisme_id)
+      organismeIdByOrganisationId.set(organisation._id.toString(), organisation.organisme_id);
+  }
+  const organisationIds = organisations.map((organisation) => organisation._id);
+
+  const [utilisateurs, invitations] = await Promise.all([
+    usersMigrationDb()
+      .find(
+        {
+          organisation_id: { $in: organisationIds },
+          account_status: "CONFIRMED",
+          organisation_role: { $ne: "member" },
+        },
+        { projection: { organisation_id: 1, email: 1 } }
+      )
+      .toArray(),
+    invitationsDb()
+      .find(
+        { organisation_id: { $in: organisationIds }, role: { $ne: "member" } },
+        { projection: { organisation_id: 1, email: 1 } }
+      )
+      .toArray(),
+  ]);
+
+  const emails = new Map<string, Set<string>>();
+  const add = (organismeId: string | undefined, email: string | null | undefined) => {
+    const adresse = email?.trim().toLowerCase();
+    if (!organismeId || !adresse) return;
+    const deja = emails.get(organismeId);
+    if (deja) deja.add(adresse);
+    else emails.set(organismeId, new Set([adresse]));
+  };
+  for (const { organisation_id, email } of [...utilisateurs, ...invitations]) {
+    add(organismeIdByOrganisationId.get(organisation_id.toString()), email);
+  }
+  for (const { organisme_id, email } of demandes) {
+    add(organisme_id?.toString(), email);
+  }
+
+  return new Map([...emails].map(([organismeId, adresses]) => [organismeId, [...adresses].sort()]));
 }
 
 const loadCfaSegmentationDuTerritoire = async (territoire: CfaTerritoire) => {

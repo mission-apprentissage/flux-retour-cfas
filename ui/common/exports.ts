@@ -248,11 +248,18 @@ export const cfaEtablissementsExportColumns = [
   { label: "Code postal", key: "code_postal", xlsxType: "string", width: 12 },
   { label: "Commune", key: "commune", width: 25 },
   { label: "Adresse", key: "adresse", width: 50 },
-  { label: "Compte TBA", key: "compte_tba", width: 12 },
+  { label: "Éligible collab", key: "eligible_collab", width: 16 },
+  { label: "Compte TBA collab", key: "compte_tba", width: 18 },
   { label: "Collaboration activée", key: "collab_active", width: 20 },
   { label: "Collaborations", key: "nb_collaborations", width: 15 },
   { label: "Dernière activité", key: "derniere_activite", xlsxType: "date", width: 18 },
 ] as const satisfies ReadonlyArray<ExportColumn>;
+
+export const cfaEtablissementsContactsExportColumn = {
+  label: "Contacts admin",
+  key: "contacts_admin",
+  width: 50,
+} as const satisfies ExportColumn;
 
 export const mlAlertesExportColumns = [
   { label: "Mission Locale", key: "nom", width: 45 },

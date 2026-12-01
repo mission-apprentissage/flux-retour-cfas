@@ -37,9 +37,13 @@ import {
   getTerritoireCollaborationStats,
   listCfaCollaborationsParMl,
 } from "@/common/actions/cfa/cfa-collaborations.actions";
+import { listCfaEtablissements } from "@/common/actions/cfa/cfa-etablissements.actions";
 import { getCfaFiche, getCfaMembres } from "@/common/actions/cfa/cfa-fiche.actions";
-import { getCfaAdoptionStats, getCfaDeploiementStats } from "@/common/actions/cfa/cfa-segmentation.actions";
-import { listCfaEtablissements } from "@/common/actions/cfa/cfa-stats.actions";
+import {
+  getCfaAdoptionStats,
+  getCfaDeploiementStats,
+  loadCfaContactsAdmin,
+} from "@/common/actions/cfa/cfa-segmentation.actions";
 import { journaliserImposture } from "@/common/actions/impersonation.actions";
 import { listCollaborationsCfaOrigine } from "@/common/actions/mission-locale/collaboration-cfa-origine.actions";
 import { getCollaborationCorrelations } from "@/common/actions/mission-locale/collaboration-correlations.actions";
@@ -153,7 +157,7 @@ const cfaEtablissementsExportQuery = z.object({
   utilisateur: zBooleanStringSchema.optional(),
   qualiopi: zBooleanStringSchema.optional(),
   collab_active: zBooleanStringSchema.optional(),
-  sort_by: zCfaEtablissementsSortBy.default("collaborations"),
+  sort_by: zCfaEtablissementsSortBy.default("activite"),
   sort_order: z.enum(["asc", "desc"]).default("desc"),
 });
 const cfaEtablissementsQuery = cfaEtablissementsExportQuery.extend({
@@ -756,10 +760,28 @@ const getCfaEtablissementsRoute: IndicateursHandler<z.infer<typeof cfaEtablissem
   };
 };
 
+/**
+ * Les emails des contacts admin ne sortent que pour les CFA du périmètre nominatif de l'utilisateur (région de la
+ * DREETS, département de la DDETS, tout pour l'admin, rien pour l'ARML) : ailleurs `contacts_admin` vaut `null`.
+ */
 const getCfaEtablissementsExportRoute: IndicateursHandler<z.infer<typeof cfaEtablissementsExportQuery>> = async (
   req,
   { locals }
-) => ({ data: await findCfaEtablissements(req.query, locals.regions) });
+) => {
+  const rows = await findCfaEtablissements(req.query, locals.regions);
+  const visibles = rows.filter((row) =>
+    peutVoirNominatif(locals, { region: row.region, departement: row.departement })
+  );
+  const contacts = await loadCfaContactsAdmin(visibles.map((row) => new ObjectId(row.id)));
+  const idsVisibles = new Set(visibles.map((row) => row.id));
+
+  return {
+    data: rows.map((row) => ({
+      ...row,
+      contacts_admin: idsVisibles.has(row.id) ? (contacts.get(row.id) ?? []) : null,
+    })),
+  };
+};
 
 const cfaInvitesOptions = (query: TerritoireQuery, userRegions: string[]) => ({
   territoire: resolveTerritoire(query, userRegions),

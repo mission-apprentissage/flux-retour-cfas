@@ -228,3 +228,8 @@ export const CFA_COMPATIBLES_DEFINITION =
 
 export const CFA_AVEC_COMPTE_DEFINITION =
   "CFA éligibles à la collaboration dont un utilisateur s'est connecté depuis le 20/09/2026, ou qui ont déjà collaboré.";
+
+export const CFA_ELIGIBLE_COLLAB_DEFINITION = `${CFA_COMPATIBLES_DEFINITION} « À compléter » : aucun contact « Admin » n'est encore identifié pour ce CFA.`;
+
+export const CFA_COMPTE_TBA_COLLAB_DEFINITION =
+  "CFA dont un utilisateur s'est connecté depuis le 20/09/2026, ou qui ont déjà collaboré.";

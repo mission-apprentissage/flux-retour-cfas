@@ -430,9 +430,12 @@ const zCfaDeploiementStats = z.object({
 
 export type ICfaDeploiementStats = z.output<typeof zCfaDeploiementStats>;
 
-export const CFA_ETABLISSEMENTS_SORT_FIELDS = ["nom", "localisation", "compte", "collaborations", "activite"] as const;
+export const CFA_ETABLISSEMENTS_SORT_FIELDS = ["nom", "eligible", "compte", "collaborations", "activite"] as const;
 export const zCfaEtablissementsSortBy = z.enum(CFA_ETABLISSEMENTS_SORT_FIELDS);
 export type CfaEtablissementsSortBy = z.output<typeof zCfaEtablissementsSortBy>;
+
+const zCfaEligibilite = z.enum(["oui", "non", "a_completer"]);
+export type CfaEligibilite = z.output<typeof zCfaEligibilite>;
 
 const zCfaEtablissement = z.object({
   id: z.string(),
@@ -441,17 +444,21 @@ const zCfaEtablissement = z.object({
   siret: z.string(),
   nature: z.string().nullable(),
   qualiopi: z.boolean().nullable(),
+  region: z.string().nullable(),
   departement: z.string().nullable(),
   adresse: z
     .object({ code_postal: z.string().nullish(), commune: z.string().nullish(), complete: z.string().nullish() })
     .nullable(),
-  has_account: z.boolean(),
+  eligible_collab: zCfaEligibilite,
+  compte_tba: z.boolean(),
   collab_active: z.boolean(),
   nb_collaborations: z.number(),
   derniere_activite: z.date().nullable(),
 });
 
 export type ICfaEtablissement = z.output<typeof zCfaEtablissement>;
+/** Export : `contacts_admin` vaut `null` quand le périmètre de l'utilisateur ne l'autorise pas à voir les contacts. */
+export type ICfaEtablissementExport = ICfaEtablissement & { contacts_admin: string[] | null };
 
 export interface ICfaEtablissementsResponse {
   data: ICfaEtablissement[];

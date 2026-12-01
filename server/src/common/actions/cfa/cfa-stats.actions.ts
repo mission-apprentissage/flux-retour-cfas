@@ -1,12 +1,8 @@
 import type { ObjectId } from "bson";
-import type { Document } from "mongodb";
 import { STATUT_PRESENCE_REFERENTIEL } from "shared/constants/organisme";
-import type { CfaEtablissementsSortBy, ICfaEtablissement } from "shared/models/data/nationalStats.model";
 
-import { fetchCollaborationsByOrgId } from "@/common/actions/admin/collaborations/collaboration-stats.actions";
 import type { Territoire } from "@/common/actions/mission-locale/mission-locale-stats.helpers";
-import { buildOrganismeNatureFilter, buildOrganismeSearchFilter } from "@/common/actions/organismes/organismes.actions";
-import { organisationsDb, organismesDb, usersMigrationDb } from "@/common/model/collections";
+import { organisationsDb, usersMigrationDb } from "@/common/model/collections";
 
 export type CfaTerritoire = Territoire;
 
@@ -23,16 +19,6 @@ export const buildCfaTerritoireMatch = ({ regions, departements }: CfaTerritoire
 export const buildCfaActifMatch = () => ({
   $or: [{ formations_count: { $gt: 0 } }, { effectifs_annees_actives_count: { $gt: 0 } }, { has_account: true }],
 });
-
-export interface CfaEtablissementsFilters extends CfaTerritoire {
-  search?: string;
-  natures?: string[];
-  utilisateur?: boolean;
-  qualiopi?: boolean;
-  collabActive?: boolean;
-  sortBy: CfaEtablissementsSortBy;
-  sortOrder: "asc" | "desc";
-}
 
 /**
  * Dernière activité réelle des CFA (consultation d'une fiche jeune, collaboration), par organisme. Tant qu'aucune
@@ -76,102 +62,3 @@ export const fetchDerniereActiviteByOrgId = async (organismeIds: ObjectId[]): Pr
   }
   return result;
 };
-
-const compareNullable = <T>(a: T | null, b: T | null, compare: (x: T, y: T) => number, direction: number) => {
-  if (a === null || b === null) return a === b ? 0 : a === null ? 1 : -1;
-  return compare(a, b) * direction;
-};
-
-const compareText = (a: string, b: string) => a.localeCompare(b, "fr", { sensitivity: "base" });
-
-const ETABLISSEMENT_COMPARATORS: Record<
-  CfaEtablissementsSortBy,
-  (a: ICfaEtablissement, b: ICfaEtablissement, direction: number) => number
-> = {
-  nom: (a, b, direction) => compareNullable(a.nom, b.nom, compareText, direction),
-  localisation: (a, b, direction) =>
-    compareNullable(a.adresse?.commune || null, b.adresse?.commune || null, compareText, direction),
-  compte: (a, b, direction) => (Number(a.has_account) - Number(b.has_account)) * direction,
-  collaborations: (a, b, direction) => (a.nb_collaborations - b.nb_collaborations) * direction,
-  activite: (a, b, direction) =>
-    compareNullable(a.derniere_activite, b.derniere_activite, (x, y) => x.getTime() - y.getTime(), direction),
-};
-
-/** Établissements du territoire filtrés et triés ; les colonnes calculées (collaborations, activité) imposent un tri en mémoire. */
-export async function listCfaEtablissements({
-  regions,
-  departements,
-  search,
-  natures,
-  utilisateur,
-  qualiopi,
-  collabActive,
-  sortBy,
-  sortOrder,
-}: CfaEtablissementsFilters): Promise<ICfaEtablissement[]> {
-  const filters: Document[] = [buildCfaTerritoireMatch({ regions, departements }), buildCfaActifMatch()];
-  if (natures?.length) filters.push(buildOrganismeNatureFilter(natures));
-  if (utilisateur !== undefined) filters.push({ has_account: utilisateur ? true : { $ne: true } });
-  if (qualiopi !== undefined) filters.push({ qualiopi: qualiopi ? true : { $ne: true } });
-  if (search && search.trim().length >= 2) filters.push(buildOrganismeSearchFilter(search));
-
-  const organismes = await organismesDb()
-    .find(
-      { $and: filters },
-      {
-        projection: {
-          _id: 1,
-          enseigne: 1,
-          raison_sociale: 1,
-          uai: 1,
-          siret: 1,
-          nature: 1,
-          qualiopi: 1,
-          has_account: 1,
-          is_allowed_collab: 1,
-          collab_suspended_at: 1,
-          "adresse.code_postal": 1,
-          "adresse.commune": 1,
-          "adresse.complete": 1,
-          "adresse.departement": 1,
-        },
-      }
-    )
-    .toArray();
-  const organismeIds = organismes.map((organisme) => organisme._id);
-
-  const [collaborations, connexions] = await Promise.all([
-    fetchCollaborationsByOrgId(organismeIds, new Date(), null),
-    fetchDerniereActiviteByOrgId(organismeIds),
-  ]);
-
-  const rows: ICfaEtablissement[] = organismes.map((organisme) => {
-    const id = organisme._id.toString();
-    return {
-      id,
-      nom: (organisme.enseigne || organisme.raison_sociale)?.trim() || null,
-      uai: organisme.uai ?? null,
-      siret: organisme.siret,
-      nature: organisme.nature ?? null,
-      qualiopi: organisme.qualiopi ?? null,
-      departement: organisme.adresse?.departement ?? null,
-      adresse: organisme.adresse
-        ? {
-            code_postal: organisme.adresse.code_postal,
-            commune: organisme.adresse.commune,
-            complete: organisme.adresse.complete,
-          }
-        : null,
-      has_account: organisme.has_account === true,
-      collab_active: organisme.is_allowed_collab === true && !organisme.collab_suspended_at,
-      nb_collaborations: collaborations.get(id)?.nb ?? 0,
-      derniere_activite: connexions.get(id) ?? null,
-    };
-  });
-
-  const direction = sortOrder === "asc" ? 1 : -1;
-  const compare = ETABLISSEMENT_COMPARATORS[sortBy];
-  return rows
-    .filter((row) => collabActive === undefined || row.nb_collaborations > 0 === collabActive)
-    .sort((a, b) => compare(a, b, direction) || ETABLISSEMENT_COMPARATORS.nom(a, b, 1));
-}

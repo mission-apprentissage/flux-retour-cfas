@@ -18,11 +18,6 @@
   min-width: 280px;
 }
 
-.table th:nth-child(2),
-.table td:nth-child(2) {
-  min-width: 180px;
-}
-
 .nameCell {
   composes: nameCell from "./CfaInvitesSansCollabTable.module.css";
 }

@@ -2,7 +2,7 @@
 
 import Alert from "@codegouvfr/react-dsfr/Alert";
 import { Button } from "@codegouvfr/react-dsfr/Button";
-import { Input } from "@codegouvfr/react-dsfr/Input";
+import { SearchBar } from "@codegouvfr/react-dsfr/SearchBar";
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { CfaEtablissementsSortBy } from "shared/models/data/nationalStats.model";
 
@@ -39,11 +39,9 @@ export function CfaEtablissementsCard() {
   const [searchInput, setSearchInput] = useState("");
   const [search, setSearch] = useState("");
   const [total, setTotal] = useState<number>();
-  const { sortColumn, sortDirection, handleSort } = useSortableTable<CfaEtablissementsSortBy>(
-    "collaborations",
-    "desc",
-    { columnDefaultDirections: { nom: "asc", localisation: "asc" } }
-  );
+  const { sortColumn, sortDirection, handleSort } = useSortableTable<CfaEtablissementsSortBy>("activite", "desc", {
+    columnDefaultDirections: { nom: "asc" },
+  });
 
   useEffect(() => {
     const timer = setTimeout(() => setSearch(searchInput.trim()), 300);
@@ -82,7 +80,7 @@ export function CfaEtablissementsCard() {
 
   return (
     <OverviewCard
-      title="Les établissements de formation du territoire"
+      title="Tous les établissements de formation du territoire"
       actions={
         <>
           {total !== undefined && <span className={styles.count}>{total.toLocaleString("fr-FR")} CFA</span>}
@@ -93,7 +91,7 @@ export function CfaEtablissementsCard() {
             onClick={exportData}
             disabled={isExporting}
           >
-            {isExporting ? "Export en cours..." : "Exporter les données"}
+            {isExporting ? "Export en cours..." : "Exporter toutes les données"}
           </Button>
         </>
       }
@@ -101,16 +99,21 @@ export function CfaEtablissementsCard() {
       {exportError && (
         <Alert severity="error" title="Erreur" description={exportError} closable onClose={clearError} small />
       )}
-      <Input
+      <SearchBar
         label="Rechercher un établissement"
-        hideLabel
-        nativeInputProps={{
-          placeholder: "Rechercher par nom d'établissement, UAI, SIRET, commune…",
-          value: searchInput,
-          onChange: (e) => setSearchInput(e.target.value),
-          type: "search",
-        }}
-        className={styles.search}
+        className={styles.searchLarge}
+        allowEmptySearch
+        onButtonClick={(text) => setSearch(text.trim())}
+        renderInput={({ className, id, type }) => (
+          <input
+            className={className}
+            id={id}
+            type={type}
+            placeholder="Rechercher par nom d'établissement, UAI, SIRET, commune…"
+            value={searchInput}
+            onChange={(e) => setSearchInput(e.target.value)}
+          />
+        )}
       />
       <div className={styles.filters}>
         <span className={styles.filtersLabel}>Filtrer</span>

@@ -5,10 +5,15 @@ import { Table } from "@codegouvfr/react-dsfr/Table";
 import { format } from "date-fns/format";
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import type { CfaEtablissementsSortBy, ICfaEtablissement } from "shared/models/data/nationalStats.model";
+import type {
+  CfaEligibilite,
+  CfaEtablissementsSortBy,
+  ICfaEtablissement,
+} from "shared/models/data/nationalStats.model";
 
 import { TableSkeleton } from "@/app/_components/common/Skeleton";
 
+import { CFA_COMPTE_TBA_COLLAB_DEFINITION, CFA_ELIGIBLE_COLLAB_DEFINITION } from "../constants";
 import { usePageForParams } from "../hooks/usePageForParams";
 import { type CfaEtablissementsParams, useCfaEtablissements } from "../hooks/useStatsQueries";
 import { StatsErrorHandler } from "../ui/StatsErrorHandler";
@@ -20,19 +25,43 @@ import { StatsTablePagination } from "./StatsTablePagination";
 
 const COLUMNS: Array<{ column: CfaEtablissementsSortBy; label: string; centered?: boolean; tooltip?: string }> = [
   { column: "nom", label: "Raison sociale" },
-  { column: "localisation", label: "Localisation" },
-  { column: "compte", label: "Compte TBA ?", centered: true },
+  { column: "eligible", label: "Éligible collab", centered: true, tooltip: CFA_ELIGIBLE_COLLAB_DEFINITION },
+  { column: "compte", label: "Compte TBA collab", centered: true, tooltip: CFA_COMPTE_TBA_COLLAB_DEFINITION },
   {
     column: "collaborations",
     label: "Collaborations",
     centered: true,
     tooltip: "Dossiers envoyés par le CFA aux Missions Locales, depuis le lancement de la collaboration.",
   },
-  { column: "activite", label: "Activité", centered: true },
+  { column: "activite", label: "Dernière activité", centered: true },
 ];
 
+const ELIGIBILITE_BADGES: Record<CfaEligibilite, { label: string; severity?: "success" | "warning" }> = {
+  oui: { label: "Oui", severity: "success" },
+  a_completer: { label: "À compléter", severity: "warning" },
+  non: { label: "Non" },
+};
+
+function BadgeCell({ label, severity }: { label: string; severity?: "success" | "warning" }) {
+  return (
+    <div className={styles.centeredCell}>
+      <Badge as="span" noIcon small severity={severity}>
+        {label}
+      </Badge>
+    </div>
+  );
+}
+
+const codePostalEtCommune = (adresse: ICfaEtablissement["adresse"]) =>
+  [adresse?.code_postal, adresse?.commune].filter(Boolean).join(" ");
+
+function Ville({ adresse }: { adresse: ICfaEtablissement["adresse"] }) {
+  const ville = codePostalEtCommune(adresse) || adresse?.complete;
+  return ville ? <span className={styles.meta}>{ville}</span> : null;
+}
+
 export function Localisation({ adresse }: { adresse: ICfaEtablissement["adresse"] }) {
-  const ville = [adresse?.code_postal, adresse?.commune].filter(Boolean).join(" ");
+  const ville = codePostalEtCommune(adresse);
   if (!adresse || (!ville && !adresse.complete)) return <span className={styles.emptyValue}>-</span>;
   const voie = ville && adresse.complete ? adresse.complete.replace(ville, "").trim() : null;
   return (
@@ -102,6 +131,7 @@ export function CfaEtablissementsTable({
                     <span className={styles.meta}>
                       UAI : {row.uai ?? "—"} · SIRET : {row.siret}
                     </span>
+                    <Ville adresse={row.adresse} />
                     <Link
                       href={ficheCfaUrl(row.id)}
                       className="fr-link fr-link--sm fr-link--icon-right fr-icon-arrow-right-line"
@@ -109,12 +139,12 @@ export function CfaEtablissementsTable({
                       Voir la fiche
                     </Link>
                   </div>,
-                  <Localisation key={`loc-${row.id}`} adresse={row.adresse} />,
-                  <div key={`compte-${row.id}`} className={styles.centeredCell}>
-                    <Badge as="span" noIcon small severity={row.has_account ? "success" : "error"}>
-                      {row.has_account ? "Oui" : "Non"}
-                    </Badge>
-                  </div>,
+                  <BadgeCell key={`eligible-${row.id}`} {...ELIGIBILITE_BADGES[row.eligible_collab]} />,
+                  <BadgeCell
+                    key={`compte-${row.id}`}
+                    label={row.compte_tba ? "Oui" : "Non"}
+                    severity={row.compte_tba ? "success" : undefined}
+                  />,
                   <div key={`collab-${row.id}`} className={styles.centeredCell}>
                     {row.nb_collaborations}
                   </div>,
@@ -122,7 +152,7 @@ export function CfaEtablissementsTable({
                     key={`activite-${row.id}`}
                     className={`${styles.centeredCell} ${row.derniere_activite ? "" : styles.emptyValue}`}
                   >
-                    {row.derniere_activite ? `le ${format(new Date(row.derniere_activite), "dd/MM/yyyy")}` : "-"}
+                    {row.derniere_activite ? `le ${format(new Date(row.derniere_activite), "dd/MM/yyyy")}` : "Aucune"}
                   </div>,
                 ])}
               />
