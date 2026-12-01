@@ -22,6 +22,7 @@ import type {
   IMlFicheIndicateurs,
   IPrequalifStats,
   ICfaAdoptionStats,
+  ICfaDeploiementStats,
   IDepartementStats,
   IRegionStats,
   IRupturantsSummary,
@@ -238,6 +239,14 @@ export function useCfaAdoptionStats(period: Period, scope: StatsScope) {
   return useQuery<ICfaAdoptionStats>({
     queryKey: ["stats", "cfa-adoption", period, scope] as const,
     queryFn: () => _get(`${INDICATEURS_ML_BASE}/stats/cfa/adoption`, { params: { period, ...scope } }),
+    ...STATS_QUERY_CONFIG_WITH_PREVIOUS_DATA,
+  });
+}
+
+export function useCfaDeploiementStats(scope: StatsScope) {
+  return useQuery<ICfaDeploiementStats>({
+    queryKey: ["stats", "cfa-deploiement", scope] as const,
+    queryFn: ({ signal }) => _get(`${INDICATEURS_ML_BASE}/stats/cfa/deploiement`, { params: scope, signal }),
     ...STATS_QUERY_CONFIG_WITH_PREVIOUS_DATA,
   });
 }

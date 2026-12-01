@@ -38,3 +38,9 @@ export const CFA_COLLAB_INACTIVITE_RELANCE_DAYS = 30;
  * collaboration du CFA est suspendu : ses ruptures remontent immédiatement à la Mission Locale.
  */
 export const CFA_COLLAB_INACTIVITE_SUSPENSION_DAYS = 5;
+
+/** Suivi du déploiement des CFA : un CFA est « connecté » s'il a utilisé le TBA depuis cette date (20/09/2026, minuit à Paris). */
+export const CFA_DEPLOIEMENT_REFERENCE_DATE = new Date("2026-09-19T22:00:00.000Z");
+
+/** Jours après lesquels un CFA invité sans avoir collaboré, ou sa dernière collaboration, justifient une relance. */
+export const CFA_RELANCE_DELAI_DAYS = 30;

@@ -3,10 +3,12 @@ import { ObjectId } from "bson";
 import type { IMissionLocaleEffectif, IMissionLocaleStats } from "shared/models";
 import { SITUATION_ENUM } from "shared/models/data/missionLocaleEffectif.model";
 import type { IOrganisationCreate } from "shared/models/data/organisations.model";
+import { getActiveAnneesScolaires } from "shared/utils/anneeScolaire";
 import { beforeEach, describe, expect, it } from "vitest";
 
 import {
   auditLogsDb,
+  effectifsDb,
   invitationsDb,
   missionLocaleCfaInvitationsDb,
   missionLocaleEffectifsDb,
@@ -1356,6 +1358,61 @@ describe("Indicateurs ML routes (territoriales)", () => {
           )
         ).status
       ).toBe(200);
+    });
+  });
+
+  describe("GET /stats/cfa/deploiement", () => {
+    const BASE = "/api/v1/organisation/indicateurs-ml/stats/cfa/deploiement";
+    const ZEROS = { a_acquerir: 0, a_mobiliser: 0, a_completer: 0, a_relancer: 0 };
+    const CFA_SANS_CONTACT = new ObjectId();
+
+    beforeEach(async () => {
+      await organismesDb().insertOne(
+        {
+          _id: CFA_SANS_CONTACT,
+          created_at: new Date(),
+          updated_at: new Date(),
+          siret: "13002792300049",
+          uai: "0161230A",
+          nature: "formateur",
+          formations_count: 1,
+          adresse: { region: "11" },
+          est_dans_le_referentiel: "present",
+        } as never,
+        { bypassDocumentValidation: true }
+      );
+      await effectifsDb().insertOne(
+        {
+          _id: new ObjectId(),
+          organisme_id: CFA_SANS_CONTACT,
+          annee_scolaire: getActiveAnneesScolaires(new Date())[0],
+        } as never,
+        { bypassDocumentValidation: true }
+      );
+    });
+
+    it("Range dans « à compléter » un CFA éligible de la région sans contact administrateur", async () => {
+      const response = await requestAsOrganisation(DREETS_IDF, "get", BASE);
+
+      expect(response.status).toBe(200);
+      expect(response.data).toEqual({ ...ZEROS, a_completer: 1 });
+    });
+
+    it("Ouvre les autres régions et le national aux chiffres agrégés", async () => {
+      const autreRegion = await requestAsOrganisation(DREETS_IDF, "get", `${BASE}?region=84`);
+      expect(autreRegion.status).toBe(200);
+      expect(autreRegion.data).toEqual(ZEROS);
+
+      const national = await requestAsOrganisation(DREETS_IDF, "get", `${BASE}?national=true`);
+      expect(national.data).toEqual({ ...ZEROS, a_completer: 1 });
+    });
+
+    it("Est consultable par une DDETS et par l'admin", async () => {
+      expect((await requestAsOrganisation(DDETS_PARIS, "get", BASE)).status).toBe(200);
+      expect((await requestAsOrganisation(ADMIN, "get", `${BASE}?national=true`)).data).toEqual({
+        ...ZEROS,
+        a_completer: 1,
+      });
     });
   });
 

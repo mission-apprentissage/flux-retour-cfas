@@ -414,6 +414,18 @@ const zCfaAdoptionStats = z.object({
 
 export type ICfaAdoptionStats = z.output<typeof zCfaAdoptionStats>;
 
+const CFA_LISTES = ["a_acquerir", "a_mobiliser", "a_completer", "a_relancer"] as const;
+export type CfaListe = (typeof CFA_LISTES)[number];
+
+const zCfaDeploiementStats = z.object({
+  a_acquerir: z.number(),
+  a_mobiliser: z.number(),
+  a_completer: z.number(),
+  a_relancer: z.number(),
+});
+
+export type ICfaDeploiementStats = z.output<typeof zCfaDeploiementStats>;
+
 export const CFA_ETABLISSEMENTS_SORT_FIELDS = ["nom", "localisation", "compte", "collaborations", "activite"] as const;
 export const zCfaEtablissementsSortBy = z.enum(CFA_ETABLISSEMENTS_SORT_FIELDS);
 export type CfaEtablissementsSortBy = z.output<typeof zCfaEtablissementsSortBy>;
