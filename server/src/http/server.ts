@@ -79,6 +79,8 @@ import {
 } from "@/common/actions/organismes/organismes.duplicates.actions";
 import { searchOrganismesFormations } from "@/common/actions/organismes/organismes.formations.actions";
 import { createSession, removeSession } from "@/common/actions/sessions.actions";
+import { loginSipaVnext } from "@/common/actions/sipa-vnext-comptes.actions";
+import { getSuiviSipaVnextEffectifs, parseSuiviVnextQuery } from "@/common/actions/sipa-vnext.actions";
 import {
   getSuiviSipaEffectifs,
   isSipaConfigured,
@@ -155,6 +157,7 @@ import { restrictReadOnlyImpersonation } from "./middlewares/readOnlyImpersonati
 import requireApiKeyAuthenticationMiddleware from "./middlewares/requireApiKeyAuthentication";
 import requireBearerAuthentication from "./middlewares/requireBearerAuthentication";
 import requireSipaAuthentication from "./middlewares/requireSipaAuthentication";
+import requireSipaVnextAuthentication from "./middlewares/requireSipaVnextAuthentication";
 import validateRequestMiddleware from "./middlewares/validateRequestMiddleware";
 import { openApiFilePath } from "./open-api-path";
 import affelnetRoutesAdmin from "./routes/admin.routes/affelnet.routes";
@@ -217,6 +220,44 @@ const sipaSuiviRateLimiter = new RateLimiterMemory({
 async function sipaSuiviRateLimitMiddleware(req: express.Request, res: express.Response, next: express.NextFunction) {
   try {
     await sipaSuiviRateLimiter.consume(req.ip || "unknown");
+    next();
+  } catch {
+    next(Boom.tooManyRequests("Trop de requêtes, réessayez plus tard"));
+  }
+}
+
+export const sipaVnextLoginRateLimiter = new RateLimiterMemory({
+  keyPrefix: "sipa_vnext_login",
+  points: 20,
+  duration: 15 * 60,
+});
+
+async function sipaVnextLoginRateLimitMiddleware(
+  req: express.Request,
+  res: express.Response,
+  next: express.NextFunction
+) {
+  try {
+    await sipaVnextLoginRateLimiter.consume(req.ip || "unknown");
+    next();
+  } catch {
+    next(Boom.tooManyRequests("Trop de tentatives, réessayez plus tard"));
+  }
+}
+
+const sipaVnextSuiviRateLimiter = new RateLimiterMemory({
+  keyPrefix: "sipa_vnext_suivi",
+  points: 2000,
+  duration: 60,
+});
+
+async function sipaVnextSuiviRateLimitMiddleware(
+  req: express.Request,
+  res: express.Response,
+  next: express.NextFunction
+) {
+  try {
+    await sipaVnextSuiviRateLimiter.consume(req.ip || "unknown");
     next();
   } catch {
     next(Boom.tooManyRequests("Trop de requêtes, réessayez plus tard"));
@@ -443,6 +484,24 @@ function setupRoutes(app: Application) {
       requireSipaAuthentication(),
       returnResult(async (req) => {
         return getSuiviSipaEffectifs(await parseSuiviQuery(req.query));
+      })
+    )
+    .post(
+      "/api/vnext/auth/login",
+      sipaVnextLoginRateLimitMiddleware,
+      returnResult(async (req) => {
+        const { username, password } = await validateFullZodObjectSchema(req.body, zSipaLoginBody.shape);
+        const result = await loginSipaVnext(username, password);
+        await sipaVnextLoginRateLimiter.reward(req.ip || "unknown");
+        return result;
+      })
+    )
+    .get(
+      "/api/vnext/affelnet/suivi",
+      sipaVnextSuiviRateLimitMiddleware,
+      requireSipaVnextAuthentication(),
+      returnResult(async (req) => {
+        return getSuiviSipaVnextEffectifs(await parseSuiviVnextQuery(req.query));
       })
     )
     .post(
