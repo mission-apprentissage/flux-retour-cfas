@@ -35,7 +35,7 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 
 export interface ICfaSegmentationFacts {
   eligible: boolean;
-  /** Utilisateur confirmé (admin ou sans rôle), invitation ou demande d'activation envoyée : le compte TBA n'est pas requis. */
+  /** Demande d'activation non refusée par la moulinette, utilisateur confirmé ou invitation (admin ou sans rôle) : le compte TBA n'est pas requis. */
   contactAdmin: boolean;
   compteConfirme: boolean;
   derniereConnexion: Date | null;
@@ -142,8 +142,26 @@ export async function loadCfaSegmentationFacts(organismeIds: ObjectId[]): Promis
       .toArray(),
     demandesActivationCfaDb()
       .aggregate<{ _id: ObjectId; last: Date | null }>([
-        { $match: { organisme_id: { $in: organismeIds }, statut: { $in: ["envoyee", "invitation_expiree"] } } },
-        { $group: { _id: "$organisme_id", last: { $max: "$envoyee_at" } } },
+        { $match: { organisme_id: { $in: organismeIds }, branche: { $ne: "refus" } } },
+        {
+          $group: {
+            _id: "$organisme_id",
+            last: {
+              $max: {
+                $cond: [
+                  {
+                    $and: [
+                      { $in: ["$statut", ["envoyee", "invitation_expiree"]] },
+                      { $in: ["$branche_envoyee", ["activation", "compte_existant"]] },
+                    ],
+                  },
+                  "$envoyee_at",
+                  null,
+                ],
+              },
+            },
+          },
+        },
       ])
       .toArray(),
     missionLocaleCfaInvitationsDb()
@@ -289,9 +307,9 @@ export async function loadCfaSegmentationFacts(organismeIds: ObjectId[]): Promis
 }
 
 /**
- * Emails des contacts « admin » identifiés par CFA : utilisateurs confirmés, invitations en attente et demandes
- * d'activation envoyées, hors rôle « membre ». En minuscules, dédoublonnés et triés. Données nominatives : à
- * n'exposer que dans le périmètre autorisé.
+ * Emails des contacts « admin » identifiés par CFA : demandes d'activation que la moulinette n'a pas refusées
+ * (envoyées ou non), utilisateurs confirmés et invitations en attente, hors rôle « membre ». En minuscules,
+ * dédoublonnés et triés. Données nominatives : à n'exposer que dans le périmètre autorisé.
  */
 export async function loadCfaContactsAdmin(organismeIds: ObjectId[]): Promise<Map<string, string[]>> {
   if (organismeIds.length === 0) return new Map();
@@ -305,7 +323,7 @@ export async function loadCfaContactsAdmin(organismeIds: ObjectId[]): Promise<Ma
       .toArray() as Promise<OrganisationCfa[]>,
     demandesActivationCfaDb()
       .find(
-        { organisme_id: { $in: organismeIds }, statut: { $in: ["envoyee", "invitation_expiree"] } },
+        { organisme_id: { $in: organismeIds }, branche: { $ne: "refus" } },
         { projection: { organisme_id: 1, email: 1 } }
       )
       .toArray(),
