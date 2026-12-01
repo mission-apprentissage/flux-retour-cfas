@@ -1476,7 +1476,7 @@ describe("Indicateurs ML routes (territoriales)", () => {
       );
     });
 
-    it("Liste les CFA de la région, triés par collaborations, avec compte et dernière connexion", async () => {
+    it("Liste les CFA de la région, triés par dernière activité, avec éligibilité, compte TBA et dernière connexion", async () => {
       const response = await requestAsOrganisation(DREETS_IDF, "get", BASE);
 
       expect(response.status).toBe(200);
@@ -1484,7 +1484,9 @@ describe("Indicateurs ML routes (territoriales)", () => {
       expect(noms(response)).toEqual(["Beta", "Alpha", "Gamma"]);
       expect(response.data.data[0]).toMatchObject({
         id: CFA_A.toString(),
-        has_account: true,
+        region: "11",
+        eligible_collab: "non",
+        compte_tba: true,
         collab_active: true,
         derniere_activite: DERNIERE_CONNEXION.toISOString(),
       });
@@ -1557,6 +1559,76 @@ describe("Indicateurs ML routes (territoriales)", () => {
       expect(noms(aucune)).toEqual(["Gamma"]);
     });
 
+    describe("export : contacts admin dans le périmètre nominatif", () => {
+      const EXPORT = `${BASE}/export?sort_by=nom&sort_order=asc`;
+      const contactsParNom = (response: { data: { data: Array<{ nom: string; contacts_admin: string[] | null }> } }) =>
+        Object.fromEntries(response.data.data.map((row) => [row.nom, row.contacts_admin]));
+
+      beforeEach(async () => {
+        const organisationCfaA = await organisationsDb().findOne({ organisme_id: CFA_A.toString() });
+        const organisationsAutres = await Promise.all(
+          [CFA_ALPHA, CFA_B].map(async (organismeId) => {
+            const _id = new ObjectId();
+            await organisationsDb().insertOne(
+              { _id, type: "ORGANISME_FORMATION", organisme_id: organismeId.toString() } as never,
+              { bypassDocumentValidation: true }
+            );
+            return _id;
+          })
+        );
+        await usersMigrationDb().insertMany(
+          [organisationCfaA!._id, ...organisationsAutres].map((organisation_id, index) => ({
+            _id: new ObjectId(),
+            organisation_id,
+            account_status: "CONFIRMED",
+            email: `contact${index}@cfa.fr`,
+          })) as never[],
+          { bypassDocumentValidation: true }
+        );
+      });
+
+      it("donne à l'admin les contacts de tous les CFA", async () => {
+        const response = await requestAsOrganisation(ADMIN, "get", EXPORT);
+
+        expect(contactsParNom(response)).toEqual({
+          Alpha: ["contact1@cfa.fr"],
+          Beta: ["contact0@cfa.fr"],
+          Delta: ["contact2@cfa.fr"],
+          Gamma: [],
+        });
+      });
+
+      it("limite la DREETS aux CFA de sa région : null ailleurs", async () => {
+        const response = await requestAsOrganisation(DREETS_IDF, "get", `${EXPORT}&national=true`);
+
+        expect(contactsParNom(response)).toEqual({
+          Alpha: ["contact1@cfa.fr"],
+          Beta: ["contact0@cfa.fr"],
+          Delta: null,
+          Gamma: [],
+        });
+      });
+
+      it("limite la DDETS aux CFA de son département", async () => {
+        const response = await requestAsOrganisation(DDETS_PARIS, "get", `${EXPORT}&national=true`);
+
+        expect(contactsParNom(response)).toEqual({ Alpha: null, Beta: ["contact0@cfa.fr"], Delta: null, Gamma: [] });
+      });
+
+      it("ne donne aucun contact à l'ARML", async () => {
+        const response = await requestAsOrganisation(ARML_IDF, "get", `${EXPORT}&national=true`);
+
+        expect(response.status).toBe(200);
+        expect(contactsParNom(response)).toEqual({ Alpha: null, Beta: null, Delta: null, Gamma: null });
+      });
+
+      it("ne met aucun contact dans la liste paginée", async () => {
+        const response = await requestAsOrganisation(ADMIN, "get", BASE);
+
+        expect(response.data.data.every((row: object) => !("contacts_admin" in row))).toBe(true);
+      });
+    });
+
     it("Pagine, ouvre les autres territoires et exporte sans pagination", async () => {
       const page2 = await requestAsOrganisation(DREETS_IDF, "get", `${BASE}?limit=2&page=2`);
       expect(noms(page2)).toEqual(["Gamma"]);
@@ -1570,7 +1642,7 @@ describe("Indicateurs ML routes (territoriales)", () => {
       expect(noms({ data: exportAdmin.data })).toEqual(["Alpha", "Beta", "Delta", "Gamma"]);
     });
 
-    it("Exporte la compatibilité collaboration ML comptée par la carte", async () => {
+    it("Exporte l'éligibilité collaboration ML comptée par la carte", async () => {
       const [anneeEnCours] = getActiveAnneesScolaires(new Date());
       await effectifsDb().insertMany(
         [CFA_ALPHA, CFA_A, CFA_GAMMA].map((organisme_id) => ({
@@ -1582,17 +1654,17 @@ describe("Indicateurs ML routes (territoriales)", () => {
       );
 
       const exportAdmin = await requestAsOrganisation(ADMIN, "get", `${BASE}/export?sort_by=nom&sort_order=asc`);
-      const compatibles = exportAdmin.data.data
-        .filter((row: { compatible_collab: boolean }) => row.compatible_collab)
+      const eligibles = exportAdmin.data.data
+        .filter((row: { eligible_collab: string }) => row.eligible_collab !== "non")
         .map((row: { nom: string }) => row.nom);
-      expect(compatibles).toEqual(["Alpha"]);
+      expect(eligibles).toEqual(["Alpha"]);
 
       const adoption = await requestAsOrganisation(
         ADMIN,
         "get",
         "/api/v1/organisation/indicateurs-ml/stats/cfa/adoption"
       );
-      expect(adoption.data.eligibles).toBe(compatibles.length);
+      expect(adoption.data.eligibles).toBe(eligibles.length);
     });
   });
 
