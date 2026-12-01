@@ -9,6 +9,7 @@ import {
   COLLAB_DOSSIER_DELAIS,
   COLLAB_DOSSIER_RESULTATS,
   COLLAB_DOSSIER_STATUTS,
+  type ICfaEtablissement,
   type ICollaborationDossier,
   ML_ALERTE_LISTE_SORT_BY,
   ML_ALERTE_LISTE_TYPES,
@@ -346,6 +347,11 @@ export default () => {
     "/stats/cfa/etablissements",
     validateRequestMiddleware({ query: cfaEtablissementsQuery }),
     returnResult(getCfaEtablissementsRoute)
+  );
+  router.get(
+    "/stats/cfa/etablissements/selectionnables",
+    validateRequestMiddleware({ query: cfaEtablissementsExportQuery }),
+    returnResult(getCfaEtablissementsSelectionnablesRoute)
   );
   router.get(
     "/stats/cfa/etablissements/export",
@@ -768,7 +774,11 @@ const getCfaEtablissementsRoute: IndicateursHandler<z.infer<typeof cfaEtablissem
     : new Map();
 
   return {
-    data: pageRows.map((row) => ({ ...row, webinaires_a_venir: webinaires.get(row.id) ?? [] })),
+    data: pageRows.map((row) => ({
+      ...row,
+      webinaires_a_venir: webinaires.get(row.id) ?? [],
+      selectionnable: estSelectionnable(locals, row),
+    })),
     pagination: { page, limit, total: rows.length, totalPages: Math.ceil(rows.length / limit) },
   };
 };
@@ -811,6 +821,25 @@ const getWebinairesAVenirCountRoute: IndicateursHandler<z.infer<typeof cfaTerrit
   }
   return { count: await countWebinairesAVenir(resolveTerritoire(req.query, locals.regions)) };
 };
+
+/** Inviter un CFA : l'administrateur partout, la DREETS dans sa région, la DDETS dans son département. */
+const peutAgirSurCfa = (
+  locals: IndicateursMlLocals,
+  structure: { region: string | null; departement: string | null }
+) => peutOrganiserWebinaire(locals) && peutVoirNominatif(locals, structure);
+
+/** Seuls les CFA éligibles « Oui » (contact admin identifié) peuvent être invités, dans le périmètre de l'utilisateur. */
+const estSelectionnable = (locals: IndicateursMlLocals, row: ICfaEtablissement) =>
+  row.eligible_collab === "oui" && peutAgirSurCfa(locals, { region: row.region, departement: row.departement });
+
+/** Tous les CFA que l'utilisateur peut inviter parmi ceux qui correspondent aux filtres, toutes pages confondues. */
+const getCfaEtablissementsSelectionnablesRoute: IndicateursHandler<
+  z.infer<typeof cfaEtablissementsExportQuery>
+> = async (req, { locals }) => ({
+  ids: (await findCfaEtablissements(req.query, locals.regions))
+    .filter((row) => estSelectionnable(locals, row))
+    .map((row) => row.id),
+});
 
 const cfaInvitesOptions = (query: TerritoireQuery, userRegions: string[]) => ({
   territoire: resolveTerritoire(query, userRegions),

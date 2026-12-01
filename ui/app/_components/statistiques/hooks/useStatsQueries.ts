@@ -272,6 +272,23 @@ export const buildCfaEtablissementsRequestParams = (params: CfaEtablissementsPar
   natures: params.natures?.join(","),
 });
 
+/** Identifiants de tous les CFA que l'utilisateur peut inviter parmi ceux qui correspondent aux filtres. */
+export const fetchCfaSelectionnables = async (params: CfaEtablissementsParams): Promise<string[]> => {
+  const { ids } = await _get<{ ids: string[] }>(`${INDICATEURS_ML_BASE}/stats/cfa/etablissements/selectionnables`, {
+    params: buildCfaEtablissementsRequestParams(params),
+  });
+  return ids;
+};
+
+export function useWebinairesAVenirCount(scope: StatsScope, enabled = true) {
+  return useQuery<{ count: number }>({
+    queryKey: ["webinaires", "a-venir-count", scope] as const,
+    queryFn: ({ signal }) => _get(`${INDICATEURS_ML_BASE}/webinaires/a-venir/count`, { params: scope, signal }),
+    ...STATS_QUERY_CONFIG,
+    enabled,
+  });
+}
+
 export function useCfaEtablissements(params: CfaEtablissementsParams & { page: number; limit: number }) {
   return useQuery<ICfaEtablissementsResponse>({
     queryKey: ["stats", "cfa-etablissements", params] as const,

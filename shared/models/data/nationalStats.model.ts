@@ -470,7 +470,11 @@ export interface IWebinaireAVenir {
   organisation: string;
 }
 
-export type ICfaEtablissementListe = ICfaEtablissement & { webinaires_a_venir: IWebinaireAVenir[] };
+/** `selectionnable` : le CFA peut être invité à un webinaire par l'utilisateur (éligible « Oui », dans son périmètre). */
+export type ICfaEtablissementListe = ICfaEtablissement & {
+  webinaires_a_venir: IWebinaireAVenir[];
+  selectionnable: boolean;
+};
 
 export interface ICfaEtablissementsResponse {
   data: ICfaEtablissementListe[];
