@@ -127,6 +127,47 @@ describe("classifyCfa", () => {
   });
 });
 
+describe("modèles de webinaire", () => {
+  const modelesDe = (overrides: Partial<ICfaSegmentationFacts>) =>
+    Object.entries(classifyCfa(faits(overrides), NOW).modeles)
+      .filter(([, appartient]) => appartient)
+      .map(([modele]) => modele);
+
+  it("range un CFA éligible, jamais connecté ni collaboré, dans « inviter de nouveaux CFA » et « sans modèle »", () => {
+    expect(modelesDe({})).toEqual(["inviter_nouveaux_cfa", "sans_modele"]);
+  });
+
+  it("range un CFA connecté qui n'a jamais collaboré dans « mobiliser pour la première collaboration »", () => {
+    expect(modelesDe({ derniereConnexion: joursAvant(10) })).toEqual([
+      "mobiliser_premiere_collaboration",
+      "sans_modele",
+    ]);
+  });
+
+  it("range un CFA dont la dernière collaboration a plus de 30 jours dans « relancer des CFA peu actifs »", () => {
+    expect(modelesDe({ nbCollaborations: 2, derniereCollaboration: joursAvant(45) })).toEqual([
+      "relancer_cfa_peu_actifs",
+      "sans_modele",
+    ]);
+  });
+
+  it("ne relance pas un CFA qui a collaboré dans les 30 derniers jours", () => {
+    expect(modelesDe({ nbCollaborations: 2, derniereCollaboration: joursAvant(10) })).toEqual(["sans_modele"]);
+  });
+
+  it("n'attend pas le contact admin pour ranger un CFA connecté dans « mobiliser », mais l'exclut de « inviter »", () => {
+    expect(modelesDe({ contactAdmin: false })).toEqual(["sans_modele"]);
+    expect(modelesDe({ contactAdmin: false, derniereConnexion: joursAvant(10) })).toEqual([
+      "mobiliser_premiere_collaboration",
+      "sans_modele",
+    ]);
+  });
+
+  it("ne range aucun CFA non éligible dans un modèle", () => {
+    expect(modelesDe({ eligible: false, nbCollaborations: 2, derniereCollaboration: joursAvant(90) })).toEqual([]);
+  });
+});
+
 describe("avaitCompteTba et avaitCollabore", () => {
   const JOURS_30 = joursAvant(30);
 

@@ -1745,6 +1745,105 @@ describe("Indicateurs ML routes (territoriales)", () => {
     });
   });
 
+  describe("GET /webinaires/modeles/compteurs", () => {
+    const COMPTEURS = "/api/v1/organisation/indicateurs-ml/webinaires/modeles/compteurs";
+    const NOUVEAU = new ObjectId();
+    const NOUVEAU_LYON = new ObjectId();
+    const CONNECTE = new ObjectId();
+    const PEU_ACTIF = new ObjectId();
+    const anneeCourante = getActiveAnneesScolaires(new Date())[0];
+
+    beforeEach(async () => {
+      await organismesDb().insertMany(
+        [
+          [NOUVEAU, "Nouveau", "11", "75", 21],
+          [NOUVEAU_LYON, "Nouveau Lyon", "84", "69", 22],
+          [CONNECTE, "Connecté", "11", "75", 23],
+          [PEU_ACTIF, "Peu actif", "11", "77", 24],
+        ].map(([_id, enseigne, region, departement, numero]) => ({
+          _id,
+          created_at: new Date(),
+          updated_at: new Date(),
+          enseigne,
+          siret: `1300279230${String(numero).padStart(4, "0")}`,
+          uai: `016${String(numero).padStart(4, "0")}A`,
+          nature: "formateur",
+          formations_count: 1,
+          est_dans_le_referentiel: "present",
+          adresse: { region, departement },
+        })) as never[],
+        { bypassDocumentValidation: true }
+      );
+      await effectifsDb().insertMany(
+        [NOUVEAU, NOUVEAU_LYON, CONNECTE, PEU_ACTIF].map(
+          (organisme_id) => ({ _id: new ObjectId(), organisme_id, annee_scolaire: anneeCourante }) as never
+        ),
+        { bypassDocumentValidation: true }
+      );
+      for (const organismeId of [NOUVEAU, NOUVEAU_LYON, CONNECTE, PEU_ACTIF]) {
+        const organisationId = new ObjectId();
+        await organisationsDb().insertOne(
+          { _id: organisationId, type: "ORGANISME_FORMATION", organisme_id: organismeId.toString() } as never,
+          { bypassDocumentValidation: true }
+        );
+        await usersMigrationDb().insertOne(
+          {
+            _id: new ObjectId(),
+            organisation_id: organisationId,
+            account_status: "CONFIRMED",
+            email: `${organismeId.toString()}@cfa.fr`,
+            ...(organismeId.equals(CONNECTE) ? { last_connection: new Date() } : {}),
+          } as never,
+          { bypassDocumentValidation: true }
+        );
+      }
+      const envoi = buildCollabDossier(ML_IDF, PEU_ACTIF, []);
+      await missionLocaleEffectifsDb().insertOne(
+        {
+          ...envoi,
+          organisme_data: {
+            ...envoi.organisme_data,
+            acc_conjoint_at: new Date(Date.now() - 90 * 24 * 60 * 60 * 1000),
+            reponse_at: new Date(Date.now() - 90 * 24 * 60 * 60 * 1000),
+          },
+        } as never,
+        { bypassDocumentValidation: true }
+      );
+    });
+
+    it("compte pour l'administrateur les CFA invitables de chaque modèle sur le territoire demandé", async () => {
+      expect((await requestAsOrganisation(ADMIN, "get", `${COMPTEURS}?national=true`)).data).toEqual({
+        inviter_nouveaux_cfa: 2,
+        mobiliser_premiere_collaboration: 1,
+        relancer_cfa_peu_actifs: 1,
+        sans_modele: 4,
+      });
+      expect((await requestAsOrganisation(ADMIN, "get", `${COMPTEURS}?region=84`)).data).toMatchObject({
+        inviter_nouveaux_cfa: 1,
+        sans_modele: 1,
+      });
+    });
+
+    it("limite la DREETS à sa région et la DDETS à son département, quel que soit le territoire consulté", async () => {
+      expect((await requestAsOrganisation(DREETS_IDF, "get", COMPTEURS)).data).toEqual({
+        inviter_nouveaux_cfa: 1,
+        mobiliser_premiere_collaboration: 1,
+        relancer_cfa_peu_actifs: 1,
+        sans_modele: 3,
+      });
+      expect((await requestAsOrganisation(DDETS_PARIS, "get", COMPTEURS)).data).toEqual({
+        inviter_nouveaux_cfa: 1,
+        mobiliser_premiere_collaboration: 1,
+        relancer_cfa_peu_actifs: 0,
+        sans_modele: 2,
+      });
+    });
+
+    it("refuse l'ARML", async () => {
+      expect((await requestAsOrganisation(ARML_IDF, "get", COMPTEURS)).status).toBe(403);
+    });
+  });
+
   describe("webinaires à venir", () => {
     const JOUR = 24 * 60 * 60 * 1000;
     const ORGANISATEUR_ORGANISATION = new ObjectId();

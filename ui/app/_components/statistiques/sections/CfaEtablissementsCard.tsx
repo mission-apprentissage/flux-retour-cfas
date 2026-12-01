@@ -26,7 +26,7 @@ import barreStyles from "../ui/CfaSelectionBar.module.css";
 import { ChecklistFilter } from "../ui/ChecklistFilter";
 import { fromChecklist, OUI_NON, toChecklist, withChoice } from "../ui/ouiNonFilter";
 import { TerritoireFilter, useSelectedDepartements } from "../ui/TerritoireFilter";
-import { ouvrirTunnelWebinaire } from "../webinaireTunnel";
+import { ouvrirTunnelWebinaire } from "../webinaires/depart";
 
 import styles from "./SuiviTraitementMLCard.module.css";
 

@@ -2,6 +2,8 @@ import type { CreateIndexesOptions, IndexSpecification } from "mongodb";
 import { z } from "zod";
 import { zObjectId } from "zod-mongodb-schema";
 
+import { WEBINAIRE_MODELES } from "../../constants/webinaires";
+
 const collectionName = "webinaires";
 
 const indexes: [IndexSpecification, CreateIndexesOptions][] = [
@@ -12,9 +14,7 @@ const indexes: [IndexSpecification, CreateIndexesOptions][] = [
 const zWebinaire = z.object({
   _id: zObjectId,
   titre: z.string({ description: "Titre du webinaire, repris dans l'invitation" }),
-  modele: z
-    .enum(["inviter_nouveaux_cfa", "mobiliser_premiere_collaboration", "relancer_cfa_peu_actifs", "sans_modele"])
-    .describe("Modèle de webinaire choisi par l'organisateur"),
+  modele: z.enum(WEBINAIRE_MODELES).describe("Modèle de webinaire choisi par l'organisateur"),
   date_debut: z.date({ description: "Début du webinaire" }),
   date_fin: z.date({ description: "Fin du webinaire" }),
   lien_visio: z.string({ description: "Lien de la salle de visioconférence" }),

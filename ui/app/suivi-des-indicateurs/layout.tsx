@@ -9,6 +9,7 @@ import { Providers } from "@/app/providers";
 
 import { isIndicateursUser } from "./access";
 import { ImpersonationNotice } from "./ImpersonationNotice";
+import { StatistiquesHeader } from "./StatistiquesHeader";
 import { StatistiquesMLLayoutClient } from "./StatistiquesMLLayoutClient";
 import { StatistiquesPublicLayoutClient } from "./StatistiquesPublicLayoutClient";
 
@@ -35,7 +36,7 @@ export default async function StatistiquesLayout({ children }: { children: JSX.E
     return (
       <Providers>
         <UserContextProvider user={user}>
-          <ConnectedHeader />
+          <StatistiquesHeader />
           <StatistiquesMLLayoutClient>{children}</StatistiquesMLLayoutClient>
           <Footer />
         </UserContextProvider>
