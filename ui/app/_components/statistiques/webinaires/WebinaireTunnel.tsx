@@ -31,7 +31,8 @@ function Tunnel() {
   const pathname = usePathname() ?? "";
   const etape = etapeDepuisUrl(useSearchParams()?.get(PARAM_ETAPE));
   const { user } = useAuth();
-  const { depart, modele, choisirModele, infos, modifierInfos, titreSaisi, saisirTitre } = useWebinaireTunnel();
+  const { depart, modele, choisirModele, infos, modifierInfos, titreSaisi, saisirTitre, visio, demanderSalleVisio } =
+    useWebinaireTunnel();
   const { demanderSortie, modale } = useSortieTunnel();
   const [continuerRefuse, setContinuerRefuse] = useState(false);
 
@@ -59,6 +60,11 @@ function Tunnel() {
     if (etape !== "modele" && !modele) router.replace(pathname);
     else if (etape === "selection" && !infosValides) router.replace(`${pathname}?${PARAM_ETAPE}=infos`);
   }, [etape, modele, infosValides, pathname, router]);
+
+  // La salle Visio est créée à l'arrivée sur l'étape des infos, une seule fois par tunnel.
+  useEffect(() => {
+    if (etape === "infos" && modele) demanderSalleVisio();
+  }, [etape, modele, demanderSalleVisio]);
 
   const annuler = () => demanderSortie(() => router.push(urlDeSortieTunnel(depart)));
 
@@ -110,8 +116,10 @@ function Tunnel() {
             erreurs={erreurs}
             afficherToutesLesErreurs={continuerRefuse}
             aujourdhui={aujourdhui}
+            visio={visio}
             onChangerInfos={modifierInfos}
             onChangerTitre={saisirTitre}
+            onReessayerVisio={() => demanderSalleVisio({ relancer: true })}
           />
         </WebinaireTunnelLayout>
       )}

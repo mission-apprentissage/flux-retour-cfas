@@ -221,3 +221,8 @@
     grid-template-columns: 1fr 1fr;
   }
 }
+
+.reessayer {
+  align-self: flex-start;
+  padding-left: 0;
+}

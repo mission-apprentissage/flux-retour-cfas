@@ -471,6 +471,13 @@ export interface IWebinaireAVenir {
 }
 
 /** `selectionnable` : le CFA peut être invité à un webinaire par l'utilisateur (éligible « Oui », dans son périmètre). */
+/** Résultat de la création de la salle Visio d'un webinaire ; `lien` vaut `null` quand elle n'a pas pu être créée. */
+export interface IWebinaireVisio {
+  lien: string | null;
+  room_id: string | null;
+  raison: "non_configure" | "domaine_non_autorise" | "utilisateur_inconnu" | "indisponible" | null;
+}
+
 export type ICfaEtablissementListe = ICfaEtablissement & {
   webinaires_a_venir: IWebinaireAVenir[];
   selectionnable: boolean;
