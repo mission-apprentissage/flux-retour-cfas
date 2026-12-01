@@ -116,6 +116,15 @@ const config = {
     bearer_key: env.get("MNA_TDB_BAL_BEARER_KEY").asString(),
     deca_api_key: env.get("MNA_TDB_BAL_DECA_API_KEY").asString(),
   },
+  // Visio (La Suite Meet) : création automatique de la salle d'un webinaire. Sans ces trois valeurs, la fonction est
+  // désactivée et l'organisateur saisit lui-même son lien de visioconférence.
+  visio: {
+    // Adresse de l'instance, sans chemin : https://visio.numerique.gouv.fr
+    apiUrl: env.get("MNA_TDB_VISIO_API_URL").asString(),
+    clientId: env.get("MNA_TDB_VISIO_CLIENT_ID").asString(),
+    clientSecret: env.get("MNA_TDB_VISIO_CLIENT_SECRET").asString(),
+    timeoutMs: env.get("MNA_TDB_VISIO_TIMEOUT_MS").default(8000).asIntPositive(),
+  },
   classifier: {
     endpoint: env.get("MNA_TDB_CLASSIFIER_ENDPOINT").default("http://server-classifier:8000").asString(),
     apiKey: env.get("MNA_TDB_CLASSIFIER_API_KEY").default("").asString(),

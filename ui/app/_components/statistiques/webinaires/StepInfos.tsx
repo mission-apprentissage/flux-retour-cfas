@@ -1,8 +1,10 @@
 "use client";
 
+import { Button } from "@codegouvfr/react-dsfr/Button";
 import { type ChangeEvent, type ReactNode, useId, useState } from "react";
 
 import { type ChampInfos, dureeMinutes, type ErreursInfos, type InfosWebinaire, libelleDuree } from "./infos";
+import { type EtatVisio, messageEchecVisio } from "./visio";
 import styles from "./WebinaireTunnel.module.css";
 
 interface StepInfosProps {
@@ -13,8 +15,10 @@ interface StepInfosProps {
   afficherToutesLesErreurs: boolean;
   /** Jour courant à Paris : on ne peut pas choisir une date passée. */
   aujourdhui: string;
+  visio: EtatVisio;
   onChangerInfos: (modifications: Partial<InfosWebinaire>) => void;
   onChangerTitre: (titre: string) => void;
+  onReessayerVisio: () => void;
 }
 
 interface ChampProps {
@@ -56,8 +60,10 @@ export function StepInfos({
   erreurs,
   afficherToutesLesErreurs,
   aujourdhui,
+  visio,
   onChangerInfos,
   onChangerTitre,
+  onReessayerVisio,
 }: StepInfosProps) {
   const [touches, setTouches] = useState<ReadonlySet<ChampInfos>>(new Set());
   const toucher = (champ: ChampInfos) => setTouches((courants) => new Set(courants).add(champ));
@@ -148,7 +154,11 @@ export function StepInfos({
           champ="lienVisio"
           label="Lien de la visioconférence"
           erreur={erreurDe("lienVisio")}
-          indication="Vous pouvez modifier le lien pour utiliser votre propre outil de visioconférence. Cependant vous perdrez les avantages de suivi de présence"
+          indication={
+            visio.statut === "pret"
+              ? "Vous pouvez modifier le lien pour utiliser votre propre outil de visioconférence. Cependant vous perdrez les avantages de suivi de présence"
+              : "Saisissez le lien de votre outil de visioconférence"
+          }
         >
           {(props) => (
             <input
@@ -156,19 +166,38 @@ export function StepInfos({
               type="url"
               inputMode="url"
               autoComplete="off"
+              placeholder={visio.statut === "en_cours" ? "Création de votre lien Visio en cours…" : undefined}
+              aria-busy={visio.statut === "en_cours"}
               value={infos.lienVisio}
               onChange={saisie("lienVisio")}
               onBlur={() => toucher("lienVisio")}
             />
           )}
         </Champ>
-        <p className="fr-message fr-message--info">
-          <span>
-            <strong>Pourquoi utiliser le lien visio numérique ? </strong>
-            Visio numérique est l&apos;outil de visioconférence des agents de l&apos;État. En passant par Visio, vous
-            pourrez suivre la présence des invités à chacun de vos webinaires.
-          </span>
-        </p>
+        {visio.statut === "pret" && (
+          <p className="fr-message fr-message--info">
+            <span>
+              <strong>Pourquoi utiliser le lien visio numérique ? </strong>
+              Visio numérique est l&apos;outil de visioconférence des agents de l&apos;État. En passant par Visio, vous
+              pourrez suivre la présence des invités à chacun de vos webinaires.
+            </span>
+          </p>
+        )}
+        {messageEchecVisio(visio) && (
+          <>
+            <p className="fr-message fr-message--warning">{messageEchecVisio(visio)}</p>
+            {visio.statut === "indisponible" && (
+              <Button
+                priority="tertiary no outline"
+                size="small"
+                onClick={onReessayerVisio}
+                className={styles.reessayer}
+              >
+                Réessayer de créer le lien Visio
+              </Button>
+            )}
+          </>
+        )}
       </div>
     </div>
   );

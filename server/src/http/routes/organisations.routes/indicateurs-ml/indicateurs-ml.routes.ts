@@ -10,6 +10,7 @@ import {
   COLLAB_DOSSIER_RESULTATS,
   COLLAB_DOSSIER_STATUTS,
   type ICfaEtablissement,
+  type IWebinaireVisio,
   type ICollaborationDossier,
   ML_ALERTE_LISTE_SORT_BY,
   ML_ALERTE_LISTE_TYPES,
@@ -74,8 +75,10 @@ import { rechercherEtablissements } from "@/common/actions/recherche/recherche-e
 import { createSession } from "@/common/actions/sessions.actions";
 import { createTelechargementListeNomLog } from "@/common/actions/telechargementListeNomLogs.actions";
 import { countWebinairesAVenir, listWebinairesAVenirParCfa } from "@/common/actions/webinaires/webinaires.actions";
+import logger from "@/common/logger";
 import { organisationsDb, organismesDb } from "@/common/model/collections";
 import type { AuthContext } from "@/common/model/internal/AuthContext";
+import { creerSalleVisio, ErreurVisio, visioEstConfigure } from "@/common/services/visio/visio";
 import { responseWithCookie } from "@/common/utils/httpUtils";
 import {
   DefaultParams,
@@ -84,6 +87,7 @@ import {
   returnResult,
   RouteHandler,
 } from "@/http/middlewares/helpers";
+import { heavyLimiter } from "@/http/middlewares/rateLimit";
 import validateRequestMiddleware from "@/http/middlewares/validateRequestMiddleware";
 
 export type { OrganisationWithRegions };
@@ -358,6 +362,7 @@ export default () => {
     validateRequestMiddleware({ query: cfaEtablissementsExportQuery }),
     returnResult(getCfaEtablissementsExportRoute)
   );
+  router.post("/webinaires/visio", heavyLimiter, returnResult(postWebinaireVisioRoute));
   router.get(
     "/webinaires/modeles/compteurs",
     validateRequestMiddleware({ query: cfaTerritoireQuery }),
@@ -840,6 +845,26 @@ const getWebinaireModelesCompteursRoute: IndicateursHandler<z.infer<typeof cfaTe
   }
   const territoire = resolveCfaInvitesExportTerritoire(req.query, locals);
   return compterCfaParModele(territoire, (row) => estSelectionnable(locals, row));
+};
+
+/**
+ * Crée la salle Visio du webinaire au nom de l'organisateur. Un refus de Visio ou une panne ne bloque pas le tunnel :
+ * la réponse sans lien l'invite à saisir le sien.
+ */
+const postWebinaireVisioRoute: IndicateursHandler = async (req, { locals }): Promise<IWebinaireVisio> => {
+  if (!peutOrganiserWebinaire(locals)) {
+    throw Boom.forbidden("Accès non autorisé aux webinaires");
+  }
+  if (!visioEstConfigure()) return { lien: null, room_id: null, raison: "non_configure" };
+
+  try {
+    const salle = await creerSalleVisio((req.user as AuthContext).email);
+    return { lien: salle.lien, room_id: salle.id, raison: null };
+  } catch (erreur) {
+    if (!(erreur instanceof ErreurVisio)) throw erreur;
+    logger.warn({ raison: erreur.raison, statut: erreur.statut }, "Création de la salle Visio impossible");
+    return { lien: null, room_id: null, raison: erreur.raison };
+  }
 };
 
 /** Inviter un CFA : l'administrateur partout, la DREETS dans sa région, la DDETS dans son département. */

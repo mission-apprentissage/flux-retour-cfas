@@ -1,10 +1,11 @@
 import { AxiosInstance } from "axiosist";
 import { ObjectId } from "bson";
+import nock from "nock";
 import type { IMissionLocaleEffectif, IMissionLocaleStats } from "shared/models";
 import { SITUATION_ENUM } from "shared/models/data/missionLocaleEffectif.model";
 import type { IOrganisationCreate } from "shared/models/data/organisations.model";
 import { getActiveAnneesScolaires } from "shared/utils/anneeScolaire";
-import { beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import {
   auditLogsDb,
@@ -21,6 +22,7 @@ import {
   usersMigrationDb,
   webinairesDb,
 } from "@/common/model/collections";
+import config from "@/config";
 import { useMongo } from "@tests/jest/setupMongo";
 import { useNock } from "@tests/jest/setupNock";
 import { initTestApp, RequestAsOrganisationFunc } from "@tests/utils/testUtils";
@@ -1742,6 +1744,73 @@ describe("Indicateurs ML routes (territoriales)", () => {
 
       const arml = await requestAsOrganisation(ARML_IDF, "get", `${BASE}?national=true&limit=100`);
       expect(arml.data.data.every((row: { selectionnable: boolean }) => !row.selectionnable)).toBe(true);
+    });
+  });
+
+  describe("POST /webinaires/visio", () => {
+    const VISIO = "/api/v1/organisation/indicateurs-ml/webinaires/visio";
+    const API_VISIO = "https://visio.test";
+    const configInitiale = { ...config.visio };
+    const SALLE = { id: "5b3b2a3a-3f2e-4c71-9a54-0d1d7a8e9c10", url: "https://visio.test/tba-zcjl-amm" };
+
+    beforeEach(() => {
+      Object.assign(config.visio, { apiUrl: API_VISIO, clientId: "client-test", clientSecret: "secret-test" });
+    });
+
+    afterEach(() => {
+      nock.cleanAll();
+      Object.assign(config.visio, configInitiale);
+    });
+
+    it.each([
+      ["l'administrateur", ADMIN],
+      ["la DREETS", DREETS_IDF],
+      ["la DDETS", DDETS_PARIS],
+    ])("crée la salle au nom de %s, avec son adresse comme périmètre de délégation", async (_, profil) => {
+      let scope: unknown;
+      nock(API_VISIO)
+        .post("/external-api/v1.0/application/token/", (corps) => {
+          scope = corps.scope;
+          return true;
+        })
+        .reply(200, { access_token: "jeton-agent" });
+      nock(API_VISIO).post("/external-api/v1.0/rooms/").reply(201, SALLE);
+
+      const response = await requestAsOrganisation(profil, "post", VISIO);
+
+      expect(response.status).toBe(200);
+      expect(response.data).toEqual({ lien: SALLE.url, room_id: SALLE.id, raison: null });
+      expect(scope).toEqual(expect.stringContaining("@"));
+    });
+
+    it("renvoie un lien vide, sans erreur, quand Visio n'est pas configuré", async () => {
+      Object.assign(config.visio, { apiUrl: undefined, clientSecret: undefined });
+
+      const response = await requestAsOrganisation(ADMIN, "post", VISIO);
+
+      expect(response.status).toBe(200);
+      expect(response.data).toEqual({ lien: null, room_id: null, raison: "non_configure" });
+    });
+
+    it("renvoie la raison de l'échec sans bloquer le tunnel : domaine refusé, panne de Visio", async () => {
+      nock(API_VISIO).post("/external-api/v1.0/application/token/").reply(403, { detail: "domain" });
+      const refus = await requestAsOrganisation(DREETS_IDF, "post", VISIO);
+      expect(refus.status).toBe(200);
+      expect(refus.data).toEqual({ lien: null, room_id: null, raison: "domaine_non_autorise" });
+
+      nock(API_VISIO).post("/external-api/v1.0/application/token/").reply(500, {});
+      const panne = await requestAsOrganisation(DREETS_IDF, "post", VISIO);
+      expect(panne.status).toBe(200);
+      expect(panne.data).toEqual({ lien: null, room_id: null, raison: "indisponible" });
+    });
+
+    it("refuse l'ARML sans appeler Visio", async () => {
+      const jeton = nock(API_VISIO).post("/external-api/v1.0/application/token/").reply(200, { access_token: "jeton" });
+
+      const response = await requestAsOrganisation(ARML_IDF, "post", VISIO);
+
+      expect(response.status).toBe(403);
+      expect(jeton.isDone()).toBe(false);
     });
   });
 
