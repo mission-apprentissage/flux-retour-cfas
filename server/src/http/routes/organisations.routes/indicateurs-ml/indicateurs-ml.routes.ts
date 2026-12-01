@@ -39,7 +39,7 @@ import {
   getTerritoireCollaborationStats,
   listCfaCollaborationsParMl,
 } from "@/common/actions/cfa/cfa-collaborations.actions";
-import { listCfaEtablissements } from "@/common/actions/cfa/cfa-etablissements.actions";
+import { compterCfaParModele, listCfaEtablissements } from "@/common/actions/cfa/cfa-etablissements.actions";
 import { getCfaFiche, getCfaMembres } from "@/common/actions/cfa/cfa-fiche.actions";
 import {
   getCfaAdoptionStats,
@@ -357,6 +357,11 @@ export default () => {
     "/stats/cfa/etablissements/export",
     validateRequestMiddleware({ query: cfaEtablissementsExportQuery }),
     returnResult(getCfaEtablissementsExportRoute)
+  );
+  router.get(
+    "/webinaires/modeles/compteurs",
+    validateRequestMiddleware({ query: cfaTerritoireQuery }),
+    returnResult(getWebinaireModelesCompteursRoute)
   );
   router.get(
     "/webinaires/a-venir/count",
@@ -820,6 +825,21 @@ const getWebinairesAVenirCountRoute: IndicateursHandler<z.infer<typeof cfaTerrit
     throw Boom.forbidden("Accès non autorisé aux webinaires");
   }
   return { count: await countWebinairesAVenir(resolveTerritoire(req.query, locals.regions)) };
+};
+
+/**
+ * CFA invitables de chaque modèle de webinaire, dans le périmètre de l'organisateur : sa région pour la DREETS, son
+ * département pour la DDETS, le territoire demandé pour l'administrateur.
+ */
+const getWebinaireModelesCompteursRoute: IndicateursHandler<z.infer<typeof cfaTerritoireQuery>> = async (
+  req,
+  { locals }
+) => {
+  if (!peutOrganiserWebinaire(locals)) {
+    throw Boom.forbidden("Accès non autorisé aux webinaires");
+  }
+  const territoire = resolveCfaInvitesExportTerritoire(req.query, locals);
+  return compterCfaParModele(territoire, (row) => estSelectionnable(locals, row));
 };
 
 /** Inviter un CFA : l'administrateur partout, la DREETS dans sa région, la DDETS dans son département. */

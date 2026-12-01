@@ -13,7 +13,7 @@ import { buildStatsFiltersQuery } from "../hooks/useStatsFilters";
 import { CfaEtablissementsCard } from "../sections/CfaEtablissementsCard";
 import { OverviewSection } from "../sections/OverviewSection";
 import { CfaListeIcone } from "../ui/CfaListeIcone";
-import { ouvrirTunnelWebinaire } from "../webinaireTunnel";
+import { ouvrirTunnelWebinaire } from "../webinaires/depart";
 
 import styles from "./CfaListeView.module.css";
 

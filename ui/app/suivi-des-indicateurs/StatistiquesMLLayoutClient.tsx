@@ -6,6 +6,7 @@ import { useEffect } from "react";
 import styles from "./StatistiquesMLLayoutClient.module.css";
 
 const FICHE_PATH = /^\/suivi-des-indicateurs\/(mission-locale|cfa)\/[^/]+/;
+const TUNNEL_WEBINAIRE_PATH = /^\/suivi-des-indicateurs\/webinaires\/nouveau/;
 
 /** Pages connectées du suivi des indicateurs : la navigation par onglets est portée par l'en-tête. */
 export function StatistiquesMLLayoutClient({ children }: { children: React.ReactNode }) {
@@ -18,6 +19,9 @@ export function StatistiquesMLLayoutClient({ children }: { children: React.React
     window.addEventListener("pageshow", reloadIfRestoredFromCache);
     return () => window.removeEventListener("pageshow", reloadIfRestoredFromCache);
   }, []);
+
+  // Le tunnel d'organisation d'un webinaire occupe toute la page : ni marges de contenu, ni conteneur.
+  if (TUNNEL_WEBINAIRE_PATH.test(pathname ?? "")) return <>{children}</>;
 
   return (
     <div className={`${styles.dreetsPage} ${FICHE_PATH.test(pathname ?? "") ? styles.fiche : ""}`}>

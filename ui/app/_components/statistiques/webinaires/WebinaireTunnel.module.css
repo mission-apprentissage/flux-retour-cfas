@@ -1,0 +1,175 @@
+/* Dégradé de fond et grille du tunnel : ceux de la maquette (colonne de 352 px, contenu de 676 px). */
+.page {
+  display: flex;
+  flex-direction: column;
+  min-height: calc(100vh - 105px);
+  background: linear-gradient(180deg, #f5f5fe 5.73%, #f6f6f6 41.13%);
+}
+
+.layout {
+  display: grid;
+  flex: 1 0 auto;
+  grid-template-columns: 22rem minmax(0, 42.25rem);
+  gap: 1.875rem;
+  align-items: stretch;
+}
+
+.sidebar {
+  padding: 2rem;
+  border-right: 1px solid var(--border-default-grey);
+}
+
+.annuler {
+  color: var(--artwork-minor-red-marianne);
+}
+
+.contenu {
+  display: flex;
+  flex-direction: column;
+  gap: 1.5rem;
+  padding: 1rem 0 4rem;
+}
+
+.fil {
+  margin: 0;
+  font-size: 0.75rem;
+  line-height: 1.25rem;
+  color: var(--text-title-grey);
+}
+
+.indicateur {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.etape {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+}
+
+.compteur {
+  margin: 0;
+  font-size: 0.875rem;
+  line-height: 1.5rem;
+  color: var(--text-default-grey);
+}
+
+.titre {
+  margin: 0;
+  font-size: 1.25rem;
+  font-weight: 700;
+  line-height: 1.75rem;
+  color: var(--text-title-grey);
+}
+
+.progression {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 0.5rem;
+}
+
+.segment {
+  height: 0.5rem;
+  background-color: var(--background-contrast-grey);
+}
+
+.segmentActif {
+  background-color: var(--background-active-blue-france);
+}
+
+.suivante {
+  margin: 0;
+  font-size: 0.75rem;
+  line-height: 1.25rem;
+  color: var(--text-mention-grey);
+}
+
+.pied {
+  display: flex;
+  justify-content: flex-end;
+  gap: 1rem;
+}
+
+.groupe {
+  display: flex;
+  flex-direction: column;
+  gap: 0.625rem;
+  padding: 0.75rem 0;
+  margin: 0;
+  border: 0;
+}
+
+.question {
+  padding: 0;
+  font-size: 1.125rem;
+  font-weight: 700;
+  line-height: 1.75rem;
+  color: var(--text-default-grey);
+}
+
+.aide {
+  margin: 0;
+  font-size: 0.875rem;
+  line-height: 1.5rem;
+  color: var(--text-mention-grey);
+}
+
+.carte {
+  display: flex;
+  gap: 0.75rem;
+  align-items: flex-start;
+  padding: 0.5rem 0.75rem;
+  cursor: pointer;
+  background-color: var(--background-default-grey);
+  border: 1px solid var(--border-default-grey);
+}
+
+.carte:hover {
+  border-color: var(--border-action-high-blue-france);
+}
+
+.carteChoisie {
+  border-color: var(--border-action-high-blue-france);
+  background-color: var(--background-alt-blue-france);
+}
+
+.radio {
+  flex-shrink: 0;
+  width: 1rem;
+  height: 1.5rem;
+  margin: 0;
+  accent-color: var(--background-active-blue-france);
+  cursor: pointer;
+}
+
+.texte {
+  display: flex;
+  flex-direction: column;
+  font-size: 0.875rem;
+  line-height: 1.5rem;
+  color: var(--text-default-grey);
+}
+
+.nom {
+  font-size: 1rem;
+  font-weight: 700;
+}
+
+.nombre {
+  color: var(--artwork-minor-blue-france);
+}
+
+@media (max-width: 62em) {
+  .layout {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0;
+    padding: 0 1rem;
+  }
+
+  .sidebar {
+    padding: 1rem 0 0;
+    border-right: 0;
+  }
+}

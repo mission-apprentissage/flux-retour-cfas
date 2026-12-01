@@ -1,5 +1,6 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useCallback } from "react";
+import type { WebinaireModele } from "shared/constants/webinaires";
 import type {
   IRechercheResponse,
   CollabCfaOrigineSortBy,
@@ -279,6 +280,15 @@ export const fetchCfaSelectionnables = async (params: CfaEtablissementsParams): 
   });
   return ids;
 };
+
+/** CFA invitables de chaque modèle de webinaire, dans le périmètre de l'organisateur. */
+export function useWebinaireModelesCompteurs(scope: StatsScope) {
+  return useQuery<Record<WebinaireModele, number>>({
+    queryKey: ["webinaires", "modeles-compteurs", scope] as const,
+    queryFn: ({ signal }) => _get(`${INDICATEURS_ML_BASE}/webinaires/modeles/compteurs`, { params: scope, signal }),
+    ...STATS_QUERY_CONFIG,
+  });
+}
 
 export function useWebinairesAVenirCount(scope: StatsScope, enabled = true) {
   return useQuery<{ count: number }>({

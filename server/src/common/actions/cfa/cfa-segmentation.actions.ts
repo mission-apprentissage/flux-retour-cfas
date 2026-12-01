@@ -4,6 +4,7 @@ import {
   CFA_DEPLOIEMENT_REFERENCE_DATE,
   CFA_RELANCE_DELAI_DAYS,
 } from "shared/constants/collaboration";
+import type { WebinaireModele } from "shared/constants/webinaires";
 import type {
   CfaEligibilite,
   CfaListe,
@@ -53,6 +54,8 @@ export interface ICfaClassification {
   connecte: boolean;
   aCollabore: boolean;
   listes: Record<CfaListe, boolean>;
+  /** Modèles de webinaire dont le CFA relève ; l'invitation exige en plus un contact admin (éligibilité « oui »). */
+  modeles: Record<WebinaireModele, boolean>;
 }
 
 const isSince = (date: Date | null, reference: Date) => !!date && date.getTime() >= reference.getTime();
@@ -82,6 +85,12 @@ export function classifyCfa(facts: ICfaSegmentationFacts, now: Date = new Date()
       a_mobiliser: facts.eligible && connecte && !aCollabore,
       a_completer: eligibilite === "a_completer",
       a_relancer: facts.eligible && (inviteSansSuite || derniereCollaborationAncienne),
+    },
+    modeles: {
+      inviter_nouveaux_cfa: eligibilite === "oui" && !connecte && !aCollabore,
+      mobiliser_premiere_collaboration: facts.eligible && connecte && !aCollabore,
+      relancer_cfa_peu_actifs: facts.eligible && derniereCollaborationAncienne,
+      sans_modele: facts.eligible,
     },
   };
 }
