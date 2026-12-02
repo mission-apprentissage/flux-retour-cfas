@@ -9,7 +9,7 @@
 .layout {
   display: grid;
   flex: 1 0 auto;
-  grid-template-columns: 22rem minmax(0, 42.25rem);
+  grid-template-columns: 22rem minmax(0, 64rem);
   gap: 1.875rem;
   align-items: stretch;
 }
@@ -21,6 +21,21 @@
 
 .annuler {
   color: var(--artwork-minor-red-marianne);
+}
+
+/* Colonne des étapes : 676 px de la maquette, le contenu élargi (tableau) déborde jusqu'à 1 024 px. */
+.colonne {
+  display: flex;
+  flex-direction: column;
+  gap: 1.5rem;
+  max-width: 42.25rem;
+}
+
+.elargi {
+  display: flex;
+  flex-direction: column;
+  gap: 1.5rem;
+  max-width: 64rem;
 }
 
 /* Le haut du contenu est calé pour que le fil soit à la hauteur de « Annuler et quitter » (marge de la colonne + 8 px). */
@@ -89,8 +104,9 @@
 
 .pied {
   display: flex;
-  justify-content: flex-end;
+  flex-direction: column;
   gap: 1rem;
+  align-items: flex-end;
 }
 
 .groupe {

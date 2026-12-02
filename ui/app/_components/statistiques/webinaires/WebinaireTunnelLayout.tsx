@@ -11,6 +11,8 @@ interface WebinaireTunnelLayoutProps {
   etapeSuivante?: string;
   onAnnuler: () => void;
   pied: ReactNode;
+  /** Contenu plus large que la colonne des étapes (un tableau), placé entre le contenu et le pied. */
+  elargi?: ReactNode;
   children: ReactNode;
 }
 
@@ -21,6 +23,7 @@ export function WebinaireTunnelLayout({
   etapeSuivante,
   onAnnuler,
   pied,
+  elargi,
   children,
 }: WebinaireTunnelLayoutProps) {
   return (
@@ -38,35 +41,41 @@ export function WebinaireTunnelLayout({
         </aside>
 
         <main id="contenu" tabIndex={-1} className={styles.contenu}>
-          <p className={styles.fil}>Organiser un nouveau webinaire</p>
+          <div className={styles.colonne}>
+            <p className={styles.fil}>Organiser un nouveau webinaire</p>
 
-          <div className={styles.indicateur}>
-            <div className={styles.etape}>
-              <p className={styles.compteur}>Étape {etape} sur 3</p>
-              <h1 className={styles.titre}>{titre}</h1>
+            <div className={styles.indicateur}>
+              <div className={styles.etape}>
+                <p className={styles.compteur}>Étape {etape} sur 3</p>
+                <h1 className={styles.titre}>{titre}</h1>
+              </div>
+              <div
+                className={styles.progression}
+                role="progressbar"
+                aria-label="Progression"
+                aria-valuenow={etape}
+                aria-valuemin={1}
+                aria-valuemax={3}
+              >
+                {[1, 2, 3].map((segment) => (
+                  <span key={segment} className={`${styles.segment} ${segment <= etape ? styles.segmentActif : ""}`} />
+                ))}
+              </div>
+              {etapeSuivante && (
+                <p className={styles.suivante}>
+                  <strong>Étape suivante :</strong> {etapeSuivante}
+                </p>
+              )}
             </div>
-            <div
-              className={styles.progression}
-              role="progressbar"
-              aria-label="Progression"
-              aria-valuenow={etape}
-              aria-valuemin={1}
-              aria-valuemax={3}
-            >
-              {[1, 2, 3].map((segment) => (
-                <span key={segment} className={`${styles.segment} ${segment <= etape ? styles.segmentActif : ""}`} />
-              ))}
-            </div>
-            {etapeSuivante && (
-              <p className={styles.suivante}>
-                <strong>Étape suivante :</strong> {etapeSuivante}
-              </p>
-            )}
+
+            {children}
           </div>
 
-          {children}
+          {elargi && <div className={styles.elargi}>{elargi}</div>}
 
-          <div className={styles.pied}>{pied}</div>
+          <div className={styles.colonne}>
+            <div className={styles.pied}>{pied}</div>
+          </div>
         </main>
       </div>
     </div>

@@ -483,6 +483,11 @@ export type ICfaEtablissementListe = ICfaEtablissement & {
   selectionnable: boolean;
 };
 
+/** CFA d'une sélection déjà invité à au moins un webinaire à venir : l'organisateur doit trancher. */
+export type ICfaDejaInvite = Pick<ICfaEtablissement, "id" | "nom" | "uai" | "siret" | "adresse"> & {
+  webinaires_a_venir: IWebinaireAVenir[];
+};
+
 export interface ICfaEtablissementsResponse {
   data: ICfaEtablissementListe[];
   pagination: { page: number; limit: number; total: number; totalPages: number };

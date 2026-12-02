@@ -12,6 +12,7 @@ import { useAuth } from "@/app/_context/UserContext";
 import { peutOrganiserWebinaire } from "@/app/suivi-des-indicateurs/access";
 
 import { OverviewCard } from "../cards/OverviewCard";
+import { COLLABORATION_OPTIONS, NATURE_OPTIONS } from "../constants";
 import { useCfaEtablissementsExport } from "../hooks/useCfaEtablissementsExport";
 import { useCfaTableFilters } from "../hooks/useCfaTableFilters";
 import { useSortableTable } from "../hooks/useSortableTable";
@@ -38,19 +39,6 @@ const CfaSelectionBar = dynamic(
     ssr: false,
   }
 );
-
-const NATURE_OPTIONS = [
-  { value: "responsable", label: "Responsable" },
-  { value: "formateur", label: "Formateur" },
-  { value: "responsable_formateur", label: "Responsable formateur" },
-  { value: "lieu_formation", label: "Lieu de formation" },
-  { value: "inconnue", label: "Inconnue" },
-];
-
-const COLLABORATION_OPTIONS = [
-  { value: "oui", label: "Actives" },
-  { value: "non", label: "Aucune" },
-];
 
 /** Sans `liste`, tous les établissements du territoire ; avec, les CFA de cette liste de déploiement. */
 export function CfaEtablissementsCard({ liste }: { liste?: CfaListe }) {

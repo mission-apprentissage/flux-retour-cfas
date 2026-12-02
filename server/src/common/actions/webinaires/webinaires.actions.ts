@@ -1,10 +1,10 @@
 import type { ObjectId } from "bson";
 import type { Document } from "mongodb";
-import type { IWebinaireAVenir } from "shared/models/data/nationalStats.model";
+import type { ICfaDejaInvite, IWebinaireAVenir } from "shared/models/data/nationalStats.model";
 import { getOrganisationLabel } from "shared/models/data/organisations.model";
 
 import type { CfaTerritoire } from "@/common/actions/cfa/cfa-stats.actions";
-import { organisationsDb, usersMigrationDb, webinairesDb } from "@/common/model/collections";
+import { organisationsDb, organismesDb, usersMigrationDb, webinairesDb } from "@/common/model/collections";
 
 /** « Alexandra.D » : prénom et initiale du nom, comme dans l'en-tête de l'application. */
 const nomCourt = (prenom?: string | null, nom?: string | null) => {
@@ -77,4 +77,56 @@ export function countWebinairesAVenir({ regions, departements }: CfaTerritoire =
   if (departements?.length) match["territoire.departement"] = { $in: departements };
   else if (regions?.length) match["territoire.region"] = { $in: regions };
   return webinairesDb().countDocuments(match);
+}
+
+/**
+ * CFA invités à au moins un webinaire à venir, avec leur identité et ces webinaires. `region` et `departement`
+ * permettent à l'appelant de limiter le résultat à son périmètre.
+ */
+export async function listCfaDejaInvites(
+  now: Date = new Date()
+): Promise<Array<ICfaDejaInvite & { region: string | null; departement: string | null }>> {
+  const organismeIds: ObjectId[] = await webinairesDb().distinct("cfa_invites.organisme_id", {
+    date_debut: { $gte: now },
+  });
+  const webinaires = await listWebinairesAVenirParCfa(organismeIds, now);
+  if (webinaires.size === 0) return [];
+
+  const organismes = await organismesDb()
+    .find(
+      { _id: { $in: organismeIds } },
+      {
+        projection: {
+          enseigne: 1,
+          raison_sociale: 1,
+          uai: 1,
+          siret: 1,
+          "adresse.code_postal": 1,
+          "adresse.commune": 1,
+          "adresse.complete": 1,
+          "adresse.region": 1,
+          "adresse.departement": 1,
+        },
+      }
+    )
+    .toArray();
+
+  return organismes
+    .map((organisme) => ({
+      id: organisme._id.toString(),
+      nom: (organisme.enseigne || organisme.raison_sociale)?.trim() || null,
+      uai: organisme.uai ?? null,
+      siret: organisme.siret,
+      adresse: organisme.adresse
+        ? {
+            code_postal: organisme.adresse.code_postal,
+            commune: organisme.adresse.commune,
+            complete: organisme.adresse.complete,
+          }
+        : null,
+      region: organisme.adresse?.region ?? null,
+      departement: organisme.adresse?.departement ?? null,
+      webinaires_a_venir: webinaires.get(organisme._id.toString()) ?? [],
+    }))
+    .sort((a, b) => (a.nom ?? "").localeCompare(b.nom ?? "", "fr", { sensitivity: "base" }));
 }
