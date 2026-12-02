@@ -38,6 +38,11 @@
   max-width: 64rem;
 }
 
+/* Carte blanche sur le dégradé du tunnel, comme la maquette : la barre de sélection bleue s'y détache. */
+.elargi > * {
+  background-color: var(--background-default-grey);
+}
+
 /* Le haut du contenu est calé pour que le fil soit à la hauteur de « Annuler et quitter » (marge de la colonne + 8 px). */
 .contenu {
   display: flex;

@@ -188,7 +188,14 @@ export function StepSelection({ scope, modele, onAnnuler, onContinuer }: StepSel
             Valider la liste et continuer
           </Button>
           {personnalisee ? (
-            <button type="button" className={`fr-link ${styles.lien}`} onClick={() => modifierSelection(null)}>
+            <button
+              type="button"
+              className={`fr-link ${styles.lien}`}
+              onClick={() => {
+                setTentative(false);
+                modifierSelection(null);
+              }}
+            >
               Revenir à la liste suggérée
             </button>
           ) : (
@@ -196,7 +203,12 @@ export function StepSelection({ scope, modele, onAnnuler, onContinuer }: StepSel
               type="button"
               className={`fr-link ${styles.lien}`}
               disabled={!selection}
-              onClick={() => selection && modifierSelection({ ...selection, mode: "personnalisee" })}
+              onClick={() => {
+                // La liste personnalisée repart de zéro : parmi des centaines de CFA paginés, une sélection reprise de
+                // la liste suggérée serait comptée dans la barre sans être visible dans le tableau.
+                setTentative(false);
+                modifierSelection({ mode: "personnalisee", ids: new Set(), confirmes: new Set() });
+              }}
             >
               Modifier et créer ma propre liste
             </button>
