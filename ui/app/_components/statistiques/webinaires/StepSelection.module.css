@@ -178,10 +178,6 @@
   color: var(--text-mention-grey);
 }
 
-.erreur {
-  align-self: stretch;
-}
-
 .lien {
   padding: 0;
   font: inherit;

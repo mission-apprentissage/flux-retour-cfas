@@ -1,5 +1,6 @@
 "use client";
 
+import Alert from "@codegouvfr/react-dsfr/Alert";
 import { Button } from "@codegouvfr/react-dsfr/Button";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
@@ -13,7 +14,9 @@ import { useWebinaireModelesCompteurs } from "../hooks/useStatsQueries";
 
 import { scopeDepuisQuery, urlDeSortieTunnel } from "./depart";
 import { maintenantParis, titrePrerempli, validerInfos } from "./infos";
+import { messagePrerempli, objetPrerempli, validerInvitation } from "./invitation";
 import { StepInfos } from "./StepInfos";
+import { StepInvitation } from "./StepInvitation";
 import { StepModele } from "./StepModele";
 import { StepSelection } from "./StepSelection";
 import { useSortieTunnel } from "./useSortieTunnel";
@@ -22,10 +25,12 @@ import { WebinaireTunnelLayout } from "./WebinaireTunnelLayout";
 
 const PARAM_ETAPE = "etape";
 
-type Etape = "modele" | "infos" | "selection" | "invitation";
+type Etape = "modele" | "infos" | "selection" | "invitation" | "verification";
 
 const etapeDepuisUrl = (valeur: string | null | undefined): Etape =>
-  valeur === "infos" || valeur === "selection" || valeur === "invitation" ? valeur : "modele";
+  valeur === "infos" || valeur === "selection" || valeur === "invitation" || valeur === "verification"
+    ? valeur
+    : "modele";
 
 function Tunnel() {
   const router = useRouter();
@@ -40,12 +45,17 @@ function Tunnel() {
     modifierInfos,
     titreSaisi,
     saisirTitre,
+    objetSaisi,
+    saisirObjet,
+    messageSaisi,
+    saisirMessage,
     selection,
     visio,
     demanderSalleVisio,
   } = useWebinaireTunnel();
   const { demanderSortie, modale } = useSortieTunnel();
   const [continuerRefuse, setContinuerRefuse] = useState(false);
+  const [invitationRefusee, setInvitationRefusee] = useState(false);
 
   // DREETS et DDETS organisent sur leur périmètre ; l'administrateur, sur le territoire d'où il est parti.
   const estAdmin = isAdminUser(user ?? null);
@@ -59,6 +69,12 @@ function Tunnel() {
       : null;
   const titre = titreSaisi ?? titrePrerempli(modele, organisation);
 
+  // Comme le titre, l'objet et le message suivent le modèle tant que l'organisateur n'y a pas touché.
+  const objet = objetSaisi ?? objetPrerempli(modele);
+  const message = messageSaisi ?? messagePrerempli(modele, organisation);
+  const erreursInvitation = useMemo(() => validerInvitation(objet, message), [objet, message]);
+  const invitationValide = Object.keys(erreursInvitation).length === 0;
+
   const aujourdhui = maintenantParis(new Date()).date;
   const erreurs = useMemo(() => validerInfos(infos, titre, new Date()), [infos, titre]);
   const infosValides = Object.keys(erreurs).length === 0;
@@ -71,8 +87,10 @@ function Tunnel() {
     if (etape !== "modele" && !modele) router.replace(pathname);
     else if (etape !== "modele" && etape !== "infos" && !infosValides)
       router.replace(`${pathname}?${PARAM_ETAPE}=infos`);
-    else if (etape === "invitation" && !selection?.ids.size) router.replace(`${pathname}?${PARAM_ETAPE}=selection`);
-  }, [etape, modele, infosValides, selection, pathname, router]);
+    else if ((etape === "invitation" || etape === "verification") && !selection?.ids.size)
+      router.replace(`${pathname}?${PARAM_ETAPE}=selection`);
+    else if (etape === "verification" && !invitationValide) router.replace(`${pathname}?${PARAM_ETAPE}=invitation`);
+  }, [etape, modele, infosValides, selection, invitationValide, pathname, router]);
 
   // La salle Visio est créée à l'arrivée sur l'étape des infos, une seule fois par tunnel.
   useEffect(() => {
@@ -93,6 +111,16 @@ function Tunnel() {
     if (premierChampEnErreur) document.getElementById(`webinaire-${premierChampEnErreur}`)?.focus();
   };
 
+  const continuerDepuisInvitation = () => {
+    if (invitationValide) {
+      allerA("verification");
+      return;
+    }
+    setInvitationRefusee(true);
+    const premierChampEnErreur = (["objet", "message"] as const).find((champ) => erreursInvitation[champ]);
+    if (premierChampEnErreur) document.getElementById(`webinaire-${premierChampEnErreur}`)?.focus();
+  };
+
   return (
     <>
       {modale}
@@ -102,6 +130,7 @@ function Tunnel() {
           titre="Les infos de votre webinaire"
           etapeSuivante="Sélection des CFA"
           onAnnuler={annuler}
+          onRetour={annuler}
           pied={
             <Button size="large" disabled={!modele} onClick={() => allerA("infos")}>
               Continuer
@@ -117,6 +146,7 @@ function Tunnel() {
           titre="Les infos de votre webinaire"
           etapeSuivante="Sélection des CFA"
           onAnnuler={annuler}
+          onRetour={() => allerA("modele")}
           pied={
             <Button size="large" onClick={continuerDepuisInfos}>
               Continuer
@@ -137,20 +167,46 @@ function Tunnel() {
         </WebinaireTunnelLayout>
       )}
       {etape === "selection" && modele && (
-        <StepSelection scope={scope} modele={modele} onAnnuler={annuler} onContinuer={() => allerA("invitation")} />
+        <StepSelection
+          scope={scope}
+          modele={modele}
+          onAnnuler={annuler}
+          onRetour={() => allerA("infos")}
+          onContinuer={() => allerA("invitation")}
+        />
       )}
-      {etape === "invitation" && (
+      {etape === "invitation" && selection && (
         <WebinaireTunnelLayout
           etape={3}
           titre="Invitation et envoi"
+          etapeSuivante="Vérification"
           onAnnuler={annuler}
+          onRetour={() => allerA("selection")}
           pied={
-            <Button priority="secondary" size="large" onClick={() => allerA("selection")}>
-              Retour
+            <Button size="large" onClick={continuerDepuisInvitation}>
+              Passer à la vérification
             </Button>
           }
         >
-          <p>La personnalisation de l&apos;invitation arrive bientôt.</p>
+          <StepInvitation
+            objet={objet}
+            message={message}
+            erreurs={erreursInvitation}
+            afficherToutesLesErreurs={invitationRefusee}
+            infos={infos}
+            cfaIds={selection.ids}
+            onChangerObjet={saisirObjet}
+            onChangerMessage={saisirMessage}
+          />
+        </WebinaireTunnelLayout>
+      )}
+      {etape === "verification" && (
+        <WebinaireTunnelLayout titre="Vérification" onAnnuler={annuler} onRetour={() => allerA("invitation")}>
+          <Alert
+            severity="info"
+            title="Étape à venir"
+            description="Le récapitulatif et l'envoi de l'invitation ne sont pas encore disponibles. Vos choix sont conservés si vous revenez en arrière."
+          />
         </WebinaireTunnelLayout>
       )}
     </>

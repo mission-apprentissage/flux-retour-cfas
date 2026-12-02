@@ -1,8 +1,9 @@
 "use client";
 
 import { Button } from "@codegouvfr/react-dsfr/Button";
-import { type ChangeEvent, type ReactNode, useId, useState } from "react";
+import { type ChangeEvent, useState } from "react";
 
+import { Champ } from "./Champ";
 import { type ChampInfos, dureeMinutes, type ErreursInfos, type InfosWebinaire, libelleDuree } from "./infos";
 import { type EtatVisio, messageEchecVisio } from "./visio";
 import styles from "./WebinaireTunnel.module.css";
@@ -19,38 +20,6 @@ interface StepInfosProps {
   onChangerInfos: (modifications: Partial<InfosWebinaire>) => void;
   onChangerTitre: (titre: string) => void;
   onReessayerVisio: () => void;
-}
-
-interface ChampProps {
-  champ: ChampInfos;
-  label: string;
-  erreur?: string;
-  indication?: ReactNode;
-  children: (props: { id: string; className: string; "aria-describedby": string | undefined }) => ReactNode;
-}
-
-function Champ({ champ, label, erreur, indication, children }: ChampProps) {
-  const base = useId();
-  const id = `webinaire-${champ}`;
-  const erreurId = `${base}-erreur`;
-  return (
-    <div className={`fr-input-group ${erreur ? "fr-input-group--error" : ""}`}>
-      <label className="fr-label" htmlFor={id}>
-        {label}
-        {indication && <span className="fr-hint-text">{indication}</span>}
-      </label>
-      {children({
-        id,
-        className: `fr-input ${erreur ? "fr-input--error" : ""}`,
-        "aria-describedby": erreur ? erreurId : undefined,
-      })}
-      {erreur && (
-        <p id={erreurId} className="fr-error-text">
-          {erreur}
-        </p>
-      )}
-    </div>
-  );
 }
 
 /** Étape 1, second écran : quand, sous quel titre et par quel lien de visioconférence. */

@@ -37,6 +37,7 @@ interface StepSelectionProps {
   scope: StatsScope;
   modele: WebinaireModele;
   onAnnuler: () => void;
+  onRetour: () => void;
   onContinuer: () => void;
 }
 
@@ -45,7 +46,7 @@ const ignorerTotal = () => undefined;
 const pluriel = (nombre: number, singulier: string, plurielTexte: string) => (nombre > 1 ? plurielTexte : singulier);
 
 /** Étape 2 : les CFA à inviter, d'abord la liste suggérée par le modèle, que l'organisateur peut remplacer par la sienne. */
-export function StepSelection({ scope, modele, onAnnuler, onContinuer }: StepSelectionProps) {
+export function StepSelection({ scope, modele, onAnnuler, onRetour, onContinuer }: StepSelectionProps) {
   const { user } = useAuth();
   const { selection, modifierSelection } = useWebinaireTunnel();
   const mode = selection?.mode ?? "suggeree";
@@ -181,9 +182,10 @@ export function StepSelection({ scope, modele, onAnnuler, onContinuer }: StepSel
       titre="Sélectionnez les CFA que vous souhaitez inviter"
       etapeSuivante="Personnalisation de l'invitation et envoi"
       onAnnuler={onAnnuler}
+      onRetour={onRetour}
+      alerte={erreur && <Alert severity="error" small description={erreur} />}
       pied={
         <>
-          {erreur && <Alert severity="error" small description={erreur} className={styles.erreur} />}
           <Button size="large" onClick={valider}>
             Valider la liste et continuer
           </Button>

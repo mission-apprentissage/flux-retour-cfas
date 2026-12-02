@@ -1,8 +1,9 @@
 import type { ObjectId } from "bson";
 import type { Document } from "mongodb";
-import type { ICfaDejaInvite, IWebinaireAVenir } from "shared/models/data/nationalStats.model";
+import type { ICfaDejaInvite, IWebinaireAVenir, IWebinaireDestinataires } from "shared/models/data/nationalStats.model";
 import { getOrganisationLabel } from "shared/models/data/organisations.model";
 
+import { loadCfaContactsAdmin } from "@/common/actions/cfa/cfa-segmentation.actions";
 import type { CfaTerritoire } from "@/common/actions/cfa/cfa-stats.actions";
 import { organisationsDb, organismesDb, usersMigrationDb, webinairesDb } from "@/common/model/collections";
 
@@ -129,4 +130,25 @@ export async function listCfaDejaInvites(
       webinaires_a_venir: webinaires.get(organisme._id.toString()) ?? [],
     }))
     .sort((a, b) => (a.nom ?? "").localeCompare(b.nom ?? "", "fr", { sensitivity: "base" }));
+}
+
+/**
+ * Destinataires d'une invitation : les contacts admin identifiés des CFA retenus que l'organisateur a le droit
+ * d'inviter. Une adresse portée par plusieurs CFA ne reçoit qu'un courriel.
+ */
+export async function compterDestinatairesWebinaire(
+  organismeIds: ObjectId[],
+  peutInviter: (cfa: { region: string | null; departement: string | null }) => boolean
+): Promise<IWebinaireDestinataires> {
+  if (organismeIds.length === 0) return { cfa: 0, destinataires: 0 };
+
+  const organismes = await organismesDb()
+    .find({ _id: { $in: organismeIds } }, { projection: { _id: 1, "adresse.region": 1, "adresse.departement": 1 } })
+    .toArray();
+  const autorises = organismes.filter(({ adresse }) =>
+    peutInviter({ region: adresse?.region ?? null, departement: adresse?.departement ?? null })
+  );
+
+  const contacts = await loadCfaContactsAdmin(autorises.map(({ _id }) => _id));
+  return { cfa: contacts.size, destinataires: new Set([...contacts.values()].flat()).size };
 }

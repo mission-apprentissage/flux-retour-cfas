@@ -28,6 +28,11 @@ interface WebinaireTunnelValeur {
   /** Titre saisi par l'organisateur ; `null` tant qu'il n'y a pas touché, le titre suit alors le modèle choisi. */
   titreSaisi: string | null;
   saisirTitre: (titre: string) => void;
+  /** Objet et message saisis par l'organisateur ; `null` tant qu'il n'y a pas touché, le texte suit alors le modèle. */
+  objetSaisi: string | null;
+  saisirObjet: (objet: string) => void;
+  messageSaisi: string | null;
+  saisirMessage: (message: string) => void;
   /** CFA choisis ; `null` tant que l'étape de sélection n'a pas chargé la liste suggérée du modèle. */
   selection: SelectionWebinaire | null;
   modifierSelection: (selection: SelectionWebinaire | null) => void;
@@ -59,6 +64,8 @@ export function WebinaireTunnelProvider({ children }: { children: ReactNode }) {
   );
   const [infos, setInfos] = useState<InfosWebinaire>(INFOS_VIDES);
   const [titreSaisi, saisirTitre] = useState<string | null>(null);
+  const [objetSaisi, saisirObjet] = useState<string | null>(null);
+  const [messageSaisi, saisirMessage] = useState<string | null>(null);
   const modifierInfos = useCallback(
     (modifications: Partial<InfosWebinaire>) => setInfos((courantes) => ({ ...courantes, ...modifications })),
     []
@@ -94,6 +101,10 @@ export function WebinaireTunnelProvider({ children }: { children: ReactNode }) {
         modifierInfos,
         titreSaisi,
         saisirTitre,
+        objetSaisi,
+        saisirObjet,
+        messageSaisi,
+        saisirMessage,
         selection,
         modifierSelection,
         visio,
