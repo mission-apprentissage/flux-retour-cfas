@@ -17,6 +17,7 @@ import type {
   CfaInjoignablesSortBy,
   ICfaInjoignablesRow,
   ICfaNpsStats,
+  ICfaDejaInvite,
   ICfaEtablissementsResponse,
   ICollaborationMensuelStats,
   ICollaborationSegmentStats,
@@ -263,6 +264,8 @@ export interface CfaEtablissementsParams {
   qualiopi?: boolean;
   collab_active?: boolean;
   liste?: CfaListe;
+  /** Modèle de webinaire : bascule sur les routes de l'organisateur, qui ne renvoient que des CFA invitables. */
+  modele?: WebinaireModele;
   sort_by: CfaEtablissementsSortBy;
   sort_order: "asc" | "desc";
 }
@@ -275,11 +278,24 @@ export const buildCfaEtablissementsRequestParams = (params: CfaEtablissementsPar
 
 /** Identifiants de tous les CFA que l'utilisateur peut inviter parmi ceux qui correspondent aux filtres. */
 export const fetchCfaSelectionnables = async (params: CfaEtablissementsParams): Promise<string[]> => {
-  const { ids } = await _get<{ ids: string[] }>(`${INDICATEURS_ML_BASE}/stats/cfa/etablissements/selectionnables`, {
-    params: buildCfaEtablissementsRequestParams(params),
-  });
+  const { ids } = await _get<{ ids: string[] }>(
+    params.modele
+      ? `${INDICATEURS_ML_BASE}/webinaires/selection/cfa/ids`
+      : `${INDICATEURS_ML_BASE}/stats/cfa/etablissements/selectionnables`,
+    { params: buildCfaEtablissementsRequestParams(params) }
+  );
   return ids;
 };
+
+/** CFA du périmètre déjà invités à un webinaire à venir : l'écran de sélection en retient ceux que l'organisateur coche. */
+export function useCfaDejaInvites(scope: StatsScope) {
+  return useQuery<{ data: ICfaDejaInvite[] }>({
+    queryKey: ["webinaires", "deja-invites", scope] as const,
+    queryFn: ({ signal }) =>
+      _get(`${INDICATEURS_ML_BASE}/webinaires/selection/deja-invites`, { params: scope, signal }),
+    ...STATS_QUERY_CONFIG,
+  });
+}
 
 /** CFA invitables de chaque modèle de webinaire, dans le périmètre de l'organisateur. */
 export function useWebinaireModelesCompteurs(scope: StatsScope) {
@@ -303,10 +319,12 @@ export function useCfaEtablissements(params: CfaEtablissementsParams & { page: n
   return useQuery<ICfaEtablissementsResponse>({
     queryKey: ["stats", "cfa-etablissements", params] as const,
     queryFn: ({ signal }) =>
-      _get(`${INDICATEURS_ML_BASE}/stats/cfa/etablissements`, {
-        params: buildCfaEtablissementsRequestParams(params),
-        signal,
-      }),
+      _get(
+        params.modele
+          ? `${INDICATEURS_ML_BASE}/webinaires/selection/cfa`
+          : `${INDICATEURS_ML_BASE}/stats/cfa/etablissements`,
+        { params: buildCfaEtablissementsRequestParams(params), signal }
+      ),
     ...STATS_QUERY_CONFIG_WITH_PREVIOUS_DATA,
   });
 }

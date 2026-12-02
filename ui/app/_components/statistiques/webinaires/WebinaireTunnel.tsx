@@ -15,31 +15,42 @@ import { scopeDepuisQuery, urlDeSortieTunnel } from "./depart";
 import { maintenantParis, titrePrerempli, validerInfos } from "./infos";
 import { StepInfos } from "./StepInfos";
 import { StepModele } from "./StepModele";
+import { StepSelection } from "./StepSelection";
 import { useSortieTunnel } from "./useSortieTunnel";
 import { useWebinaireTunnel, WebinaireTunnelProvider } from "./WebinaireTunnelContext";
 import { WebinaireTunnelLayout } from "./WebinaireTunnelLayout";
 
 const PARAM_ETAPE = "etape";
 
-type Etape = "modele" | "infos" | "selection";
+type Etape = "modele" | "infos" | "selection" | "invitation";
 
 const etapeDepuisUrl = (valeur: string | null | undefined): Etape =>
-  valeur === "infos" || valeur === "selection" ? valeur : "modele";
+  valeur === "infos" || valeur === "selection" || valeur === "invitation" ? valeur : "modele";
 
 function Tunnel() {
   const router = useRouter();
   const pathname = usePathname() ?? "";
   const etape = etapeDepuisUrl(useSearchParams()?.get(PARAM_ETAPE));
   const { user } = useAuth();
-  const { depart, modele, choisirModele, infos, modifierInfos, titreSaisi, saisirTitre, visio, demanderSalleVisio } =
-    useWebinaireTunnel();
+  const {
+    depart,
+    modele,
+    choisirModele,
+    infos,
+    modifierInfos,
+    titreSaisi,
+    saisirTitre,
+    selection,
+    visio,
+    demanderSalleVisio,
+  } = useWebinaireTunnel();
   const { demanderSortie, modale } = useSortieTunnel();
   const [continuerRefuse, setContinuerRefuse] = useState(false);
 
   // DREETS et DDETS organisent sur leur périmètre ; l'administrateur, sur le territoire d'où il est parti.
-  const { data: compteurs } = useWebinaireModelesCompteurs(
-    isAdminUser(user ?? null) ? scopeDepuisQuery(depart.query) : {}
-  );
+  const estAdmin = isAdminUser(user ?? null);
+  const scope = useMemo(() => (estAdmin ? scopeDepuisQuery(depart.query) : {}), [estAdmin, depart.query]);
+  const { data: compteurs } = useWebinaireModelesCompteurs(scope);
 
   // Le titre suit le modèle tant que l'organisateur n'y a pas touché ; il porte le nom de son organisation.
   const organisation =
@@ -58,8 +69,10 @@ function Tunnel() {
   // On ne saute pas d'étape : une adresse directe vers la suite ramène à la première étape incomplète.
   useEffect(() => {
     if (etape !== "modele" && !modele) router.replace(pathname);
-    else if (etape === "selection" && !infosValides) router.replace(`${pathname}?${PARAM_ETAPE}=infos`);
-  }, [etape, modele, infosValides, pathname, router]);
+    else if (etape !== "modele" && etape !== "infos" && !infosValides)
+      router.replace(`${pathname}?${PARAM_ETAPE}=infos`);
+    else if (etape === "invitation" && !selection?.ids.size) router.replace(`${pathname}?${PARAM_ETAPE}=selection`);
+  }, [etape, modele, infosValides, selection, pathname, router]);
 
   // La salle Visio est créée à l'arrivée sur l'étape des infos, une seule fois par tunnel.
   useEffect(() => {
@@ -123,19 +136,21 @@ function Tunnel() {
           />
         </WebinaireTunnelLayout>
       )}
-      {etape === "selection" && (
+      {etape === "selection" && modele && (
+        <StepSelection scope={scope} modele={modele} onAnnuler={annuler} onContinuer={() => allerA("invitation")} />
+      )}
+      {etape === "invitation" && (
         <WebinaireTunnelLayout
-          etape={2}
-          titre="Sélection des CFA"
-          etapeSuivante="Invitation et envoi"
+          etape={3}
+          titre="Invitation et envoi"
           onAnnuler={annuler}
           pied={
-            <Button priority="secondary" size="large" onClick={() => allerA("infos")}>
+            <Button priority="secondary" size="large" onClick={() => allerA("selection")}>
               Retour
             </Button>
           }
         >
-          <p>La sélection des CFA arrive bientôt.</p>
+          <p>La personnalisation de l&apos;invitation arrive bientôt.</p>
         </WebinaireTunnelLayout>
       )}
     </>

@@ -16,6 +16,7 @@ import {
   modeleDepuisListe,
 } from "./depart";
 import { INFOS_VIDES, type InfosWebinaire } from "./infos";
+import type { SelectionWebinaire } from "./selection";
 import { type EtatVisio, etatDepuisReponse, VISIO_EN_COURS, VISIO_INACTIF } from "./visio";
 
 interface WebinaireTunnelValeur {
@@ -27,6 +28,9 @@ interface WebinaireTunnelValeur {
   /** Titre saisi par l'organisateur ; `null` tant qu'il n'y a pas touché, le titre suit alors le modèle choisi. */
   titreSaisi: string | null;
   saisirTitre: (titre: string) => void;
+  /** CFA choisis ; `null` tant que l'étape de sélection n'a pas chargé la liste suggérée du modèle. */
+  selection: SelectionWebinaire | null;
+  modifierSelection: (selection: SelectionWebinaire | null) => void;
   visio: EtatVisio;
   /** Crée la salle Visio et préremplit le lien. Une seule fois par tunnel ; `relancer` permet de réessayer après un échec. */
   demanderSalleVisio: (options?: { relancer?: boolean }) => void;
@@ -40,7 +44,19 @@ const WebinaireTunnelContext = createContext<WebinaireTunnelValeur | null>(null)
  */
 export function WebinaireTunnelProvider({ children }: { children: ReactNode }) {
   const [depart] = useState(() => lireDepartTunnelWebinaire() ?? DEPART_VIDE);
-  const [modele, choisirModele] = useState<WebinaireModele | null>(() => modeleDepuisListe(depart.liste));
+  const [modele, setModele] = useState<WebinaireModele | null>(() => modeleDepuisListe(depart.liste));
+  // Des CFA cochés avant l'ouverture forment d'emblée une liste personnalisée ; sinon la liste suggérée sera chargée.
+  const [selection, modifierSelection] = useState<SelectionWebinaire | null>(() =>
+    depart.ids.length > 0 ? { mode: "personnalisee", ids: new Set(depart.ids), confirmes: new Set() } : null
+  );
+  // Changer de modèle recalcule la liste suggérée : la sélection en cours n'a plus de sens.
+  const choisirModele = useCallback(
+    (nouveau: WebinaireModele) => {
+      if (nouveau !== modele) modifierSelection(null);
+      setModele(nouveau);
+    },
+    [modele]
+  );
   const [infos, setInfos] = useState<InfosWebinaire>(INFOS_VIDES);
   const [titreSaisi, saisirTitre] = useState<string | null>(null);
   const modifierInfos = useCallback(
@@ -78,6 +94,8 @@ export function WebinaireTunnelProvider({ children }: { children: ReactNode }) {
         modifierInfos,
         titreSaisi,
         saisirTitre,
+        selection,
+        modifierSelection,
         visio,
         demanderSalleVisio,
       }}

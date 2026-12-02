@@ -29,6 +29,8 @@ export interface CfaEtablissementsFilters extends CfaTerritoire {
   collabActive?: boolean;
   /** Liste de déploiement (à acquérir, à mobiliser…) : seuls les CFA qui y figurent sont retenus. */
   liste?: CfaListe;
+  /** Modèle de webinaire : seuls les CFA qui en relèvent sont retenus. */
+  modele?: WebinaireModele;
   sortBy: CfaEtablissementsSortBy;
   sortOrder: "asc" | "desc";
 }
@@ -147,6 +149,7 @@ export async function listCfaEtablissements({
   utilisateur,
   collabActive,
   liste,
+  modele,
   sortBy,
   sortOrder,
   ...chargement
@@ -155,6 +158,7 @@ export async function listCfaEtablissements({
   const compare = ETABLISSEMENT_COMPARATORS[sortBy];
   return (await chargerEtablissements(chargement))
     .filter(({ classification }) => !liste || classification?.listes[liste])
+    .filter(({ classification }) => !modele || classification?.modeles[modele])
     .map(({ row }) => row)
     .filter((row) => utilisateur === undefined || row.compte_tba === utilisateur)
     .filter((row) => collabActive === undefined || row.nb_collaborations > 0 === collabActive)

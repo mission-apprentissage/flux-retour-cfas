@@ -233,3 +233,16 @@ export const CFA_ELIGIBLE_COLLAB_DEFINITION = `${CFA_COMPATIBLES_DEFINITION} « 
 
 export const CFA_COMPTE_TBA_COLLAB_DEFINITION =
   "CFA dont un utilisateur s'est connecté depuis le 20/09/2026, ou qui ont déjà collaboré.";
+
+export const NATURE_OPTIONS = [
+  { value: "responsable", label: "Responsable" },
+  { value: "formateur", label: "Formateur" },
+  { value: "responsable_formateur", label: "Responsable formateur" },
+  { value: "lieu_formation", label: "Lieu de formation" },
+  { value: "inconnue", label: "Inconnue" },
+];
+
+export const COLLABORATION_OPTIONS = [
+  { value: "oui", label: "Actives" },
+  { value: "non", label: "Aucune" },
+];

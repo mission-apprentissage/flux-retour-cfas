@@ -10,7 +10,8 @@ interface CfaSelectionBarProps {
   /** Les identifiants à sélectionner sont en cours de chargement. */
   enChargement: boolean;
   onToggleTout: () => void;
-  onOrganiser: () => void;
+  /** Sans cette action, le menu « Inviter à un webinaire » n'est pas proposé : dans le tunnel, on y est déjà. */
+  onOrganiser?: () => void;
   nbWebinairesAVenir?: number;
 }
 
@@ -46,11 +47,13 @@ export function CfaSelectionBar({
           ? "Aucun CFA sélectionné"
           : `${nbSelectionnes.toLocaleString("fr-FR")} CFA sélectionné${nbSelectionnes > 1 ? "s" : ""}`}
       </p>
-      <InviterWebinaireMenu
-        disabled={nbSelectionnes === 0}
-        nbWebinairesAVenir={nbWebinairesAVenir}
-        onOrganiser={onOrganiser}
-      />
+      {onOrganiser && (
+        <InviterWebinaireMenu
+          disabled={nbSelectionnes === 0}
+          nbWebinairesAVenir={nbWebinairesAVenir}
+          onOrganiser={onOrganiser}
+        />
+      )}
     </div>
   );
 }

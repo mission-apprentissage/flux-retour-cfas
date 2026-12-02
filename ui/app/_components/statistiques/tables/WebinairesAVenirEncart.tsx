@@ -7,8 +7,14 @@ import type { IWebinaireAVenir } from "shared/models/data/nationalStats.model";
 import styles from "./WebinairesAVenirEncart.module.css";
 
 /** Prévient les agents qu'un CFA est déjà invité à un webinaire à venir, pour ne pas l'inviter deux fois. */
-export function WebinairesAVenirEncart({ webinaires }: { webinaires: IWebinaireAVenir[] }) {
-  const [ouvert, setOuvert] = useState(false);
+export function WebinairesAVenirEncart({
+  webinaires,
+  ouvertParDefaut = false,
+}: {
+  webinaires: IWebinaireAVenir[];
+  ouvertParDefaut?: boolean;
+}) {
+  const [ouvert, setOuvert] = useState(ouvertParDefaut);
   const detailId = useId();
   if (webinaires.length === 0) return null;
 
