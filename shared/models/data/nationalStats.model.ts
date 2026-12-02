@@ -488,6 +488,12 @@ export type ICfaDejaInvite = Pick<ICfaEtablissement, "id" | "nom" | "uai" | "sir
   webinaires_a_venir: IWebinaireAVenir[];
 };
 
+/** Destinataires d'une invitation : CFA joignables parmi les CFA retenus, et adresses distinctes de leurs contacts admin. */
+export interface IWebinaireDestinataires {
+  cfa: number;
+  destinataires: number;
+}
+
 export interface ICfaEtablissementsResponse {
   data: ICfaEtablissementListe[];
   pagination: { page: number; limit: number; total: number; totalPages: number };

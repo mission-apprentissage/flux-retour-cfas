@@ -2065,6 +2065,52 @@ describe("Indicateurs ML routes (territoriales)", () => {
           expect((await requestAsOrganisation(ARML_IDF, "get", `${DEJA_INVITES}?national=true`)).status).toBe(403);
         });
       });
+
+      describe("destinataires de l'invitation", () => {
+        const DESTINATAIRES = `${SELECTION}/destinataires`;
+        const TOUS = [NOUVEAU, NOUVEAU_LYON, CONNECTE, PEU_ACTIF].map((id) => id.toString());
+        const compter = (profil: Parameters<typeof requestAsOrganisation>[0], ids: string[]) =>
+          requestAsOrganisation(profil, "post", DESTINATAIRES, { ids });
+
+        it("compte les contacts admin des CFA retenus pour l'administrateur", async () => {
+          const response = await compter(ADMIN, TOUS);
+
+          expect(response.status).toBe(200);
+          expect(response.data).toEqual({ cfa: 4, destinataires: 4 });
+        });
+
+        it("ne compte qu'une fois une adresse portée par plusieurs CFA", async () => {
+          const organisationLyon = await organisationsDb().findOne({ organisme_id: NOUVEAU_LYON.toString() } as never);
+          await usersMigrationDb().insertOne(
+            {
+              _id: new ObjectId(),
+              organisation_id: organisationLyon!._id,
+              account_status: "CONFIRMED",
+              email: `${NOUVEAU.toString().toUpperCase()}@cfa.fr`,
+            } as never,
+            { bypassDocumentValidation: true }
+          );
+
+          expect((await compter(ADMIN, TOUS)).data).toEqual({ cfa: 4, destinataires: 4 });
+        });
+
+        it("limite le décompte aux CFA du périmètre de la DREETS et de la DDETS", async () => {
+          expect((await compter(DREETS_IDF, TOUS)).data).toEqual({ cfa: 3, destinataires: 3 });
+          expect((await compter(DDETS_PARIS, TOUS)).data).toEqual({ cfa: 2, destinataires: 2 });
+        });
+
+        it("ne compte pas un CFA sans contact admin", async () => {
+          await usersMigrationDb().deleteMany({ email: `${NOUVEAU.toString()}@cfa.fr` });
+
+          expect((await compter(ADMIN, TOUS)).data).toEqual({ cfa: 3, destinataires: 3 });
+        });
+
+        it("refuse l'ARML, une liste vide et un identifiant invalide", async () => {
+          expect((await compter(ARML_IDF, TOUS)).status).toBe(403);
+          expect((await compter(ADMIN, [])).status).toBe(400);
+          expect((await compter(ADMIN, ["pas-un-identifiant"])).status).toBe(400);
+        });
+      });
     });
   });
 

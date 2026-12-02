@@ -77,6 +77,7 @@ import { createSession } from "@/common/actions/sessions.actions";
 import { createTelechargementListeNomLog } from "@/common/actions/telechargementListeNomLogs.actions";
 import {
   countWebinairesAVenir,
+  compterDestinatairesWebinaire,
   listCfaDejaInvites,
   listWebinairesAVenirParCfa,
 } from "@/common/actions/webinaires/webinaires.actions";
@@ -183,6 +184,12 @@ const webinaireSelectionQuery = cfaEtablissementsExportQuery
 const webinaireSelectionPageQuery = webinaireSelectionQuery.extend({
   page: z.coerce.number().min(1).default(1),
   limit: z.coerce.number().min(1).max(100).default(10),
+});
+const webinaireDestinatairesBody = z.object({
+  ids: z
+    .array(z.string().regex(/^[0-9a-f]{24}$/))
+    .min(1)
+    .max(20000),
 });
 const cfaInvitesQuery = zCfaInvitesSansCollabQuery.extend({
   region: z.string().optional(),
@@ -394,6 +401,11 @@ export default () => {
     "/webinaires/selection/deja-invites",
     validateRequestMiddleware({ query: cfaTerritoireQuery }),
     returnResult(getWebinaireDejaInvitesRoute)
+  );
+  router.post(
+    "/webinaires/selection/destinataires",
+    validateRequestMiddleware({ body: webinaireDestinatairesBody }),
+    returnResult(postWebinaireDestinatairesRoute)
   );
   router.get(
     "/webinaires/a-venir/count",
@@ -940,6 +952,22 @@ const getWebinaireDejaInvitesRoute: IndicateursHandler<z.infer<typeof cfaTerrito
       .filter((cfa) => dansTerritoire(cfa) && peutAgirSurCfa(locals, cfa))
       .map(({ region: _region, departement: _departement, ...cfa }) => cfa),
   };
+};
+
+/** Nombre de contacts qui recevront l'invitation, parmi les CFA retenus que l'organisateur peut inviter. */
+const postWebinaireDestinatairesRoute: RouteHandler<
+  IndicateursMlLocals,
+  DefaultParams,
+  DefaultQuery,
+  z.infer<typeof webinaireDestinatairesBody>
+> = async (req, { locals }) => {
+  if (!peutOrganiserWebinaire(locals)) {
+    throw Boom.forbidden("Accès non autorisé aux webinaires");
+  }
+  return compterDestinatairesWebinaire(
+    [...new Set(req.body.ids)].map((id) => new ObjectId(id)),
+    (cfa) => peutAgirSurCfa(locals, cfa)
+  );
 };
 
 /**

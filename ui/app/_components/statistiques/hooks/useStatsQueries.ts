@@ -33,6 +33,7 @@ import type {
   ITraitementMLStatsResponse,
   ITraitementRegionStats,
   ITraitementStatsResponse,
+  IWebinaireDestinataires,
   IWhatsAppStats,
   StatsSegment,
   TraitementMlSortBy,
@@ -48,7 +49,7 @@ import type {
 } from "shared/models/routes/admin/cfa-invites-sans-collab.api";
 import type { ICollaborationsCfaSyntheseResponse } from "shared/models/routes/admin/collaboration-stats.api";
 
-import { _get, _put } from "@/common/httpClient";
+import { _get, _post, _put } from "@/common/httpClient";
 
 import type { Period } from "../ui/PeriodSelector";
 
@@ -293,6 +294,22 @@ export function useCfaDejaInvites(scope: StatsScope) {
     queryKey: ["webinaires", "deja-invites", scope] as const,
     queryFn: ({ signal }) =>
       _get(`${INDICATEURS_ML_BASE}/webinaires/selection/deja-invites`, { params: scope, signal }),
+    ...STATS_QUERY_CONFIG,
+  });
+}
+
+/** Contacts qui recevront l'invitation, parmi les CFA retenus par l'organisateur. */
+export function useDestinatairesWebinaire(ids: ReadonlySet<string>) {
+  const tries = [...ids].sort();
+  return useQuery<IWebinaireDestinataires>({
+    queryKey: ["webinaires", "destinataires", tries] as const,
+    queryFn: ({ signal }) =>
+      _post<{ ids: string[] }, IWebinaireDestinataires>(
+        `${INDICATEURS_ML_BASE}/webinaires/selection/destinataires`,
+        { ids: tries },
+        { signal }
+      ),
+    enabled: tries.length > 0,
     ...STATS_QUERY_CONFIG,
   });
 }
