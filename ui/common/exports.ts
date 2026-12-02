@@ -248,6 +248,7 @@ export const cfaEtablissementsExportColumns = [
   { label: "Code postal", key: "code_postal", xlsxType: "string", width: 12 },
   { label: "Commune", key: "commune", width: 25 },
   { label: "Adresse", key: "adresse", width: 50 },
+  { label: "Compatible collaboration ML", key: "compatible_collab", width: 28 },
   { label: "Compte TBA", key: "compte_tba", width: 12 },
   { label: "Collaboration activée", key: "collab_active", width: 20 },
   { label: "Collaborations", key: "nb_collaborations", width: 15 },

@@ -16,12 +16,7 @@ const ensureInitialization = (client: MongoClient | null): MongoClient => {
   return client;
 };
 
-export const getMongodbUri = (dbName: string = config.mongodb.dbName, withMainDbAuthent: boolean = false) => {
-  if (withMainDbAuthent) {
-    return `${config.mongodb.uri}${dbName}?${config.mongodb.options}&authSource=${config.mongodb.dbName}`;
-  }
-  return `${config.mongodb.uri}${dbName}?${config.mongodb.options}`;
-};
+export const getMongodbUri = () => `${config.mongodb.uri}${config.mongodb.dbName}?${config.mongodb.options}`;
 
 /**
  * @param  {string} uri

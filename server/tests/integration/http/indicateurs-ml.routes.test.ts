@@ -3,10 +3,12 @@ import { ObjectId } from "bson";
 import type { IMissionLocaleEffectif, IMissionLocaleStats } from "shared/models";
 import { SITUATION_ENUM } from "shared/models/data/missionLocaleEffectif.model";
 import type { IOrganisationCreate } from "shared/models/data/organisations.model";
+import { getActiveAnneesScolaires } from "shared/utils/anneeScolaire";
 import { beforeEach, describe, expect, it } from "vitest";
 
 import {
   auditLogsDb,
+  effectifsDb,
   invitationsDb,
   missionLocaleCfaInvitationsDb,
   missionLocaleEffectifsDb,
@@ -1525,6 +1527,31 @@ describe("Indicateurs ML routes (territoriales)", () => {
       const exportAdmin = await requestAsOrganisation(ADMIN, "get", `${BASE}/export?sort_by=nom&sort_order=asc`);
       expect(exportAdmin.status).toBe(200);
       expect(noms({ data: exportAdmin.data })).toEqual(["Alpha", "Beta", "Delta", "Gamma"]);
+    });
+
+    it("Exporte la compatibilité collaboration ML comptée par la carte", async () => {
+      const [anneeEnCours] = getActiveAnneesScolaires(new Date());
+      await effectifsDb().insertMany(
+        [CFA_ALPHA, CFA_A, CFA_GAMMA].map((organisme_id) => ({
+          _id: new ObjectId(),
+          organisme_id,
+          annee_scolaire: anneeEnCours,
+        })) as never[],
+        { bypassDocumentValidation: true }
+      );
+
+      const exportAdmin = await requestAsOrganisation(ADMIN, "get", `${BASE}/export?sort_by=nom&sort_order=asc`);
+      const compatibles = exportAdmin.data.data
+        .filter((row: { compatible_collab: boolean }) => row.compatible_collab)
+        .map((row: { nom: string }) => row.nom);
+      expect(compatibles).toEqual(["Alpha"]);
+
+      const adoption = await requestAsOrganisation(
+        ADMIN,
+        "get",
+        "/api/v1/organisation/indicateurs-ml/stats/cfa/adoption"
+      );
+      expect(adoption.data.compatibles).toBe(compatibles.length);
     });
   });
 

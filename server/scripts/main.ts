@@ -20,7 +20,7 @@ program
   })
   .showSuggestionAfterError()
   .hook("preAction", async () => {
-    client = new MongoClient(getMongodbUri() ?? "");
+    client = new MongoClient(getMongodbUri());
     await client.connect();
   })
   .hook("postAction", async () => {

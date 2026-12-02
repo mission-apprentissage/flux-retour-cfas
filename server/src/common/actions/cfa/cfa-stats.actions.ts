@@ -1,10 +1,11 @@
-import type { ObjectId } from "bson";
+import { ObjectId } from "bson";
 import type { Document } from "mongodb";
 import { STATUT_PRESENCE_REFERENTIEL } from "shared/constants/organisme";
 import type {
   CfaEtablissementsSortBy,
   ICfaAdoptionStats,
   ICfaEtablissement,
+  ICfaEtablissementExport,
   StatsPeriod,
 } from "shared/models/data/nationalStats.model";
 import { normalizeToUTCDay } from "shared/utils/date";
@@ -271,4 +272,11 @@ export async function listCfaEtablissements({
   return rows
     .filter((row) => collabActive === undefined || row.nb_collaborations > 0 === collabActive)
     .sort((a, b) => compare(a, b, direction) || ETABLISSEMENT_COMPARATORS.nom(a, b, 1));
+}
+
+export async function exportCfaEtablissements(filters: CfaEtablissementsFilters): Promise<ICfaEtablissementExport[]> {
+  const rows = await listCfaEtablissements(filters);
+  const eligibles = rows.length ? await findEligibleOrganismes(rows.map((row) => new ObjectId(row.id))) : [];
+  const compatibles = new Set(eligibles.map((organisme) => organisme._id.toString()));
+  return rows.map((row) => ({ ...row, compatible_collab: compatibles.has(row.id) }));
 }

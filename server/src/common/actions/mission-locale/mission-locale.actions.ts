@@ -3000,67 +3000,6 @@ export const setEffectifMissionLocaleData = async (
   return updated;
 };
 
-const logMissionLocaleSnapshot = (effectif: IEffectif | IEffectifDECA) => {
-  try {
-    // Détection des incohérences
-    const parcours = effectif._computed?.statut?.parcours ?? [];
-    const inconsistencies: string[] = [];
-
-    if (parcours.length > 0) {
-      const today = new Date();
-
-      // Statut actif selon les dates vs dernier du parcours
-      const currentStatusML =
-        parcours.filter((statut) => new Date(statut.date) <= today).slice(-1)[0] || parcours.slice(-1)[0];
-      const lastParcoursStatus = parcours[parcours.length - 1];
-
-      if (currentStatusML && lastParcoursStatus && currentStatusML.valeur !== lastParcoursStatus.valeur) {
-        inconsistencies.push(
-          `Statut actif (${currentStatusML.valeur}) != dernier parcours (${lastParcoursStatus.valeur})`
-        );
-      }
-
-      // Statut futur utilisé comme current
-      if (currentStatusML && new Date(currentStatusML.date) > today) {
-        const daysFuture = Math.floor(
-          (new Date(currentStatusML.date).getTime() - today.getTime()) / (1000 * 3600 * 24)
-        );
-        inconsistencies.push(`Statut futur activé (${currentStatusML.valeur} dans ${daysFuture} jours)`);
-      }
-
-      // Rupture sans RUPTURANT après la date
-      const hasRuptureDate = effectif.contrats?.some((c) => c.date_rupture && new Date(c.date_rupture) <= today);
-      if (hasRuptureDate && currentStatusML?.valeur !== "RUPTURANT") {
-        inconsistencies.push(`Contrat rompu mais statut != RUPTURANT (${currentStatusML?.valeur})`);
-      }
-
-      if (inconsistencies.length > 0) {
-        logger.warn(
-          {
-            effectifId: effectif._id,
-            apprenant: `${effectif.apprenant?.prenom} ${effectif.apprenant?.nom}`,
-            inconsistencies,
-            parcours: parcours.map((p) => ({ statut: p.valeur, date: p.date })),
-            contrats:
-              effectif.contrats?.map((c) => ({
-                debut: c.date_debut,
-                fin: c.date_fin,
-                rupture: c.date_rupture,
-              })) || [],
-            currentStatusWillBe: {
-              statut: currentStatusML?.valeur,
-              date: currentStatusML?.date,
-            },
-          },
-          "[INCONSISTANCES] Effectif avec incohérences détectées"
-        );
-      }
-    }
-  } catch (error) {
-    logger.error({ error }, "[INCONSISTANCES] Erreur lors de la détection des incohérences");
-  }
-};
-
 /** Type guard : distingue un effectif DECA d'un effectif ERP */
 export function isDeca(effectif: IEffectif | IEffectifDECA): effectif is IEffectifDECA {
   return "is_deca_compatible" in effectif;
@@ -3346,7 +3285,6 @@ export async function migrateMlRecordEffectifId(
 export const createMissionLocaleSnapshot = async (
   effectif: IEffectif | IEffectifDECA
 ): Promise<IMissionLocaleSnapshotResult | null> => {
-  logMissionLocaleSnapshot(effectif);
   const currentStatus = getCurrentStatutFromParcours(effectif._computed?.statut?.parcours);
 
   // Calcul de l'identifiant normalisé pour la détection de doublons

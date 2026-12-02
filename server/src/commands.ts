@@ -7,7 +7,9 @@ import { addJob, startJobProcessor as startJobProcessorFn } from "job-processor"
 import { ObjectId } from "mongodb";
 
 import { getErrorMessage } from "@/common/utils/errorUtils";
+import { lireSaisieMasquee } from "@/common/utils/saisieMasquee";
 
+import { createSipaVnextUser, deleteSipaVnextUser } from "./common/actions/sipa-vnext-comptes.actions";
 import { createSipaUser, deleteSipaUser } from "./common/actions/sipa.actions";
 import logger from "./common/logger";
 import { modelDescriptors } from "./common/model/collections";
@@ -264,6 +266,40 @@ program
       program.error(getErrorMessage(err) || "Command failed", { exitCode: 2 });
     }
     console.log(`Compte SIPA supprimé : ${username}`);
+  });
+
+program
+  .command("sipa:vnext:user:create")
+  .description("Crée un compte SIPA vnext (bac à sable de recette, données fictives seulement)")
+  .requiredOption("-u, --username <username>", "identifiant (alphanumérique + . - _, max 64 caractères)")
+  .option("--password-hash", "reprend un hash sha512crypt existant, demandé en saisie masquée", false)
+  .action(async ({ username, passwordHash }) => {
+    const motDePasse = passwordHash ? null : crypto.randomBytes(24).toString("base64url");
+    try {
+      const secret = motDePasse
+        ? { password: motDePasse }
+        : { passwordHash: await lireSaisieMasquee("Hash sha512crypt du compte : ") };
+      await createSipaVnextUser(username, secret);
+    } catch (err) {
+      program.error(getErrorMessage(err) || "Command failed", { exitCode: 2 });
+    }
+    console.log(`Compte SIPA vnext créé : ${username}`);
+    if (motDePasse) {
+      console.log(`Mot de passe généré (affiché une seule fois, à ranger dans le coffre) : ${motDePasse}`);
+    }
+  });
+
+program
+  .command("sipa:vnext:user:delete")
+  .description("Supprime un compte SIPA vnext")
+  .requiredOption("-u, --username <username>", "identifiant du compte à supprimer")
+  .action(async ({ username }) => {
+    try {
+      await deleteSipaVnextUser(username);
+    } catch (err) {
+      program.error(getErrorMessage(err) || "Command failed", { exitCode: 2 });
+    }
+    console.log(`Compte SIPA vnext supprimé : ${username}`);
   });
 
 program
@@ -567,11 +603,11 @@ program
   });
 
 program
-  .command("tmp:seed-sipa-test-nancy")
+  .command("sipa:vnext:seed")
   .description(
-    "Seed du jeu de test SIPA/académie de Nancy (jeu CDT du 10/09/2026 : 16 dossiers CFA + DECA 2026-2027) puis vérification de la sortie SIPA"
+    "Seed du jeu de test SIPA de l'académie de Nancy dans le bac à sable vnext (jeu CDT du 10/09/2026 : 16 dossiers CFA + DECA 2026-2027), puis vérification de la sortie /api/vnext"
   )
-  .option("--cleanup", "Supprime uniquement les effectifs de test (tag SIPA_TEST_NANCY_)", false)
+  .option("--cleanup", "Supprime uniquement les effectifs de test du bac à sable (tag SIPA_TEST_NANCY_)", false)
   .option("--verify", "Rejoue uniquement l'agrégation SIPA et rapporte les écarts, sans insérer", false)
   .option("--dry-run", "Simulation d'insertion sans écriture", false)
   .option(
@@ -580,7 +616,20 @@ program
     false
   )
   .option("-q, --queued", "Run job asynchronously", false)
-  .action(createJobAction("tmp:seed-sipa-test-nancy"));
+  .action(createJobAction("sipa:vnext:seed"));
+
+program
+  .command("sipa:vnext:seed-volume")
+  .description(
+    "Volume fictif SIPA vnext par département, en élèves visibles dans la réponse : purge puis régénère la rentrée demandée des départements donnés"
+  )
+  .requiredOption("--departements <liste>", "codes SIPA séparés par des virgules, comme 057,014,975")
+  .option("--visibles-par-departement <n>", "élèves visibles dans la réponse SIPA, par département")
+  .option("--rentree <AAAA>", "année de la rentrée, fenêtre de juin à mai")
+  .option("--dry-run", "Simulation sans écriture", false)
+  .option("--cleanup", "Supprime le volume des départements donnés, toutes rentrées confondues", false)
+  .option("-q, --queued", "Run job asynchronously", false)
+  .action(createJobAction("sipa:vnext:seed-volume"));
 
 program
   .command("seed:recette")

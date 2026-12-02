@@ -22,11 +22,14 @@ vi.mock("job-processor", async (importOriginal) => ({
   addJob: vi.fn(),
 }));
 
+const scopeSentry = vi.hoisted(() => ({ setTag: vi.fn(), setFingerprint: vi.fn(), setContext: vi.fn() }));
+
 vi.mock("@sentry/node", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@sentry/node")>()),
   captureException: vi.fn(),
   captureMessage: vi.fn(),
   setMeasurement: vi.fn(),
+  withScope: vi.fn((rappel: (scope: typeof scopeSentry) => void) => rappel(scopeSentry)),
 }));
 
 vi.mock("@/common/actions/mission-locale/statsMlDifferees", async (importOriginal) => {
@@ -90,6 +93,8 @@ const bal = () => nock("https://bal.test").get("/api/v1/deca/contrats");
 
 const mesures = () => Object.fromEntries(vi.mocked(setMeasurement).mock.calls.map(([nom, valeur]) => [nom, valeur]));
 
+const contexteEchecs = () => scopeSentry.setContext.mock.calls.find(([nom]) => nom === "échecs")?.[1];
+
 describe("import DECA par l'API de la BAL", () => {
   useMongo();
 
@@ -103,6 +108,7 @@ describe("import DECA par l'API de la BAL", () => {
     vi.mocked(setMeasurement).mockClear();
     vi.mocked(captureMessage).mockClear();
     vi.mocked(captureException).mockClear();
+    scopeSentry.setContext.mockClear();
     vi.mocked(addJob).mockClear();
     vi.mocked(withStatsMlDifferees).mockClear();
     await organismesDb().insertOne({ _id: new ObjectId(), ...createRandomOrganisme({ uai: UAI, siret: SIRET }) });
@@ -293,6 +299,32 @@ describe("import DECA par l'API de la BAL", () => {
       .mock.calls.map(([erreur]) => erreur)
       .find((erreur) => erreur instanceof Error && erreur.message.includes("échecs agrégés")) as Error | undefined;
     expect((agrege?.cause as Error | undefined)?.message).toBe("Contrat DECA incomplet : alternant absent");
+  });
+
+  it("regroupe en une seule cause les contrats aux dates de formation incohérentes, quelles que soient ces dates", async () => {
+    const formation = (debut: string, fin: string) => ({
+      ...contratBal().formation,
+      date_debut_formation: debut,
+      date_fin_formation: fin,
+    });
+    bal().reply(200, {
+      contrats: [
+        contratBal({ formation: formation("2013-09-12T00:00:00.000Z", "2025-10-14T00:00:00.000Z") }),
+        contratBal({ formation: formation("2015-03-02T00:00:00.000Z", "2024-06-30T00:00:00.000Z") }),
+      ],
+      pagination: { next: null, ecartes: 0 },
+    });
+
+    await hydrateDecaRaw();
+
+    expect(contexteEchecs()).toMatchObject({
+      failed: 2,
+      distinctCauses: 1,
+      topCauses: [
+        "2 × Error: Les dates de début et de fin de formation sont incorrectes. Document ID: <id>, " +
+          "date de début de formation: <date>, date de fin de formation: <date>",
+      ],
+    });
   });
 
   it("lève sur une lecture interrompue, sans publier de mesures", async () => {
