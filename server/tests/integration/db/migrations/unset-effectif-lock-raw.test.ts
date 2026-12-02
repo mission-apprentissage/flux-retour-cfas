@@ -45,7 +45,7 @@ describe("migration unset-effectif-lock-raw", () => {
     }
   });
 
-  it("retire _raw et is_lock des effectifs, des archives et des instantanés sans toucher au reste", async () => {
+  it("retire _raw et is_lock des effectifs, des archives, des instantanés et du bac à sable SIPA sans toucher au reste", async () => {
     await up(getDatabase());
     await up(getDatabase());
 

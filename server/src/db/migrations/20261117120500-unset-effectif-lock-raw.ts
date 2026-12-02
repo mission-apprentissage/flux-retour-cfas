@@ -11,6 +11,8 @@ export const TARGETS = [
   { collection: "effectifsDECA", prefix: "" },
   { collection: "missionLocaleEffectif", prefix: "effectif_snapshot." },
   { collection: "franceTravailEffectif", prefix: "effectif_snapshot." },
+  { collection: "sipaVnextEffectifs", prefix: "" },
+  { collection: "sipaVnextEffectifsDECA", prefix: "" },
 ] as const;
 
 const unsetInBatches = async (db: Db, collectionName: string, prefix: string, batchSize: number) => {
