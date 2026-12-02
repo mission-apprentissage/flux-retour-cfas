@@ -99,19 +99,19 @@ export const decaJobs = {
 export const decaCrons = {
   // 19h00 Paris le dimanche — import hebdomadaire des contrats DECA bruts (production uniquement).
   //
-  // L'import dure près de 7 h et occupe le worker, qui est séquentiel et unique.
+  // L'import dure près de 5 h et occupe le worker, qui est séquentiel et unique.
   // À 10h30 il entrait en collision avec le récap quotidien des CFA, planifié à la même
   // minute : chaque dimanche, CFA et Missions Locales recevaient leur récap vers 17h00
   // au lieu de 10h30 et 13h30.
   //
   // 19h00 est le seul créneau qui convienne : après l'envoi WhatsApp de 18h30, et assez
-  // tôt pour finir avant le batch quotidien de 2h30.
+  // tôt pour finir avant le batch quotidien de 2h30. Le seuil d'alerte Sentry tombe à 2h30.
   //
-  // Relevé du 30/08 au 04/10/2026, à la lecture Mongo de la BAL : de 385 à 447 min, en hausse à la rentrée.
+  // Relevé par l'API de la BAL : 279 min le 01/12/2026.
   "hydrate:contrats-deca-raw": {
     cron_string: "0 19 * * 7",
     checkinMargin: 15,
-    maxRuntimeInMinutes: 825,
+    maxRuntimeInMinutes: 450,
     handler: async () => {
       if (config.env !== "production") {
         logger.warn("hydrate:contrats-deca-raw job can only be run in production environment");
