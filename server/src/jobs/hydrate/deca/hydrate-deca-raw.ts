@@ -578,7 +578,8 @@ function anneesScolairesDuContrat(document: IContratDecaBal): string[] {
   if (!startYear || !endYear || startYear > endYear || endYear - startYear > 5) {
     throw new Error(
       `Les dates de début et de fin de formation sont incorrectes. Document ID: ${document._id}, ` +
-        `date de début de formation: ${dateDebutFormation}, date de fin de formation: ${dateFinFormation} `
+        `date de début de formation: ${dateDebutFormation?.toISOString() ?? null}, ` +
+        `date de fin de formation: ${dateFinFormation?.toISOString() ?? null}`
     );
   }
 
