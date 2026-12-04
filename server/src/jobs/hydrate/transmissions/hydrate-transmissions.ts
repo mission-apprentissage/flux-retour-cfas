@@ -17,6 +17,10 @@ const insertTransmissions = async (date: Date) => {
   }
 
   const data = await getAllErrorsTransmissionStatusGroupedByOrganismeForAGivenDay(date);
+  if (data.length === 0) {
+    logger.info({ current_day: formattedDay }, "aucune transmission traitée ce jour-là, rien à enregistrer");
+    return;
+  }
   await transmissionDailyReportDb().insertMany(
     data.map((item) => ({
       _id: new ObjectId(),
