@@ -10,7 +10,7 @@ import { format, formatDistanceToNow } from "date-fns";
 // eslint-disable-next-line import/no-duplicates
 import { fr as frLocale } from "date-fns/locale";
 import { useRouter } from "next/navigation";
-import { useCallback, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { organisationAvecAdministrateurs } from "shared";
 
 import { SearchField } from "@/app/_components/common/SearchField";
@@ -476,9 +476,14 @@ export default function RolesHabilitationsClient({
     "Seuls les administrateurs de votre organisation peuvent ajouter, valider ou retirer des utilisateurs."
   );
 
-  // Redirect non-admin users after all hooks
+  // Filet si la session change en cours de route ; la page redirige déjà côté serveur.
+  useEffect(() => {
+    if (!canDisplay) {
+      router.replace("/cfa");
+    }
+  }, [canDisplay, router]);
+
   if (!canDisplay) {
-    router.replace("/cfa");
     return null;
   }
 
