@@ -52,12 +52,8 @@ function addEmailError(token: string, e: unknown) {
   return usersMigrationDb().findOneAndUpdate(
     { "emails.token": token },
     {
-      $set: {
-        "emails.$.error": {
-          type: "fatal",
-          message: getErrorMessage(e),
-        },
-      },
+      // Le schéma attend un tableau : un objet est refusé par le validateur de la collection.
+      $set: { "emails.$.error": [{ type: "fatal", message: getErrorMessage(e) }] },
     },
     { returnDocument: "after" }
   );
@@ -79,11 +75,7 @@ export async function markEmailAsFailed(messageId: string, type: string) {
   return usersMigrationDb().findOneAndUpdate(
     { "emails.messageIds": messageId },
     {
-      $set: {
-        "emails.$.error": {
-          type,
-        },
-      },
+      $set: { "emails.$.error": [{ type }] },
     },
     { returnDocument: "after" }
   );
@@ -148,6 +140,8 @@ export async function sendStoredEmail<T extends TemplateName>(
   } catch (err) {
     logger.error({ err, template: templateName }, "error sending email");
     captureException(err);
-    await addEmailError(emailToken, err);
+    await addEmailError(emailToken, err).catch((errTrace) => {
+      logger.error({ err: errTrace, template: templateName }, "échec de l'enregistrement de l'erreur d'envoi");
+    });
   }
 }
