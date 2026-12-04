@@ -55,3 +55,41 @@ describe("sendEmailMessage", () => {
     );
   });
 });
+
+describe("reprise sur échec de connexion SMTP", () => {
+  const template = getEmailInfos("confirmation_cfa", { recipient: { prenom: "Jeanne" }, cfaName: "CFA Test" });
+  const erreur = (code: string, command: string) => Object.assign(new Error(code), { code, command });
+
+  it("borne la connexion et l'inactivité à 30 s", () => {
+    const createTransport = vi.spyOn(nodemailer, "createTransport");
+
+    createMailerService();
+
+    expect(createTransport).toHaveBeenCalledWith(
+      expect.objectContaining({ connectionTimeout: 30_000, greetingTimeout: 30_000, socketTimeout: 30_000 })
+    );
+  });
+
+  it("renvoie une fois quand la connexion a échoué avant l'envoi", async () => {
+    const transporter = nodemailer.createTransport({ streamTransport: true, buffer: true });
+    const sendMail = vi
+      .spyOn(transporter, "sendMail")
+      .mockRejectedValueOnce(erreur("ETIMEDOUT", "CONN"))
+      .mockResolvedValueOnce({ messageId: "<id@tdb>" } as never);
+
+    const messageId = await createMailerService(transporter).sendEmailMessage("jeanne@example.fr", template);
+
+    expect(messageId).toBe("<id@tdb>");
+    expect(sendMail).toHaveBeenCalledTimes(2);
+  });
+
+  it("ne renvoie pas quand l'échec survient après la connexion", async () => {
+    const transporter = nodemailer.createTransport({ streamTransport: true, buffer: true });
+    const sendMail = vi.spyOn(transporter, "sendMail").mockRejectedValue(erreur("EENVELOPE", "RCPT TO"));
+
+    await expect(createMailerService(transporter).sendEmailMessage("jeanne@example.fr", template)).rejects.toThrow(
+      "EENVELOPE"
+    );
+    expect(sendMail).toHaveBeenCalledTimes(1);
+  });
+});

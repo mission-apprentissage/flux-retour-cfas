@@ -86,45 +86,53 @@ export async function sendMissionLocaleWeeklyRecap() {
       const dateFin = format(weekEnd, "dd/MM/yyyy", { locale: fr });
 
       for (const user of users) {
-        await sendEmail(
-          user.email,
-          "mission_locale_weekly_recap",
-          {
-            recipient: {
-              nom: user.nom,
-              prenom: user.prenom,
+        // Un destinataire en échec ne doit pas priver les autres agents de la ML de leur récap.
+        try {
+          await sendEmail(
+            user.email,
+            "mission_locale_weekly_recap",
+            {
+              recipient: {
+                nom: user.nom,
+                prenom: user.prenom,
+              },
+              effectifs_prioritaire: stats.effectifs_prioritaire,
+              effectifs_a_traiter: stats.effectifs_a_traiter,
+              effectifs_a_recontacter: stats.effectifs_a_recontacter,
+              effectifs_whatsapp_callback: stats.effectifs_whatsapp_callback,
+              effectifs_souhaite_rdv: stats.effectifs_souhaite_rdv,
+              total: stats.total,
+              date_debut: dateDebut,
+              date_fin: dateFin,
+              mission_locale: {
+                id: ml.ml_id,
+                nom: ml.nom,
+              },
+              // Deep links absolus pour les 4 boutons du mail.
+              link_souhaite_rdv: buildMlDeepLink({ filter: "souhaite_rdv" }),
+              link_prioritaire: buildMlDeepLink({ statut: "prioritaire" }),
+              link_a_traiter: buildMlDeepLink({ statut: "a-traiter" }),
+              link_a_recontacter: buildMlDeepLink({ statut: "injoignable" }),
             },
-            effectifs_prioritaire: stats.effectifs_prioritaire,
-            effectifs_a_traiter: stats.effectifs_a_traiter,
-            effectifs_a_recontacter: stats.effectifs_a_recontacter,
-            effectifs_whatsapp_callback: stats.effectifs_whatsapp_callback,
-            effectifs_souhaite_rdv: stats.effectifs_souhaite_rdv,
-            total: stats.total,
-            date_debut: dateDebut,
-            date_fin: dateFin,
-            mission_locale: {
-              id: ml.ml_id,
-              nom: ml.nom,
+            { noreply: true }
+          );
+
+          logger.info(
+            {
+              email: user.email,
+              ml_id: ml.ml_id,
+              total_effectifs: stats.total,
             },
-            // Deep links absolus pour les 4 boutons du mail.
-            link_souhaite_rdv: buildMlDeepLink({ filter: "souhaite_rdv" }),
-            link_prioritaire: buildMlDeepLink({ statut: "prioritaire" }),
-            link_a_traiter: buildMlDeepLink({ statut: "a-traiter" }),
-            link_a_recontacter: buildMlDeepLink({ statut: "injoignable" }),
-          },
-          { noreply: true }
-        );
+            "Weekly recap email sent"
+          );
 
-        logger.info(
-          {
-            email: user.email,
-            ml_id: ml.ml_id,
-            total_effectifs: stats.total,
-          },
-          "Weekly recap email sent"
-        );
-
-        emailsSent++;
+          emailsSent++;
+        } catch (error) {
+          logger.error(
+            { ml_id: ml.ml_id, error: error instanceof Error ? error.message : String(error) },
+            "Error sending mission locale weekly recap to a user"
+          );
+        }
       }
     } catch (error) {
       logger.error(
