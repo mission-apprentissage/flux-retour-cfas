@@ -22,7 +22,12 @@ vi.mock("job-processor", async (importOriginal) => ({
   addJob: vi.fn(),
 }));
 
-const scopeSentry = vi.hoisted(() => ({ setTag: vi.fn(), setFingerprint: vi.fn(), setContext: vi.fn() }));
+const scopeSentry = vi.hoisted(() => ({
+  setTag: vi.fn(),
+  setFingerprint: vi.fn(),
+  setContext: vi.fn(),
+  getScopeData: vi.fn(() => ({ tags: {} })),
+}));
 
 vi.mock("@sentry/node", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@sentry/node")>()),
