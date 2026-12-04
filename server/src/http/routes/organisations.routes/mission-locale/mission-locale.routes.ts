@@ -247,8 +247,8 @@ const exportEffectifMissionLocale: RouteHandler<MissionLocaleLocals> = async (re
           break;
         case API_EFFECTIF_LISTE.COLLAB_A_TRAITER_OU_RECONTACTER:
           dataArr.push({
-            // Excel tronque au-delà de 31 caractères : garder ce libellé court.
-            worksheetName: "Collab. à traiter/recontacter",
+            // 31 caractères au plus, sans * ? : \ / [ ] (refusés par Excel).
+            worksheetName: "Collab. à traiter-recontacter",
             logsTag: "ml_collab_a_traiter_ou_recontacter" as const,
             data: effectifsList,
           });
