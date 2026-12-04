@@ -16,14 +16,47 @@ export interface XlsxColumn {
   listValues?: string[];
 }
 
+const LONGUEUR_MAX_NOM_ONGLET = 31;
+
+/**
+ * exceljs lève une erreur sur `* ? : \ / [ ]` et sur une apostrophe en bord de nom, et tronque
+ * sans prévenir au-delà de 31 caractères : deux libellés longs peuvent alors entrer en collision.
+ */
+export const nomOngletExcel = (nom: string): string => {
+  const nettoye = nom
+    .replace(/[*?:\\/[\]]/g, "-")
+    .replace(/^'+|'+$/g, "")
+    .trim();
+  return nettoye.slice(0, LONGUEUR_MAX_NOM_ONGLET).trim() || "Feuille";
+};
+
+export const nomsOngletsExcel = (noms: string[]): Map<string, string> => {
+  const pris = new Set<string>();
+  const parNom = new Map<string, string>();
+  for (const nom of noms) {
+    if (parNom.has(nom)) continue;
+    const base = nomOngletExcel(nom);
+    let candidat = base;
+    for (let rang = 2; pris.has(candidat.toLowerCase()); rang++) {
+      const suffixe = ` (${rang})`;
+      candidat = `${base.slice(0, LONGUEUR_MAX_NOM_ONGLET - suffixe.length).trimEnd()}${suffixe}`;
+    }
+    pris.add(candidat.toLowerCase());
+    parNom.set(nom, candidat);
+  }
+  return parNom;
+};
+
 export const addSheetToXlscFile = async (
   relativePath: string,
   worksheetList: Array<{ worksheetName: string; logsTag: string; data: Array<object> }>,
   columns: XlsxColumn[]
 ) => {
   const workbook = await parseLocalXlsx(relativePath);
+  const noms = nomsOngletsExcel(worksheetList.map(({ worksheetName }) => worksheetName));
+  const nomsDemandes = new Set(noms.values());
   const wsList = workbook.worksheets.map(({ name }) => name);
-  const toDelete = wsList.filter((x) => !worksheetList.map(({ worksheetName }) => worksheetName).includes(x));
+  const toDelete = wsList.filter((x) => !nomsDemandes.has(x));
   toDelete.forEach((element) => {
     try {
       workbook.removeWorksheet(element);
@@ -32,7 +65,8 @@ export const addSheetToXlscFile = async (
     }
   });
 
-  for (const { worksheetName, data } of worksheetList) {
+  for (const { worksheetName: libelle, data } of worksheetList) {
+    const worksheetName = noms.get(libelle) ?? nomOngletExcel(libelle);
     let ws = workbook.getWorksheet(worksheetName);
     if (!ws) {
       ws = workbook.addWorksheet(worksheetName);
