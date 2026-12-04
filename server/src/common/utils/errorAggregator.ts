@@ -40,7 +40,10 @@ export function createErrorAggregator(name: string, options: ErrorAggregatorOpti
     const top = distinct.slice(0, maxDistinctCauses);
 
     withScope((scope) => {
-      scope.setTag("job", name);
+      // Dans un job, job-processor a déjà posé le nom du job, qui classe l'alerte via JOB_META.
+      if (!scope.getScopeData().tags.job) {
+        scope.setTag("job", name);
+      }
       // Fixe : sinon « 12/1000 » et « 37/1000 » créeraient deux issues.
       scope.setFingerprint(["job-error-summary", name]);
       scope.setContext("échecs", {
