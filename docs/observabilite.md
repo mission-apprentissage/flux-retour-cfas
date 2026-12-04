@@ -125,8 +125,10 @@ réplicas, soit 720 appels par heure.
 
 ## Les limites connues
 
-- **Le heartbeat d'ingestion ne surveille rien entre 2h30 et 4h27.** Il partage le worker
-  avec le batch nocturne, d'où sa marge de 120 minutes. L'ingestion elle-même n'est pas
+- **Le heartbeat d'ingestion ne surveille rien entre 2h30 et 4h27, ni pendant l'import DECA
+  du dimanche soir (19h, ~4 h 40).** Il partage le worker avec ces jobs, d'où sa marge de
+  120 minutes. Il alerte quand la file attend depuis plus de 30 minutes sans rien avoir
+  traité depuis 15 minutes, ou quand le retard dépasse 3 heures. L'ingestion elle-même n'est pas
   bloquée — elle tourne sur `queue_processor`, un service distinct — mais un blocage
   survenu à 3h ne sera signalé qu'à la fin du batch. Le porter par le `queue_processor`
   lèverait la limite.
