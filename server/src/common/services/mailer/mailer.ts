@@ -16,6 +16,14 @@ function createTransporter(smtp: SMTPTransport.Options & { auth?: { user?: strin
   return transporter;
 }
 
+const CODES_ECHEC_CONNEXION = new Set(["ETIMEDOUT", "ESOCKET", "ECONNECTION"]);
+
+/** Échec pendant la connexion, avant tout échange du message : le renvoyer ne crée pas de doublon. */
+function estEchecDeConnexion(err: unknown): boolean {
+  const { code, command } = (err ?? {}) as { code?: string; command?: string };
+  return command === "CONN" && code !== undefined && CODES_ECHEC_CONNEXION.has(code);
+}
+
 export interface SendEmailOptions {
   noreply?: boolean;
 }
@@ -32,6 +40,10 @@ export function createMailerService(
     port: config.smtp.port ? Number(config.smtp.port) : undefined,
     secure: false,
     requireTLS: config.env === "production",
+    // Par défaut 2 min pour la connexion et 10 min d'inactivité : un serveur muet bloquait le job.
+    connectionTimeout: 30_000,
+    greetingTimeout: 30_000,
+    socketTimeout: 30_000,
   })
 ) {
   async function sendEmailMessage(to: string, template: EmailTemplate, options?: SendEmailOptions) {
@@ -41,7 +53,7 @@ export function createMailerService(
       ? { name: config.email_noreply_from, address: config.email_noreply }
       : { name: config.email_from, address: config.email };
 
-    const { messageId } = await transporter.sendMail({
+    const message = {
       from,
       to,
       subject,
@@ -50,9 +62,16 @@ export function createMailerService(
         help: "https://mission-apprentissage.gitbook.io/general/les-services-en-devenir/accompagner-les-futurs-apprentis", // TODO [metier/tech]
         unsubscribe: getPublicUrl(`/api/emails/${data.token}/unsubscribe`),
       },
-    });
+    };
 
-    return messageId;
+    try {
+      const { messageId } = await transporter.sendMail(message);
+      return messageId;
+    } catch (err) {
+      if (!estEchecDeConnexion(err)) throw err;
+      const { messageId } = await transporter.sendMail(message);
+      return messageId;
+    }
   }
 
   return {
