@@ -1,5 +1,5 @@
 import { extraErrorDataIntegration } from "@sentry/integrations";
-import type { Event } from "@sentry/nextjs";
+import type { Breadcrumb, Event } from "@sentry/nextjs";
 import {
   BROWSER_DROP_REASONS,
   DENY_URLS,
@@ -7,7 +7,13 @@ import {
   NEXT_DROP_REASONS,
   type DropReason,
 } from "shared/observability/sentryNoise";
-import { buildBeforeSend, type SentryEventLike } from "shared/observability/sentryPolicy";
+import {
+  buildBeforeSend,
+  scrubBreadcrumb,
+  scrubPii,
+  scrubTransaction,
+  type SentryEventLike,
+} from "shared/observability/sentryPolicy";
 
 import { publicConfig } from "@/config.public";
 
@@ -45,6 +51,9 @@ export function buildUiSentryOptions(runtime: UiRuntime) {
     // SentryEventLike est volontairement plus permissif que Event : le cast est
     // localisé ici, au seul point de contact avec le SDK.
     beforeSend: (event: Event): Event | null => applyPolicy(event as SentryEventLike) as Event | null,
+    // Comme côté API : fils d'Ariane et transactions emportent les URL de l'UI, jetons et recherches compris.
+    beforeBreadcrumb: (breadcrumb: Breadcrumb): Breadcrumb => scrubBreadcrumb(breadcrumb),
+    beforeSendTransaction: (event: Event): Event => scrubTransaction(scrubPii(event as SentryEventLike)) as Event,
     integrations: [extraErrorDataIntegration({ depth: 8 })],
   };
 }

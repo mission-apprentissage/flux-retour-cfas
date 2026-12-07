@@ -22,6 +22,22 @@ describe("buildUiSentryOptions", () => {
     expect(beforeSend(withException("Error", "The router state header was sent but could not be parsed."))).toBeNull();
   });
 
+  it.each(["next-client", "next-server", "next-edge"] as const)(
+    "retire les jetons des fils d'Ariane et des transactions en %s",
+    (runtime) => {
+      const { beforeBreadcrumb, beforeSendTransaction } = buildUiSentryOptions(runtime);
+
+      expect(
+        beforeBreadcrumb({ category: "navigation", data: { from: "/", to: "/auth/connexion?invitationToken=jeton" } })
+          .data
+      ).toEqual({ from: "/", to: "/auth/connexion" });
+      expect(
+        beforeSendTransaction({ type: "transaction", request: { url: "https://cfas.example/?activationToken=jeton" } })
+          .request?.url
+      ).toBe("https://cfas.example/");
+    }
+  );
+
   it("conserve une vraie erreur de rendu serveur", () => {
     const { beforeSend } = buildUiSentryOptions("next-server");
 
