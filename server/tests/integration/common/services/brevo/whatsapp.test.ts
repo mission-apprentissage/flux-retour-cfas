@@ -367,6 +367,27 @@ describe("WhatsApp Service", () => {
       assert.strictEqual(isEligibleForWhatsApp(effectif), false);
     });
 
+    it("retourne false pour un jeune en contrat sans déclaration de rupture du CFA", () => {
+      const effectif = {
+        ...baseEffectif,
+        current_status: { value: STATUT_APPRENANT.APPRENTI, date: new Date("2026-06-01") },
+      } as IMissionLocaleEffectif;
+      assert.strictEqual(isEligibleForWhatsApp(effectif), false);
+    });
+
+    it("retourne true pour un APPRENTI dont le CFA a déclaré la rupture", () => {
+      const effectif = {
+        ...baseEffectif,
+        current_status: { value: STATUT_APPRENANT.APPRENTI, date: new Date("2025-09-01") },
+        cfa_rupture_declaration: {
+          date_rupture: new Date("2026-05-04"),
+          declared_at: new Date("2026-05-04"),
+          declared_by: new ObjectId(),
+        },
+      } as IMissionLocaleEffectif;
+      assert.strictEqual(isEligibleForWhatsApp(effectif), true);
+    });
+
     it("retourne false pour un jeune de 26 ans ou plus, même RQTH", () => {
       const effectif = {
         ...baseEffectif,

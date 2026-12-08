@@ -78,6 +78,10 @@ export function isEligibleForWhatsApp(effectif: IMissionLocaleEffectif): boolean
     return false;
   }
 
+  if (aLeDrapeauNouveauContrat(effectif)) {
+    return false;
+  }
+
   // Déjà contacté par WhatsApp
   if (effectif.whatsapp_contact?.last_message_sent_at) {
     return false;
