@@ -1,9 +1,8 @@
 name: PR CI
 on:
   pull_request:
-    types: [opened, synchronize, reopened, ready_for_review, closed]
+    types: [opened, synchronize, reopened, ready_for_review]
 
 jobs:
   tests:
-    if: github.event.pull_request.state == 'open'
     uses: "./.github/workflows/ci.yml"

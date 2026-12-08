@@ -1,5 +1,6 @@
-import get from "lodash.get";
-import { DateTime } from "luxon";
+import { format } from "date-fns/format";
+import { isValid } from "date-fns/isValid";
+import { parseISO } from "date-fns/parseISO";
 
 import { formatPhoneNumber } from "@/app/_utils/phone.utils";
 
@@ -30,6 +31,15 @@ export interface EffectifFieldView {
 
 const NON_RENSEIGNE = "Non renseigné";
 
+const valeurAuChemin = (objet: unknown, chemin: string): unknown =>
+  chemin
+    .replace(/\[(\d+)\]/g, ".$1")
+    .split(".")
+    .reduce<unknown>(
+      (valeur, cle) => (valeur && typeof valeur === "object" ? (valeur as Record<string, unknown>)[cle] : undefined),
+      objet
+    );
+
 const formatValue = (fieldSchema: EffectifFieldSchema | undefined, rawValue: unknown): string => {
   if (rawValue === undefined || rawValue === null || rawValue === "") return NON_RENSEIGNE;
 
@@ -39,8 +49,10 @@ const formatValue = (fieldSchema: EffectifFieldSchema | undefined, rawValue: unk
   }
 
   switch (fieldSchema?.fieldType) {
-    case "date":
-      return DateTime.fromISO(`${rawValue}`).setLocale("fr-FR").toFormat("dd/MM/yyyy");
+    case "date": {
+      const date = parseISO(`${rawValue}`);
+      return isValid(date) ? format(date, "dd/MM/yyyy") : `${rawValue}`;
+    }
     case "phone":
       return formatPhoneNumber(`${rawValue}`) ?? `${rawValue}`;
     case "consent":
@@ -62,7 +74,7 @@ const buildFieldView = (
   const fieldSchema: EffectifFieldSchema | undefined = effectifFieldsSchema[name];
   if (!fieldSchema) return null;
 
-  const data = get(effectif, name) as { value?: unknown; description?: string } | undefined;
+  const data = valeurAuChemin(effectif, name) as { value?: unknown; description?: string } | undefined;
   const validationError = validationErrors.find((error) => error.fieldName === name);
 
   return {
@@ -82,4 +94,4 @@ export const buildFieldViews = (
   names.map((name) => buildFieldView(effectif, name, validationErrors)).filter(Boolean) as EffectifFieldView[];
 
 export const getRawValue = (effectif: EffectifFormData, name: string): unknown =>
-  (get(effectif, name) as { value?: unknown } | undefined)?.value;
+  (valeurAuChemin(effectif, name) as { value?: unknown } | undefined)?.value;

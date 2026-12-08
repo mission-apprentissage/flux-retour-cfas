@@ -3,15 +3,14 @@
 # A hook script to verify that we don't commit files that could contain sensible data or credentials like json, csv, xls(x) or .env
 
 sensible_files_pattern="\.(csv|xls|xls(x?)|json|env)$"
-exception="(package.json|custom-environment-variables.json|example.json"
-exception="$exception|manifest.json|settings.json|zapatosconfig.json|package-lock.json|coverage-final.json|extensions.json|terminals.json"
-exception="$exception|DECA_Extraction MIA-Fake.csv|referentiel-reseau-amue.csv"
-exception="$exception|docker-bake.json|eslintrc.json|app.json|tsconfig.json|.mocharc.json"
-exception="$exception|launch.json|arborescence-rome-14-06-2021.json"
-exception="$exception|server/static/organismes/organismes-prepa-apprentissage.csv"
+exception="(package.json|example.json"
+exception="$exception|manifest.json|settings.json|package-lock.json|coverage-final.json|extensions.json|terminals.json"
+exception="$exception|referentiel-reseau-amue.csv"
+exception="$exception|docker-bake.json|eslintrc.json|app.json|tsconfig.json"
+exception="$exception|launch.json"
 exception="$exception|server/static/opcos/.*.csv"
-exception="$exception|modele-import.xlsx|.env|open-api.json|knip.json"
-exception="$exception)$|cypress/(.*).json"
+exception="$exception|.env|open-api.json|knip.json"
+exception="$exception)$"
 
 files=$(git diff --cached --name-only --diff-filter=d | grep -v -E "$exception" | grep -E "$sensible_files_pattern")
 if [ -z "$files" ]; then

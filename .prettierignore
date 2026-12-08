@@ -1,10 +1,7 @@
 .yarn
-.talismanrc
 .infra/files/configs/mongodb/seed.gpg
 .infra/.env_server
 .infra/.env_server_classifier
-.infra/local/mongo_keyfile
-.infra/authorizations/*
 .infra/inventories/*
 .infra/env.global.yml
 .infra/env.local.yml
