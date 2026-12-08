@@ -236,7 +236,6 @@ export const zEffectif = z.object({
 export type IEffectif = z.output<typeof zEffectif>;
 export type IEffectifComputedStatut = z.output<typeof zEffectifComputedStatut>;
 export type IEffectifApprenant = z.infer<typeof zApprenant>;
-export type IStatutApprenantEnum = z.infer<typeof zStatutApprenantEnum>;
 
 export const ORGANISME_LIEU_NOT_FOUND = "organisme lieu de formation non trouvé";
 export const ORGANISME_FORMATEUR_NOT_FOUND = "organisme formateur non trouvé";

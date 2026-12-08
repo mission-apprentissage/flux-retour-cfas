@@ -144,7 +144,7 @@ const zOrganisationFranceTravailCreate = z.object({
   code_region: zodEnumFromObjKeys(REGIONS_BY_CODE).describe("Code région"),
 });
 
-export const zOrganisationMissionLocale = zOrganisationBase.merge(zOrganisationMissionLocaleCreate);
+const zOrganisationMissionLocale = zOrganisationBase.merge(zOrganisationMissionLocaleCreate);
 const zOrganisationARML = zOrganisationBase.merge(zOrganisationARMLCreate);
 
 const zOrganisationOrganisme = zOrganisationBase.merge(zOrganisationOrganismeCreate);
@@ -189,8 +189,6 @@ export type IOrganisationMissionLocale = z.output<typeof zOrganisationMissionLoc
 export type IOrganisationARML = z.output<typeof zOrganisationARML>;
 
 export type IOrganisationOrganismeFormation = z.output<typeof zOrganisationOrganisme>;
-
-export type IOrganisationOperateurPublicNational = z.output<typeof zOrganisationNational>;
 
 export type IOrganisationOperateurPublicRegion = z.output<typeof zOrganisationRegional>;
 

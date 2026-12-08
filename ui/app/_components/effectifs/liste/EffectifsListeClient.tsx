@@ -9,7 +9,13 @@ import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { SortingState } from "@tanstack/react-table";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useMemo, useState } from "react";
-import { DuplicateEffectifGroupPagination, EFFECTIFS_GROUP, getAnneeScolaireFromDate, getStatut, Statut } from "shared";
+import {
+  DuplicateEffectifGroupPagination,
+  SUPPORT_PAGE_ACCUEIL,
+  getAnneeScolaireFromDate,
+  getStatut,
+  Statut,
+} from "shared";
 
 import { EffectifDetail } from "@/app/_components/effectifs/detail/EffectifDetail";
 import { FilterCheckboxMenu } from "@/app/_components/filters/FilterCheckboxMenu";
@@ -254,7 +260,7 @@ export function EffectifsListeClient({ organisme, modePublique }: { organisme: O
       />
 
       <p>
-        <DsfrLink href={EFFECTIFS_GROUP} arrow="none" external>
+        <DsfrLink href={SUPPORT_PAGE_ACCUEIL} arrow="none" external>
           Signaler une anomalie
         </DsfrLink>
       </p>

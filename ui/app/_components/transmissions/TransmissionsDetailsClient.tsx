@@ -4,7 +4,7 @@ import { Alert } from "@codegouvfr/react-dsfr/Alert";
 import { Tabs } from "@codegouvfr/react-dsfr/Tabs";
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
-import { EFFECTIFS_GROUP, ORGANISATION_TYPE } from "shared";
+import { SUPPORT_PAGE_ACCUEIL, ORGANISATION_TYPE } from "shared";
 
 import { DsfrLink } from "@/app/_components/link/DsfrLink";
 import { PageHeader } from "@/app/_components/page-header/PageHeader";
@@ -217,7 +217,7 @@ export default function TransmissionsDetailsClient({
                   <p className={styles.detailNotice}>
                     <i className="fr-icon-info-fill fr-icon--sm" aria-hidden="true" /> Les établissements d’affectation
                     sont rattachés aux vôtres. Si vous avez une question, ou constatez une anomalie, veuillez{" "}
-                    <a href={EFFECTIFS_GROUP} target="_blank" rel="noopener noreferrer" className="fr-link">
+                    <a href={SUPPORT_PAGE_ACCUEIL} target="_blank" rel="noopener noreferrer" className="fr-link">
                       nous contacter
                     </a>
                     .

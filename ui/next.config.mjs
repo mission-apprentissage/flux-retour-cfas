@@ -80,11 +80,6 @@ const nextConfig = {
   },
   async redirects() {
     return [
-      // {
-      //   source: "/mission-locale",
-      //   destination: "/",
-      //   permanent: true,
-      // },
       {
         source: "/stats",
         destination: "/",

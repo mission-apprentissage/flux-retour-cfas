@@ -45,18 +45,12 @@ interface ParametresClientProps {
   effectifsHref: string;
   /** URL vers laquelle nettoyer le `?erpV3=` une fois capturé. */
   erpV3CleanupHref: string;
-  /** Comportement legacy de /parametres : sans organisme rattaché, retour à l'accueil. */
-  redirectHomeWhenNoOrganisme?: boolean;
 }
 
 /**
  * Composant à plusieurs états selon stepConfigurationERP.
  */
-export default function ParametresClient({
-  effectifsHref,
-  erpV3CleanupHref,
-  redirectHomeWhenNoOrganisme,
-}: ParametresClientProps) {
+export default function ParametresClient({ effectifsHref, erpV3CleanupHref }: ParametresClientProps) {
   const router = useRouter();
   const [stepConfigurationERP, setStepConfigurationERP] = useState<"none" | "choix_erp" | "unsupported_erp" | "v3">(
     "none"
@@ -68,7 +62,7 @@ export default function ParametresClient({
 
   const { erps, erpsById } = useErp();
 
-  const { organisme, isLoading: isLoadingOrganisme, refetch: refetchOrganisme } = useOrganisationOrganisme();
+  const { organisme, refetch: refetchOrganisme } = useOrganisationOrganisme();
 
   const erpV3 =
     typeof window !== "undefined" ? new URLSearchParams(window.location.search).get("erpV3")?.toLowerCase() : null;
@@ -84,10 +78,6 @@ export default function ParametresClient({
   }, []);
 
   if (!organisme) {
-    if (redirectHomeWhenNoOrganisme && !isLoadingOrganisme) {
-      window.location.href = "/";
-      return null;
-    }
     return <ContentSkeleton />;
   }
 

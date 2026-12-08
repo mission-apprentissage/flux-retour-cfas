@@ -13,7 +13,7 @@ export type StatutApprenant = (typeof STATUT_APPRENANT)[keyof typeof STATUT_APPR
 
 export const STATUT_APPRENANT_VALUES = Object.values(STATUT_APPRENANT);
 
-export const STATUT_NAME: { [key in StatutApprenant]: string } = {
+const STATUT_NAME: { [key in StatutApprenant]: string } = {
   ABANDON: "Abandon",
   PRE_INSCRIT: "Pré-inscrit",
   INSCRIT: "Inscrit sans contrat",

@@ -13,12 +13,8 @@ export interface SegmentSectionProps {
   isPublic?: boolean;
 }
 
-export interface SectionWithMlProps extends BaseSectionProps {
+interface SectionWithMlProps extends BaseSectionProps {
   mlId?: string;
-}
-
-export interface SectionWithPeriodProps extends BaseSectionProps {
-  period?: Period;
 }
 
 export interface SectionWithPeriodAndMlProps extends SectionWithMlProps {

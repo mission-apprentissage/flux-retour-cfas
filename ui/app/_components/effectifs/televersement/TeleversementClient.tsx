@@ -7,7 +7,7 @@ import { createModal } from "@codegouvfr/react-dsfr/Modal";
 import { ToggleSwitch } from "@codegouvfr/react-dsfr/ToggleSwitch";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
-import { ERREURS_TELEVERSEMENT, TD_MANUEL_ELEMENT_LINK, TEXTES_TELEVERSEMENT } from "shared";
+import { ERREURS_TELEVERSEMENT, SUPPORT_PAGE_ACCUEIL, TEXTES_TELEVERSEMENT } from "shared";
 
 import { PageHeader } from "@/app/_components/page-header/PageHeader";
 import { usePlausibleAppTracking } from "@/app/_hooks/plausible";
@@ -94,7 +94,7 @@ export default function TeleversementClient({ organismeId, isMine }: { organisme
           </>
         }
         action={
-          <a href={TD_MANUEL_ELEMENT_LINK} target="_blank" rel="noopener noreferrer" className="fr-link">
+          <a href={SUPPORT_PAGE_ACCUEIL} target="_blank" rel="noopener noreferrer" className="fr-link">
             <i className="fr-icon-question-line fr-icon--sm" aria-hidden="true" /> Aide
           </a>
         }

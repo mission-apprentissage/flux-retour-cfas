@@ -73,7 +73,7 @@ export function toDate(value: Date | string): Date {
   return value instanceof Date ? value : new Date(value);
 }
 
-export function buildLogCreatorSubtext(
+function buildLogCreatorSubtext(
   log: MlLog,
   options?: { userId?: string; showCurrentUser?: boolean }
 ): string | undefined {

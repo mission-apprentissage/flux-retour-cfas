@@ -8,7 +8,7 @@ import { Select } from "@codegouvfr/react-dsfr/SelectNext";
 import { useQuery } from "@tanstack/react-query";
 import { useSearchParams } from "next/navigation";
 import { useMemo, useState } from "react";
-import { AUTRE_AFFELNET_LINK } from "shared";
+import { SUPPORT_PAGE_ACCUEIL } from "shared";
 
 import { StatCard } from "@/app/_components/statistiques/cards/StatCard";
 import { StatisticsSection } from "@/app/_components/statistiques/sections/StatisticsSection";
@@ -201,7 +201,7 @@ export default function VoeuxAffelnetClient() {
           Affelnet
         </a>
         . Vous avez une question ou une remarque ?{" "}
-        <a className={fr.cx("fr-link")} href={AUTRE_AFFELNET_LINK} target="_blank" rel="noopener noreferrer">
+        <a className={fr.cx("fr-link")} href={SUPPORT_PAGE_ACCUEIL} target="_blank" rel="noopener noreferrer">
           Écrivez-nous
         </a>
       </p>

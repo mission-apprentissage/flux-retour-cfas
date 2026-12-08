@@ -32,17 +32,17 @@ export type SentryEventLike = {
 
 export type SentryBreadcrumbLike = { category?: string; data?: Record<string, unknown> };
 
-export const ALERT_TIERS = ["oncall", "jour", "veille"] as const;
+const ALERT_TIERS = ["oncall", "jour", "veille"] as const;
 export type AlertTier = (typeof ALERT_TIERS)[number];
 
-export const DEFAULT_ALERT_TIER: AlertTier = "veille";
+const DEFAULT_ALERT_TIER: AlertTier = "veille";
 
 /**
  * Clés de tag autorisées. Un tag est indexé par Sentry : une valeur non bornée
  * (siret, uai, ObjectId) rend le filtrage des règles d'alerte inutilisable.
  * Tout le reste bascule en `extra`, consultable mais non indexé.
  */
-export const TAG_ALLOWLIST: readonly string[] = [
+const TAG_ALLOWLIST: readonly string[] = [
   // contrat d'alerte
   "alert_tier",
   "app_runtime",

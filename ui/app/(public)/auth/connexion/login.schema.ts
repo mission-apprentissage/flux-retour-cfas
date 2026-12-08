@@ -2,7 +2,7 @@ import { z, ZodError } from "zod";
 
 import { _post } from "@/common/httpClient";
 
-export const authConnexionSchema = z.object({
+const authConnexionSchema = z.object({
   email: z.string().email({ message: "Format d'email invalide" }),
   password: z.string().nonempty({ message: "Requis" }),
 });

@@ -1,10 +1,3 @@
-.caption {
-  margin-top: 1.5rem;
-  margin-bottom: 1rem;
-  color: var(--text-title-blue-france);
-  text-align: left;
-}
-
 .empty {
   font-style: italic;
   padding: 2rem;
@@ -23,10 +16,6 @@
 
 .row {
   display: contents;
-}
-
-.row.striped .cell {
-  background-color: #f9f9f9;
 }
 
 .row.clickable {
@@ -60,8 +49,4 @@
 
 .cell.text {
   justify-content: flex-start;
-}
-
-.pagination {
-  margin-top: 1rem;
 }

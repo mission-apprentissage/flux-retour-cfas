@@ -3,7 +3,7 @@ export type { Adresse, ConnexionInvitationInfo } from "./connexion-invitation.ty
 export { formatAdresseLong, formatAdresseShort } from "./connexion-invitation.types";
 export { OnboardingError } from "./OnboardingError";
 export { OnboardingLayout } from "./OnboardingLayout";
-export type { OnboardingBreadcrumbItem, OnboardingMlItem } from "./OnboardingSidePanel";
+export type { OnboardingMlItem } from "./OnboardingSidePanel";
 export { OnboardingSidePanel } from "./OnboardingSidePanel";
 export { OnboardingSkeleton } from "./OnboardingSkeleton";
 export { OrganismeCard } from "./OrganismeCard";

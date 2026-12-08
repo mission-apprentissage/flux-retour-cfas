@@ -8,18 +8,10 @@ export type {
   ICfaSuiviMissionLocaleResponse,
 } from "shared/models/routes/organismes/cfa";
 
-import { CFA_COLLAB_STATUS, CFA_SUIVI_CATEGORY } from "shared/models/routes/organismes/cfa";
+import { CFA_COLLAB_STATUS } from "shared/models/routes/organismes/cfa";
 import type { CfaCollaborationStatus } from "shared/models/routes/organismes/cfa";
 
-export { CFA_COLLAB_STATUS, CFA_SUIVI_CATEGORY };
-
-// Libellés des badges affichés dans la colonne "Collaboration avec la ML".
-export const COLLAB_STATUS_LABELS: Record<CfaCollaborationStatus, string> = {
-  [CFA_COLLAB_STATUS.DEMARRER_COLLAB]: "Démarrer une collab",
-  [CFA_COLLAB_STATUS.COLLAB_DEMANDEE]: "Demande collab envoyée",
-  [CFA_COLLAB_STATUS.CONTACTE_PAR_ML_HORS_COLLAB]: "Contacté•e par la ML",
-  [CFA_COLLAB_STATUS.TRAITE_PAR_ML]: "Traité par la ML",
-};
+export { CFA_COLLAB_STATUS };
 
 // Libellés des options du filtre "Statut collaboration ML" (dropdown).
 export const COLLAB_STATUS_FILTER_LABELS: Record<CfaCollaborationStatus, string> = {

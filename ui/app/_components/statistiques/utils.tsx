@@ -1,8 +1,6 @@
 "use client";
 
 import { format } from "date-fns/format";
-import { formatDistanceToNow } from "date-fns/formatDistanceToNow";
-import { fr } from "date-fns/locale";
 import { REGIONS_BY_CODE } from "shared/constants/territoires";
 
 import commonStyles from "./tables/common.module.css";
@@ -41,15 +39,6 @@ export function formatMlActives(count: number) {
   return count;
 }
 
-export function formatDateFr(dateString: string | null): string | null {
-  if (!dateString) return null;
-  try {
-    return format(new Date(dateString), "dd MMMM yyyy", { locale: fr });
-  } catch {
-    return null;
-  }
-}
-
 /** Lien vers la fiche CFA ; la provenance alimente le fil d'Ariane (`from`, `q`, `ml_id`). */
 export function ficheCfaUrl(organismeId: string, provenance: Record<string, string | null | undefined> = {}) {
   const params = new URLSearchParams();
@@ -71,18 +60,6 @@ export function safeHttpUrl(url: string | null | undefined): string | null {
 export function formatDateCourte(dateString: string | null): string | null {
   if (!dateString) return null;
   return format(new Date(dateString), "dd/MM/yyyy");
-}
-
-export function formatDateWithRelativeTime(dateString: string | null): string {
-  if (!dateString) return "Aucune activité";
-  try {
-    const date = new Date(dateString);
-    const formattedDate = format(date, "dd/MM/yyyy", { locale: fr });
-    const relativeTime = formatDistanceToNow(date, { locale: fr, addSuffix: true });
-    return `${formattedDate}, ${relativeTime}`;
-  } catch {
-    return "Aucune activité";
-  }
 }
 
 export function formatDelta(delta: number) {

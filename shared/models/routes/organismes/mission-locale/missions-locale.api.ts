@@ -18,7 +18,7 @@ const zVerifiedInfoInput = zVerifiedInfo.extend({
   telephone: extensions.phone().refine((v) => !!v, { message: "Le numéro de téléphone est obligatoire" }),
 });
 
-export const FREINS_MOTIFS: ACC_CONJOINT_MOTIF_ENUM[] = [
+const FREINS_MOTIFS: ACC_CONJOINT_MOTIF_ENUM[] = [
   ACC_CONJOINT_MOTIF_ENUM.LOGEMENT,
   ACC_CONJOINT_MOTIF_ENUM.MOBILITE,
   ACC_CONJOINT_MOTIF_ENUM.SANTE,
@@ -41,7 +41,7 @@ const zPastDate = (maxYearsAgo: number) =>
       message: `La date ne peut pas être antérieure à plus de ${maxYearsAgo} an(s)`,
     });
 
-export const updateMissionLocaleEffectifOrganismeApi = {
+const updateMissionLocaleEffectifOrganismeApi = {
   rupture: z.boolean(),
   acc_conjoint: z.boolean().optional(),
   motif: z.array(zAccConjointMotifEnum).optional(),

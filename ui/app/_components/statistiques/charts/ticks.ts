@@ -14,11 +14,6 @@ const range = (max: number, step: number): number[] => {
   return ticks;
 };
 
-export const ticksUpTo = (max: number, count: number, minStep = 0): number[] => {
-  if (max <= 0) return [0];
-  return range(max, Math.max(tickIncrement(max, count), minStep));
-};
-
 export const niceTicks = (max: number, count: number): number[] => {
   if (max <= 0) return [0, 1];
   let niceMax = max;
