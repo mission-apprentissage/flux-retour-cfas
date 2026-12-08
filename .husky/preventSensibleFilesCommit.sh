@@ -13,7 +13,7 @@ exception="$exception|server/static/opcos/.*.csv"
 exception="$exception|modele-import.xlsx|.env|open-api.json|knip.json"
 exception="$exception)$|cypress/(.*).json"
 
-files=$(git diff --cached --name-only | grep -v -E "$exception" | grep -E "$sensible_files_pattern")
+files=$(git diff --cached --name-only --diff-filter=d | grep -v -E "$exception" | grep -E "$sensible_files_pattern")
 if [ -z "$files" ]; then
   exit 0
 fi

@@ -96,7 +96,7 @@ import {
   resendConfirmationEmail,
   updateUserProfile,
 } from "@/common/actions/users.actions";
-import { getCfdInfo, getCommune, getRncpInfo } from "@/common/apis/apiAlternance/apiAlternance";
+import { getCommune } from "@/common/apis/apiAlternance/apiAlternance";
 import { COOKIE_NAME } from "@/common/constants/cookieName";
 import logger from "@/common/logger";
 import { organisationsDb, organismesDb, usersMigrationDb } from "@/common/model/collections";
@@ -843,20 +843,6 @@ function setupRoutes(app: Application) {
         searchTerm: z.string().min(3),
       });
       return await searchOrganismesFormations(searchTerm);
-    })
-  );
-
-  authRouter.get(
-    "/api/v1/rncp/:code_rncp",
-    returnResult(async (req) => {
-      return await getRncpInfo(req.params.code_rncp);
-    })
-  );
-
-  authRouter.get(
-    "/api/v1/cfd/:cfd_code",
-    returnResult(async (req) => {
-      return await getCfdInfo(req.params.cfd_code);
     })
   );
 

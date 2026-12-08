@@ -101,8 +101,6 @@ const templatesTitleFuncs: TemplateTitleFuncs = {
   reminder_missing_configuration_and_data: () => "Finalisez votre configuration de votre moyen de transmission",
   reminder_missing_data: () => "Nous n'avons pas reçu vos effectifs",
   reset_password: () => "Réinitialisation du mot de passe",
-  validation_user_by_orga_gestionnaire: (payload) =>
-    `Demande d'accès à votre organisation ${payload.organisationLabel}`,
   validation_user_by_tdb_team: (payload) => `[ADMIN] Demande d'accès à l'organisation ${payload.organisationLabel}`,
   register_unknown_network: () => `[ADMIN] Demande d'accès au tableau de bord : nouveau réseau signalé`,
   mission_locale_weekly_recap: (payload) => {
@@ -210,21 +208,6 @@ export type TemplatePayloads = {
     };
     resetPasswordToken: string;
     role: string;
-  };
-  validation_user_by_orga_gestionnaire: {
-    recipient: {
-      civility?: string;
-      nom: string;
-      prenom: string;
-    };
-    user: {
-      _id: string;
-      civility?: string;
-      nom: string;
-      prenom: string;
-      email: string;
-    };
-    organisationLabel: string;
   };
   validation_user_by_tdb_team: {
     user: {
