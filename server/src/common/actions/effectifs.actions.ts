@@ -231,8 +231,7 @@ function buildEffectifResult(effectif: (IEffectif | IEffectifDECA) & { lieu_de_f
     if (objValue !== undefined) {
       return {
         ...objValue,
-        value:
-          srcValue || srcValue === false || srcValue === 0 ? srcValue : typeof objValue.type === "object" ? null : "",
+        value: srcValue || srcValue === false || srcValue === 0 ? srcValue : "",
       };
     }
   }
