@@ -13,6 +13,7 @@ import {
   IUsersMigration,
 } from "shared";
 import { IOrganisme, hasRecentTransmissions, withOrganismeListSummary } from "shared/models/data/organismes.model";
+import { escapeRegex } from "shared/utils";
 
 import {
   findOrganismesAccessiblesByOrganisationOF,
@@ -620,7 +621,7 @@ export function buildAccentInsensitiveRegex(token: string): string {
         ([plain, variants]) => plain === lower || variants.includes(lower)
       );
       if (base) return `[${base[1]}]`;
-      return char.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+      return escapeRegex(char);
     })
     .join("");
 }
@@ -646,7 +647,7 @@ export function buildOrganismeSearchFilter(search: string): Document {
         ],
       };
     });
-  const escapedFull = searchValue.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  const escapedFull = escapeRegex(searchValue);
   return {
     $or: [
       ...(tokenClauses.length > 0 ? [{ $and: tokenClauses }] : []),

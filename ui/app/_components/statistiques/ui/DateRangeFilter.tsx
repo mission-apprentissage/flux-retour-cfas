@@ -5,6 +5,7 @@ import { Input } from "@codegouvfr/react-dsfr/Input";
 import { useEffect, useRef, useState } from "react";
 
 import dropdownStyles from "@/app/_components/common/MultiSelectDropdown.module.css";
+import { formatDate } from "@/app/_utils/date.utils";
 
 import styles from "./DateRangeFilter.module.css";
 
@@ -15,7 +16,7 @@ interface DateRangeFilterProps {
   emptyLabel: string;
 }
 
-const formatDate = (value: string) => new Date(`${value}T00:00:00`).toLocaleDateString("fr-FR");
+const formatJourSaisi = (value: string) => formatDate(new Date(`${value}T00:00:00`));
 
 /** Plage de dates (AAAA-MM-JJ) appliquée au clic sur « Valider », dans le style des filtres à cases. */
 export function DateRangeFilter({ debut, fin, onChange, emptyLabel }: DateRangeFilterProps) {
@@ -34,7 +35,9 @@ export function DateRangeFilter({ debut, fin, onChange, emptyLabel }: DateRangeF
   }, []);
 
   const label =
-    debut || fin ? `${debut ? formatDate(debut) : "…"} - ${fin ? formatDate(fin) : "aujourd'hui"}` : emptyLabel;
+    debut || fin
+      ? `${debut ? formatJourSaisi(debut) : "…"} - ${fin ? formatJourSaisi(fin) : "aujourd'hui"}`
+      : emptyLabel;
 
   return (
     <div className={`${dropdownStyles.container} ${dropdownStyles.containerFit}`} ref={ref}>

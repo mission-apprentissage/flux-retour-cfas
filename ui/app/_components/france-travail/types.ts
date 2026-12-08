@@ -1,3 +1,7 @@
+import { FRANCE_TRAVAIL_SITUATION_ENUM as FranceTravailSituation } from "shared/models/data/franceTravailEffectif.model";
+
+export { FranceTravailSituation };
+
 export interface ISecteurArborescence {
   code_secteur: number;
   libelle_secteur: string;
@@ -55,16 +59,6 @@ export interface IEffectifsBySecteurResponse {
     total: number;
     totalPages: number;
   };
-}
-
-export enum FranceTravailSituation {
-  REORIENTATION = "REORIENTATION",
-  ENTREPRISE = "ENTREPRISE",
-  PAS_DE_RECONTACT = "PAS_DE_RECONTACT",
-  EVENEMENT = "EVENEMENT",
-  MISSION_LOCALE = "MISSION_LOCALE",
-  ERROR = "ERROR",
-  FT_SERVICES = "FT_SERVICES",
 }
 
 export interface IEffectifDetail {

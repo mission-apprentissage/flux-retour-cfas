@@ -116,12 +116,7 @@ export function convertOrganismeToExport(
   };
 }
 
-export const traitementMLExportColumns = [
-  { label: "Région", key: "region_nom", width: 30 },
-  { label: "Département", key: "departement_nom", width: 25 },
-  { label: "Code département", key: "departement_code", xlsxType: "string", width: 18 },
-  { label: "Mission Locale", key: "nom", width: 40 },
-  { label: "SIRET", key: "siret", xlsxType: "string", width: 15 },
+const colonnesTraitementTaux = [
   { label: "Total jeunes", key: "total_jeunes", width: 12 },
   { label: "À traiter", key: "a_traiter", width: 12 },
   { label: "Traités", key: "traites", width: 12 },
@@ -129,7 +124,9 @@ export const traitementMLExportColumns = [
   { label: "% A recontacter", key: "pourcentage_a_recontacter", width: 15 },
   { label: "% RDV pris", key: "pourcentage_rdv_pris", width: 12 },
   { label: "% Connu de la ML", key: "pourcentage_connu_ml", width: 16 },
-  { label: "Date activation", key: "date_activation", xlsxType: "date", width: 15 },
+] as const satisfies ReadonlyArray<ExportColumn>;
+
+const colonnesTraitementDetail = [
   { label: "Dernière activité", key: "derniere_activite", xlsxType: "date", width: 18 },
   { label: "RDV pris", key: "rdv_pris", width: 10 },
   { label: "Nouveau projet", key: "nouveau_projet", width: 14 },
@@ -141,6 +138,17 @@ export const traitementMLExportColumns = [
   { label: "Collab non traité", key: "collab_non_traite", width: 16 },
   { label: "Collab traité", key: "collab_traite", width: 13 },
   { label: "Collab à recontacter", key: "collab_a_recontacter", width: 20 },
+] as const satisfies ReadonlyArray<ExportColumn>;
+
+export const traitementMLExportColumns = [
+  { label: "Région", key: "region_nom", width: 30 },
+  { label: "Département", key: "departement_nom", width: 25 },
+  { label: "Code département", key: "departement_code", xlsxType: "string", width: 18 },
+  { label: "Mission Locale", key: "nom", width: 40 },
+  { label: "SIRET", key: "siret", xlsxType: "string", width: 15 },
+  ...colonnesTraitementTaux,
+  { label: "Date activation", key: "date_activation", xlsxType: "date", width: 15 },
+  ...colonnesTraitementDetail,
 ] as const satisfies ReadonlyArray<ExportColumn>;
 
 export const cfaEtablissementsExportColumns = [
@@ -204,25 +212,9 @@ export const collaborationDossiersExportColumns = [
 
 export const traitementRegionExportColumns = [
   { label: "Région", key: "region_nom", width: 30 },
-  { label: "Total jeunes", key: "total_jeunes", width: 12 },
-  { label: "À traiter", key: "a_traiter", width: 12 },
-  { label: "Traités", key: "traites", width: 12 },
-  { label: "% Traités", key: "pourcentage_traites", width: 12 },
-  { label: "% A recontacter", key: "pourcentage_a_recontacter", width: 15 },
-  { label: "% RDV pris", key: "pourcentage_rdv_pris", width: 12 },
-  { label: "% Connu de la ML", key: "pourcentage_connu_ml", width: 16 },
+  ...colonnesTraitementTaux,
   { label: "Nb ML actives", key: "ml_actives", width: 13 },
-  { label: "Dernière activité", key: "derniere_activite", xlsxType: "date", width: 18 },
-  { label: "RDV pris", key: "rdv_pris", width: 10 },
-  { label: "Nouveau projet", key: "nouveau_projet", width: 14 },
-  { label: "A recontacter", key: "contacte_sans_retour", width: 13 },
-  { label: "Injoignable", key: "injoignables", width: 12 },
-  { label: "Coordonnées incorrectes", key: "coordonnees_incorrectes", width: 22 },
-  { label: "Autre", key: "autre_avec_contact", width: 10 },
-  { label: "Collab total", key: "collab_total", width: 12 },
-  { label: "Collab non traité", key: "collab_non_traite", width: 16 },
-  { label: "Collab traité", key: "collab_traite", width: 13 },
-  { label: "Collab à recontacter", key: "collab_a_recontacter", width: 20 },
+  ...colonnesTraitementDetail,
 ] as const satisfies ReadonlyArray<ExportColumn>;
 
 const traitementSegmentBaseColumns = [
@@ -272,21 +264,13 @@ export const collaborationCfaCompatiblesExportColumns = [
 ] as const satisfies ReadonlyArray<ExportColumn>;
 
 export const collaborationCfaActivesExportColumns = [
-  { label: "SIRET", key: "siret", xlsxType: "string", width: 18 },
-  { label: "Nom", key: "nom", width: 50 },
-  { label: "Région", key: "region", width: 30 },
-  { label: "Département", key: "departement", width: 25 },
-  { label: "Code département", key: "departement_code", xlsxType: "string", width: 18 },
+  ...collaborationCfaCompatiblesExportColumns,
   { label: "Date d'activation", key: "date_activation", xlsxType: "date", width: 18 },
   { label: "Sources", key: "sources", width: 16 },
 ] as const satisfies ReadonlyArray<ExportColumn>;
 
 export const collaborationCfaWithCollabExportColumns = [
-  { label: "SIRET", key: "siret", xlsxType: "string", width: 18 },
-  { label: "Nom", key: "nom", width: 50 },
-  { label: "Région", key: "region", width: 30 },
-  { label: "Département", key: "departement", width: 25 },
-  { label: "Code département", key: "departement_code", xlsxType: "string", width: 18 },
+  ...collaborationCfaCompatiblesExportColumns,
   { label: "Nb collaborations", key: "nb_collaborations", width: 18 },
 ] as const satisfies ReadonlyArray<ExportColumn>;
 

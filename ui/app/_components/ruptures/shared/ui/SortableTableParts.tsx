@@ -1,5 +1,10 @@
 "use client";
 
+import { useRouter } from "next/navigation";
+import type { KeyboardEvent, ReactNode } from "react";
+
+import { formatDate } from "@/app/_utils/date.utils";
+
 import styles from "./SortableTable.module.css";
 
 function SortIcon({ isSorted }: { isSorted: false | "asc" | "desc" }) {
@@ -35,9 +40,41 @@ export function SortableHeader<T extends string>({
   );
 }
 
+export function useLigneCliquable() {
+  const router = useRouter();
+  return (href: string, prenom: string, nom: string) => ({
+    className: styles.clickableRow,
+    onClick: () => router.push(href),
+    onKeyDown: (event: KeyboardEvent<HTMLTableRowElement>) => {
+      if (event.target !== event.currentTarget) return;
+      if (event.key === "Enter") router.push(href);
+    },
+    tabIndex: 0,
+    role: "link",
+    "aria-label": `Voir le dossier de ${prenom} ${nom}`,
+  });
+}
+
+export function FormationCell({
+  libelle,
+  precision,
+  classeLigne,
+}: {
+  libelle: ReactNode;
+  precision?: string | null;
+  classeLigne?: string;
+}) {
+  return (
+    <div className={classeLigne === undefined ? styles.formationCell : `${styles.formationCell} ${classeLigne}`}>
+      <span>{libelle}</span>
+      {precision && <span className={styles.formationNiveau}>{precision}</span>}
+    </div>
+  );
+}
+
 export function DateRuptureCell({ dateStr, jours }: { dateStr: string; jours?: number }) {
   const date = new Date(dateStr);
-  const formatted = date.toLocaleDateString("fr-FR", { day: "2-digit", month: "2-digit", year: "numeric" });
+  const formatted = formatDate(date);
   const diffDays = jours ?? Math.floor((Date.now() - date.getTime()) / (1000 * 60 * 60 * 24));
   return (
     <div className={styles.dateRuptureCell}>

@@ -2,12 +2,11 @@
 
 import { Tooltip } from "@codegouvfr/react-dsfr/Tooltip";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 
 import type { ICfaEffectif } from "@/common/types/cfaRuptures";
 
 import sharedStyles from "../shared/ui/SortableTable.module.css";
-import { SortableHeader } from "../shared/ui/SortableTableParts";
+import { FormationCell, SortableHeader, useLigneCliquable } from "../shared/ui/SortableTableParts";
 
 import { CfaCollaborationBadge } from "./CfaCollaborationBadge";
 import styles from "./CfaTousEffectifsTable.module.css";
@@ -23,7 +22,7 @@ interface CfaTousEffectifsTableProps {
 }
 
 export function CfaTousEffectifsTable({ effectifs, sort, order, onSort }: CfaTousEffectifsTableProps) {
-  const router = useRouter();
+  const ligneCliquable = useLigneCliquable();
 
   if (effectifs.length === 0) {
     return <p className={styles.emptyMessage}>Aucun effectif trouvé.</p>;
@@ -74,22 +73,13 @@ export function CfaTousEffectifsTable({ effectifs, sort, order, onSort }: CfaTou
             return (
               <tr
                 key={effectif.id}
-                className={isOutOfRange ? undefined : sharedStyles.clickableRow}
-                onClick={
-                  isOutOfRange ? undefined : () => router.push(cfaFicheHref(effectif.id, CFA_FICHE_ORIGINE.EFFECTIFS))
-                }
-                onKeyDown={
-                  isOutOfRange
-                    ? undefined
-                    : (event) => {
-                        // n'agir que lorsque la ligne elle-même a le focus (pas un contrôle interne)
-                        if (event.target !== event.currentTarget) return;
-                        if (event.key === "Enter") router.push(cfaFicheHref(effectif.id, CFA_FICHE_ORIGINE.EFFECTIFS));
-                      }
-                }
-                tabIndex={isOutOfRange ? undefined : 0}
-                role={isOutOfRange ? undefined : "link"}
-                aria-label={isOutOfRange ? undefined : `Voir le dossier de ${effectif.prenom} ${effectif.nom}`}
+                {...(isOutOfRange
+                  ? {}
+                  : ligneCliquable(
+                      cfaFicheHref(effectif.id, CFA_FICHE_ORIGINE.EFFECTIFS),
+                      effectif.prenom,
+                      effectif.nom
+                    ))}
               >
                 <td>
                   <div className={`${sharedStyles.nameCell} ${rowClass ?? ""}`}>
@@ -109,12 +99,11 @@ export function CfaTousEffectifsTable({ effectifs, sort, order, onSort }: CfaTou
                   </div>
                 </td>
                 <td>
-                  <div className={`${sharedStyles.formationCell} ${rowClass ?? ""}`}>
-                    <span>{effectif.libelle_formation}</span>
-                    {effectif.formation_niveau_libelle && (
-                      <span className={sharedStyles.formationNiveau}>{effectif.formation_niveau_libelle}</span>
-                    )}
-                  </div>
+                  <FormationCell
+                    libelle={effectif.libelle_formation}
+                    precision={effectif.formation_niveau_libelle}
+                    classeLigne={rowClass ?? ""}
+                  />
                 </td>
                 <td>
                   <div className={`${styles.missionLocaleCell} ${rowClass ?? ""}`}>

@@ -6,7 +6,7 @@ import { useEffect, useMemo, useState } from "react";
 import { CHAMPS_TELEVERSEMENT_PAR_CLE, normalize } from "shared";
 
 import { DataTable } from "@/app/_components/table/DataTable";
-import { formatDateNumericDayMonthYear } from "@/common/utils/dateUtils";
+import { formatDate } from "@/app/_utils/date.utils";
 import { ProcessedDataType } from "@/hooks/useExcelFileProcessor";
 
 import styles from "./televersement.module.scss";
@@ -21,7 +21,7 @@ interface TeleversementTableProps {
 function fromIsoLikeDateStringToFrenchDate(date: unknown) {
   if (!date || typeof date !== "string") return date;
   if (date.match(/^(\d{4})-(\d{2})-(\d{2})$/)) {
-    return formatDateNumericDayMonthYear(date);
+    return formatDate(date);
   }
 }
 

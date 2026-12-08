@@ -1844,6 +1844,32 @@ export const getPostalCodesByMissionLocaleId = async (
   }));
 };
 
+const projectionListeMlIdentite = {
+  _id: 0,
+  id: "$effectif_snapshot._id",
+  nom: { $ifNull: ["$identifiant_normalise.nom", "$effectif_snapshot.apprenant.nom"] },
+  prenom: { $ifNull: ["$identifiant_normalise.prenom", "$effectif_snapshot.apprenant.prenom"] },
+  libelle_formation: "$effectif_snapshot.formation.libelle_long",
+  commune: "$effectif_snapshot.apprenant.adresse.commune",
+  code_postal: "$effectif_snapshot.apprenant.adresse.code_postal",
+  organisme_nom: "$organisme.nom",
+  organisme_raison_sociale: "$organisme.raison_sociale",
+  organisme_enseigne: "$organisme.enseigne",
+  prioritaire: "$a_risque",
+  date_rupture: "$date_rupture",
+  a_traiter: "$a_traiter",
+  injoignable: "$injoignable",
+};
+
+const projectionListeMlSignaux = {
+  mineur: "$a_risque_mineur",
+  acc_conjoint: "$a_risque_accompagnement_conjoint",
+  rqth: "$effectif_snapshot.apprenant.rqth",
+  whatsapp_callback_requested: { $ifNull: ["$whatsapp_callback_requested", false] },
+  whatsapp_no_help_responded: { $ifNull: ["$whatsapp_no_help_responded", false] },
+  souhaite_rdv: { $ifNull: ["$souhaite_rdv", false] },
+};
+
 export const getEffectifARisqueByMissionLocaleId = async (
   organisation: IOrganisationMissionLocale | IOrganisationOrganismeFormation,
   nom_liste: API_EFFECTIF_LISTE.INJOIGNABLE_PRIORITAIRE | API_EFFECTIF_LISTE.PRIORITAIRE
@@ -1869,27 +1895,9 @@ export const getEffectifARisqueByMissionLocaleId = async (
           ...lookUpOrganisme(),
           {
             $project: {
-              _id: 0,
-              id: "$effectif_snapshot._id",
-              nom: { $ifNull: ["$identifiant_normalise.nom", "$effectif_snapshot.apprenant.nom"] },
-              prenom: { $ifNull: ["$identifiant_normalise.prenom", "$effectif_snapshot.apprenant.prenom"] },
-              libelle_formation: "$effectif_snapshot.formation.libelle_long",
-              commune: "$effectif_snapshot.apprenant.adresse.commune",
-              code_postal: "$effectif_snapshot.apprenant.adresse.code_postal",
-              organisme_nom: "$organisme.nom",
-              organisme_raison_sociale: "$organisme.raison_sociale",
-              organisme_enseigne: "$organisme.enseigne",
-              prioritaire: "$a_risque",
-              date_rupture: "$date_rupture",
-              a_traiter: "$a_traiter",
-              injoignable: "$injoignable",
+              ...projectionListeMlIdentite,
               a_contacter: "$a_contacter",
-              mineur: "$a_risque_mineur",
-              acc_conjoint: "$a_risque_accompagnement_conjoint",
-              rqth: "$effectif_snapshot.apprenant.rqth",
-              whatsapp_callback_requested: { $ifNull: ["$whatsapp_callback_requested", false] },
-              whatsapp_no_help_responded: { $ifNull: ["$whatsapp_no_help_responded", false] },
-              souhaite_rdv: { $ifNull: ["$souhaite_rdv", false] },
+              ...projectionListeMlSignaux,
               date_reception: "$date_reception",
               date_traitement: "$date_traitement",
               date_dernier_passage_a_recontacter: "$date_dernier_passage_a_recontacter",
@@ -1940,27 +1948,9 @@ export const getEffectifsFusionnesByMissionLocaleId = async (
           ...lookUpOrganisme(),
           {
             $project: {
-              _id: 0,
-              id: "$effectif_snapshot._id",
-              nom: { $ifNull: ["$identifiant_normalise.nom", "$effectif_snapshot.apprenant.nom"] },
-              prenom: { $ifNull: ["$identifiant_normalise.prenom", "$effectif_snapshot.apprenant.prenom"] },
-              libelle_formation: "$effectif_snapshot.formation.libelle_long",
-              commune: "$effectif_snapshot.apprenant.adresse.commune",
-              code_postal: "$effectif_snapshot.apprenant.adresse.code_postal",
-              organisme_nom: "$organisme.nom",
-              organisme_raison_sociale: "$organisme.raison_sociale",
-              organisme_enseigne: "$organisme.enseigne",
-              prioritaire: "$a_risque",
-              date_rupture: "$date_rupture",
-              a_traiter: "$a_traiter",
-              injoignable: "$injoignable",
+              ...projectionListeMlIdentite,
               nouveau_contrat: "$nouveau_contrat",
-              mineur: "$a_risque_mineur",
-              acc_conjoint: "$a_risque_accompagnement_conjoint",
-              rqth: "$effectif_snapshot.apprenant.rqth",
-              whatsapp_callback_requested: { $ifNull: ["$whatsapp_callback_requested", false] },
-              whatsapp_no_help_responded: { $ifNull: ["$whatsapp_no_help_responded", false] },
-              souhaite_rdv: { $ifNull: ["$souhaite_rdv", false] },
+              ...projectionListeMlSignaux,
               situation: "$situation",
               situation_dossier: 1,
               relance_urgente: 1,
@@ -3278,20 +3268,18 @@ export async function migrateMlRecordEffectifId(
   return { keeperId: mlRecordId };
 }
 
+export function calculerIdentifiantNormalise(effectif: IEffectif | IEffectifDECA): IPersonV2["identifiant"] | null {
+  const { nom, prenom, date_de_naissance } = effectif.apprenant;
+  return nom && prenom && date_de_naissance ? normalisePersonIdentifiant({ nom, prenom, date_de_naissance }) : null;
+}
+
 export const createMissionLocaleSnapshot = async (
   effectif: IEffectif | IEffectifDECA
 ): Promise<IMissionLocaleSnapshotResult | null> => {
   const currentStatus = getCurrentStatutFromParcours(effectif._computed?.statut?.parcours);
 
   // Calcul de l'identifiant normalisé pour la détection de doublons
-  const normalizedIdentifiant =
-    effectif.apprenant.nom && effectif.apprenant.prenom && effectif.apprenant.date_de_naissance
-      ? normalisePersonIdentifiant({
-          nom: effectif.apprenant.nom,
-          prenom: effectif.apprenant.prenom,
-          date_de_naissance: effectif.apprenant.date_de_naissance,
-        })
-      : null;
+  const normalizedIdentifiant = calculerIdentifiantNormalise(effectif);
 
   const ageFilter = effectif?.apprenant?.date_de_naissance
     ? effectif.apprenant.date_de_naissance >= getBornesNaissanceMissionLocale().nesApres
@@ -3464,7 +3452,7 @@ export const createMissionLocaleSnapshot = async (
   return { upserted: !!upsertedId };
 };
 
-function scoreEffectifInBackground(missionLocaleEffectifId: ObjectId, effectif: IEffectif | IEffectifDECA) {
+export function scoreEffectifInBackground(missionLocaleEffectifId: ObjectId, effectif: IEffectif | IEffectifDECA) {
   const scoreInput = extractScoreInput(effectif);
   if (!scoreInput) return;
 

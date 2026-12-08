@@ -4,7 +4,7 @@ import { Button } from "@codegouvfr/react-dsfr/Button";
 import { Tooltip } from "@codegouvfr/react-dsfr/Tooltip";
 import { useFormik } from "formik";
 import Image from "next/image";
-import { useEffect, useRef, useState } from "react";
+import { ReactNode, useEffect, useRef, useState } from "react";
 import { IEffectifMissionLocale, SITUATION_ENUM } from "shared";
 import { CFA_COLLAB_AUTO_SEND_DELAI_DAYS } from "shared/constants/collaboration";
 
@@ -97,6 +97,92 @@ function buildSuiviTimeline(effectif: IEffectifMissionLocale["effectif"], ctx: {
   }
 
   return events.sort((a, b) => a.date.getTime() - b.date.getTime());
+}
+
+const CONNAISSANCES_JEUNE: { value: string; label: string; hint?: string }[] = [
+  {
+    value: "accompagne",
+    label: "Connu et déjà accompagné activement",
+    hint: "Déjà en PACEA, CEJ ou suivi régulier",
+  },
+  {
+    value: "connu",
+    label: "Connu mais il n'était pas en accompagnement",
+    hint: "Dans les listes RIO, décrocheurs, ou jeune qui n'a pas été vu depuis 6 mois",
+  },
+  { value: "inconnu", label: "Non connu de la Mission Locale" },
+];
+
+interface ChoixRadioProps {
+  name: string;
+  checked: boolean;
+  onChange: () => void;
+  children: ReactNode;
+}
+
+function CarteRadio({ name, checked, onChange, children }: ChoixRadioProps) {
+  return (
+    <label className={`${styles.radioCard} ${checked ? styles.radioCardSelected : ""}`}>
+      <input type="radio" name={name} className={styles.radioInput} checked={checked} onChange={onChange} />
+      {children}
+    </label>
+  );
+}
+
+function LigneRadio({ name, checked, onChange, children }: ChoixRadioProps) {
+  return (
+    <label className={styles.radioListItem}>
+      <input type="radio" name={name} className={styles.radioInput} checked={checked} onChange={onChange} />
+      {children}
+    </label>
+  );
+}
+
+type ActionRecontact = NonNullable<FormValues["actionRecontact"]>;
+
+function ChoixActionRecontact({
+  valeur,
+  onChoisir,
+}: {
+  valeur: FormValues["actionRecontact"];
+  onChoisir: (action: ActionRecontact) => void;
+}) {
+  return (
+    <>
+      <hr className={styles.dossierFormSeparator} />
+
+      <p className={`${styles.dossierFormLegend} ${styles.dossierFormLegendBold}`}>
+        Que souhaitez-vous faire ?<span className={styles.required}> *</span>
+      </p>
+
+      <div className={styles.radioCardGroupVertical}>
+        <CarteRadio
+          name="actionRecontact"
+          checked={valeur === "garder_liste"}
+          onChange={() => onChoisir("garder_liste")}
+        >
+          <div>
+            <span>
+              <span aria-hidden="true">🔄</span> Garder le jeune dans ma liste &quot;À recontacter&quot;
+            </span>
+          </div>
+        </CarteRadio>
+
+        <CarteRadio
+          name="actionRecontact"
+          checked={valeur === "marquer_traite"}
+          onChange={() => onChoisir("marquer_traite")}
+        >
+          <div>
+            <span>
+              <span aria-hidden="true">✅</span> Marquer le dossier du jeune comme &quot;Traité&quot;
+            </span>
+            <span className={styles.recommendedLabel}>• Recommandé</span>
+          </div>
+        </CarteRadio>
+      </div>
+    </>
+  );
 }
 
 interface MlSuiviDossierColumnProps {
@@ -232,6 +318,22 @@ export function MlSuiviDossierColumn({ effectif }: MlSuiviDossierColumnProps) {
   const questionsIncompletes = Object.keys(formik.errors).some((champ) => champ !== "commentaire");
   const isFormExpanded = (showForm || showRecontacterForm) && contactReussi !== null;
 
+  const choisirActionRecontact = (action: ActionRecontact) => {
+    formik.setFieldValue("actionRecontact", action);
+    if (action === "marquer_traite") {
+      trackPlausibleEvent("ml_form_marquer_traite");
+    }
+  };
+
+  const choisirProblemeRecontact = (probleme: NonNullable<FormValues["problemeRecontact"]>) => {
+    formik.setValues({
+      ...formik.values,
+      problemeRecontact: probleme,
+      actionRecontact: null,
+      commentaire: "",
+    });
+  };
+
   return (
     <div className={`${styles.suiviColumn} ${isFormExpanded ? styles.suiviColumnExpanded : ""}`}>
       <div className={styles.columnHeader}>
@@ -362,45 +464,39 @@ export function MlSuiviDossierColumn({ effectif }: MlSuiviDossierColumnProps) {
             </p>
 
             <div className={styles.radioCardGroup}>
-              <label className={`${styles.radioCard} ${contactReussi === true ? styles.radioCardSelected : ""}`}>
-                <input
-                  type="radio"
-                  name="contactReussi"
-                  className={styles.radioInput}
-                  checked={contactReussi === true}
-                  onChange={() => {
-                    formik.setValues({
-                      ...formik.values,
-                      contactReussi: true,
-                      situationNonContact: null,
-                      situationJeune: null,
-                      commentaire: "",
-                    });
-                    trackPlausibleEvent("ml_form_contact_renseigne", undefined, { reussi: true });
-                  }}
-                />
+              <CarteRadio
+                name="contactReussi"
+                checked={contactReussi === true}
+                onChange={() => {
+                  formik.setValues({
+                    ...formik.values,
+                    contactReussi: true,
+                    situationNonContact: null,
+                    situationJeune: null,
+                    commentaire: "",
+                  });
+                  trackPlausibleEvent("ml_form_contact_renseigne", undefined, { reussi: true });
+                }}
+              >
                 Oui
-              </label>
-              <label className={`${styles.radioCard} ${contactReussi === false ? styles.radioCardSelected : ""}`}>
-                <input
-                  type="radio"
-                  name="contactReussi"
-                  className={styles.radioInput}
-                  checked={contactReussi === false}
-                  onChange={() => {
-                    formik.setValues({
-                      ...formik.values,
-                      contactReussi: false,
-                      rdvPris: null,
-                      situationNon: null,
-                      situationJeune: null,
-                      commentaire: "",
-                    });
-                    trackPlausibleEvent("ml_form_contact_renseigne", undefined, { reussi: false });
-                  }}
-                />
+              </CarteRadio>
+              <CarteRadio
+                name="contactReussi"
+                checked={contactReussi === false}
+                onChange={() => {
+                  formik.setValues({
+                    ...formik.values,
+                    contactReussi: false,
+                    rdvPris: null,
+                    situationNon: null,
+                    situationJeune: null,
+                    commentaire: "",
+                  });
+                  trackPlausibleEvent("ml_form_contact_renseigne", undefined, { reussi: false });
+                }}
+              >
                 Non
-              </label>
+              </CarteRadio>
             </div>
           </fieldset>
 
@@ -420,53 +516,7 @@ export function MlSuiviDossierColumn({ effectif }: MlSuiviDossierColumnProps) {
           )}
 
           {contactReussi === false && effectif.nouveau_contrat && (
-            <>
-              <hr className={styles.dossierFormSeparator} />
-
-              <p className={`${styles.dossierFormLegend} ${styles.dossierFormLegendBold}`}>
-                Que souhaitez-vous faire ?<span className={styles.required}> *</span>
-              </p>
-
-              <div className={styles.radioCardGroupVertical}>
-                <label
-                  className={`${styles.radioCard} ${formik.values.actionRecontact === "garder_liste" ? styles.radioCardSelected : ""}`}
-                >
-                  <input
-                    type="radio"
-                    name="actionRecontact"
-                    className={styles.radioInput}
-                    checked={formik.values.actionRecontact === "garder_liste"}
-                    onChange={() => formik.setFieldValue("actionRecontact", "garder_liste")}
-                  />
-                  <div>
-                    <span>
-                      <span aria-hidden="true">🔄</span> Garder le jeune dans ma liste &quot;À recontacter&quot;
-                    </span>
-                  </div>
-                </label>
-
-                <label
-                  className={`${styles.radioCard} ${formik.values.actionRecontact === "marquer_traite" ? styles.radioCardSelected : ""}`}
-                >
-                  <input
-                    type="radio"
-                    name="actionRecontact"
-                    className={styles.radioInput}
-                    checked={formik.values.actionRecontact === "marquer_traite"}
-                    onChange={() => {
-                      formik.setFieldValue("actionRecontact", "marquer_traite");
-                      trackPlausibleEvent("ml_form_marquer_traite");
-                    }}
-                  />
-                  <div>
-                    <span>
-                      <span aria-hidden="true">✅</span> Marquer le dossier du jeune comme &quot;Traité&quot;
-                    </span>
-                    <span className={styles.recommendedLabel}>• Recommandé</span>
-                  </div>
-                </label>
-              </div>
-            </>
+            <ChoixActionRecontact valeur={formik.values.actionRecontact} onChoisir={choisirActionRecontact} />
           )}
 
           {contactReussi === false && !showRecontacterForm && !effectif.nouveau_contrat && (
@@ -479,26 +529,21 @@ export function MlSuiviDossierColumn({ effectif }: MlSuiviDossierColumnProps) {
               </p>
 
               <div className={styles.radioCardGroupVertical}>
-                <label
-                  className={`${styles.radioCard} ${formik.values.situationNonContact === "tentative_relancer" ? styles.radioCardSelected : ""}`}
+                <CarteRadio
+                  name="situationNonContact"
+                  checked={formik.values.situationNonContact === "tentative_relancer"}
+                  onChange={() => {
+                    formik.setValues({
+                      ...formik.values,
+                      situationNonContact: "tentative_relancer",
+                      situationJeune: null,
+                      commentaire: "",
+                    });
+                    trackPlausibleEvent("ml_form_contact_non_situation", undefined, { motif: "tentative_relancer" });
+                  }}
                 >
-                  <input
-                    type="radio"
-                    name="situationNonContact"
-                    className={styles.radioInput}
-                    checked={formik.values.situationNonContact === "tentative_relancer"}
-                    onChange={() => {
-                      formik.setValues({
-                        ...formik.values,
-                        situationNonContact: "tentative_relancer",
-                        situationJeune: null,
-                        commentaire: "",
-                      });
-                      trackPlausibleEvent("ml_form_contact_non_situation", undefined, { motif: "tentative_relancer" });
-                    }}
-                  />
                   <span aria-hidden="true">🔄</span> À recontacter plus tard
-                </label>
+                </CarteRadio>
 
                 {formik.values.situationNonContact === "tentative_relancer" && !tentativeCalloutDismissed && (
                   <div className={styles.tentativeCallout}>
@@ -528,28 +573,23 @@ export function MlSuiviDossierColumn({ effectif }: MlSuiviDossierColumnProps) {
                   </div>
                 )}
 
-                <label
-                  className={`${styles.radioCard} ${formik.values.situationNonContact === "mauvaises_coordonnees" ? styles.radioCardSelected : ""}`}
+                <CarteRadio
+                  name="situationNonContact"
+                  checked={formik.values.situationNonContact === "mauvaises_coordonnees"}
+                  onChange={() => {
+                    formik.setValues({
+                      ...formik.values,
+                      situationNonContact: "mauvaises_coordonnees",
+                      situationJeune: null,
+                      commentaire: "",
+                    });
+                    trackPlausibleEvent("ml_form_contact_non_situation", undefined, {
+                      motif: "mauvaises_coordonnees",
+                    });
+                  }}
                 >
-                  <input
-                    type="radio"
-                    name="situationNonContact"
-                    className={styles.radioInput}
-                    checked={formik.values.situationNonContact === "mauvaises_coordonnees"}
-                    onChange={() => {
-                      formik.setValues({
-                        ...formik.values,
-                        situationNonContact: "mauvaises_coordonnees",
-                        situationJeune: null,
-                        commentaire: "",
-                      });
-                      trackPlausibleEvent("ml_form_contact_non_situation", undefined, {
-                        motif: "mauvaises_coordonnees",
-                      });
-                    }}
-                  />
                   <span aria-hidden="true">❌</span> Mauvaises coordonnées / Injoignable
-                </label>
+                </CarteRadio>
               </div>
             </>
           )}
@@ -565,65 +605,29 @@ export function MlSuiviDossierColumn({ effectif }: MlSuiviDossierColumnProps) {
               </p>
 
               <div className={styles.radioCardGroupVertical}>
-                <label
-                  className={`${styles.radioCard} ${formik.values.problemeRecontact === "mauvaises_coordonnees" ? styles.radioCardSelected : ""}`}
+                <CarteRadio
+                  name="problemeRecontact"
+                  checked={formik.values.problemeRecontact === "mauvaises_coordonnees"}
+                  onChange={() => choisirProblemeRecontact("mauvaises_coordonnees")}
                 >
-                  <input
-                    type="radio"
-                    name="problemeRecontact"
-                    className={styles.radioInput}
-                    checked={formik.values.problemeRecontact === "mauvaises_coordonnees"}
-                    onChange={() => {
-                      formik.setValues({
-                        ...formik.values,
-                        problemeRecontact: "mauvaises_coordonnees",
-                        actionRecontact: null,
-                        commentaire: "",
-                      });
-                    }}
-                  />
                   <span aria-hidden="true">❌</span> Mauvaises coordonnées
-                </label>
+                </CarteRadio>
 
-                <label
-                  className={`${styles.radioCard} ${formik.values.problemeRecontact === "ne_souhaite_pas" ? styles.radioCardSelected : ""}`}
+                <CarteRadio
+                  name="problemeRecontact"
+                  checked={formik.values.problemeRecontact === "ne_souhaite_pas"}
+                  onChange={() => choisirProblemeRecontact("ne_souhaite_pas")}
                 >
-                  <input
-                    type="radio"
-                    name="problemeRecontact"
-                    className={styles.radioInput}
-                    checked={formik.values.problemeRecontact === "ne_souhaite_pas"}
-                    onChange={() => {
-                      formik.setValues({
-                        ...formik.values,
-                        problemeRecontact: "ne_souhaite_pas",
-                        actionRecontact: null,
-                        commentaire: "",
-                      });
-                    }}
-                  />
                   <span aria-hidden="true">❌</span> Le jeune ne souhaite pas répondre
-                </label>
+                </CarteRadio>
 
-                <label
-                  className={`${styles.radioCard} ${formik.values.problemeRecontact === "autre" ? styles.radioCardSelected : ""}`}
+                <CarteRadio
+                  name="problemeRecontact"
+                  checked={formik.values.problemeRecontact === "autre"}
+                  onChange={() => choisirProblemeRecontact("autre")}
                 >
-                  <input
-                    type="radio"
-                    name="problemeRecontact"
-                    className={styles.radioInput}
-                    checked={formik.values.problemeRecontact === "autre"}
-                    onChange={() => {
-                      formik.setValues({
-                        ...formik.values,
-                        problemeRecontact: "autre",
-                        actionRecontact: null,
-                        commentaire: "",
-                      });
-                    }}
-                  />
                   Autre (précisions obligatoires)
-                </label>
+                </CarteRadio>
               </div>
 
               {formik.values.problemeRecontact === "autre" && (
@@ -642,53 +646,7 @@ export function MlSuiviDossierColumn({ effectif }: MlSuiviDossierColumnProps) {
               )}
 
               {formik.values.problemeRecontact !== null && (
-                <>
-                  <hr className={styles.dossierFormSeparator} />
-
-                  <p className={`${styles.dossierFormLegend} ${styles.dossierFormLegendBold}`}>
-                    Que souhaitez-vous faire ?<span className={styles.required}> *</span>
-                  </p>
-
-                  <div className={styles.radioCardGroupVertical}>
-                    <label
-                      className={`${styles.radioCard} ${formik.values.actionRecontact === "garder_liste" ? styles.radioCardSelected : ""}`}
-                    >
-                      <input
-                        type="radio"
-                        name="actionRecontact"
-                        className={styles.radioInput}
-                        checked={formik.values.actionRecontact === "garder_liste"}
-                        onChange={() => formik.setFieldValue("actionRecontact", "garder_liste")}
-                      />
-                      <div>
-                        <span>
-                          <span aria-hidden="true">🔄</span> Garder le jeune dans ma liste &quot;À recontacter&quot;
-                        </span>
-                      </div>
-                    </label>
-
-                    <label
-                      className={`${styles.radioCard} ${formik.values.actionRecontact === "marquer_traite" ? styles.radioCardSelected : ""}`}
-                    >
-                      <input
-                        type="radio"
-                        name="actionRecontact"
-                        className={styles.radioInput}
-                        checked={formik.values.actionRecontact === "marquer_traite"}
-                        onChange={() => {
-                          formik.setFieldValue("actionRecontact", "marquer_traite");
-                          trackPlausibleEvent("ml_form_marquer_traite");
-                        }}
-                      />
-                      <div>
-                        <span>
-                          <span aria-hidden="true">✅</span> Marquer le dossier du jeune comme &quot;Traité&quot;
-                        </span>
-                        <span className={styles.recommendedLabel}>• Recommandé</span>
-                      </div>
-                    </label>
-                  </div>
-                </>
+                <ChoixActionRecontact valeur={formik.values.actionRecontact} onChoisir={choisirActionRecontact} />
               )}
             </>
           )}
@@ -758,36 +716,26 @@ export function MlSuiviDossierColumn({ effectif }: MlSuiviDossierColumnProps) {
               </p>
 
               <div className={styles.radioCardGroup}>
-                <label
-                  className={`${styles.radioCard} ${formik.values.rdvPris === true ? styles.radioCardSelected : ""}`}
+                <CarteRadio
+                  name="rdvPris"
+                  checked={formik.values.rdvPris === true}
+                  onChange={() => {
+                    formik.setFieldValue("rdvPris", true);
+                    trackPlausibleEvent("ml_form_rdv_pris");
+                  }}
                 >
-                  <input
-                    type="radio"
-                    name="rdvPris"
-                    className={styles.radioInput}
-                    checked={formik.values.rdvPris === true}
-                    onChange={() => {
-                      formik.setFieldValue("rdvPris", true);
-                      trackPlausibleEvent("ml_form_rdv_pris");
-                    }}
-                  />
                   Oui
-                </label>
-                <label
-                  className={`${styles.radioCard} ${formik.values.rdvPris === false ? styles.radioCardSelected : ""}`}
+                </CarteRadio>
+                <CarteRadio
+                  name="rdvPris"
+                  checked={formik.values.rdvPris === false}
+                  onChange={() => {
+                    formik.setFieldValue("rdvPris", false);
+                    trackPlausibleEvent("ml_form_rdv_non_pris");
+                  }}
                 >
-                  <input
-                    type="radio"
-                    name="rdvPris"
-                    className={styles.radioInput}
-                    checked={formik.values.rdvPris === false}
-                    onChange={() => {
-                      formik.setFieldValue("rdvPris", false);
-                      trackPlausibleEvent("ml_form_rdv_non_pris");
-                    }}
-                  />
                   Non
-                </label>
+                </CarteRadio>
               </div>
             </>
           )}
@@ -821,20 +769,18 @@ export function MlSuiviDossierColumn({ effectif }: MlSuiviDossierColumnProps) {
                   { value: "ne_veut_pas", emoji: "❌", label: "Ne veut pas être accompagné", danger: true },
                   { value: "autre", label: "Autre chose ?", hint: "Un déménagement ?" },
                 ].map((option) => (
-                  <label key={option.value} className={styles.radioListItem}>
-                    <input
-                      type="radio"
-                      name="situationNon"
-                      className={styles.radioInput}
-                      checked={formik.values.situationNon === option.value}
-                      onChange={() => {
-                        formik.setFieldValue("situationNon", option.value);
-                        trackPlausibleEvent("ml_form_situation_selectionnee", undefined, { situation: option.value });
-                        if (option.value === "ne_veut_pas") {
-                          trackPlausibleEvent("ml_form_situation_no_accompagnement");
-                        }
-                      }}
-                    />
+                  <LigneRadio
+                    key={option.value}
+                    name="situationNon"
+                    checked={formik.values.situationNon === option.value}
+                    onChange={() => {
+                      formik.setFieldValue("situationNon", option.value);
+                      trackPlausibleEvent("ml_form_situation_selectionnee", undefined, { situation: option.value });
+                      if (option.value === "ne_veut_pas") {
+                        trackPlausibleEvent("ml_form_situation_no_accompagnement");
+                      }
+                    }}
+                  >
                     <div>
                       <span
                         className={`${styles.radioListLabel} ${"danger" in option && option.danger ? styles.radioListLabelDanger : ""}`}
@@ -844,7 +790,7 @@ export function MlSuiviDossierColumn({ effectif }: MlSuiviDossierColumnProps) {
                       </span>
                       {option.hint && <span className={styles.radioListHint}>{option.hint}</span>}
                     </div>
-                  </label>
+                  </LigneRadio>
                 ))}
               </div>
             </>
@@ -864,57 +810,22 @@ export function MlSuiviDossierColumn({ effectif }: MlSuiviDossierColumnProps) {
               </p>
 
               <div className={styles.radioListGroup}>
-                <label className={styles.radioListItem}>
-                  <input
-                    type="radio"
+                {CONNAISSANCES_JEUNE.map((option) => (
+                  <LigneRadio
+                    key={option.value}
                     name="situationJeune"
-                    className={styles.radioInput}
-                    checked={formik.values.situationJeune === "accompagne"}
+                    checked={formik.values.situationJeune === option.value}
                     onChange={() => {
-                      formik.setFieldValue("situationJeune", "accompagne");
-                      trackPlausibleEvent("ml_form_connaissance_jeune", undefined, { connaissance: "accompagne" });
+                      formik.setFieldValue("situationJeune", option.value);
+                      trackPlausibleEvent("ml_form_connaissance_jeune", undefined, { connaissance: option.value });
                     }}
-                  />
-                  <div>
-                    <span className={styles.radioListLabel}>Connu et déjà accompagné activement</span>
-                    <span className={styles.radioListHint}>Déjà en PACEA, CEJ ou suivi régulier</span>
-                  </div>
-                </label>
-
-                <label className={styles.radioListItem}>
-                  <input
-                    type="radio"
-                    name="situationJeune"
-                    className={styles.radioInput}
-                    checked={formik.values.situationJeune === "connu"}
-                    onChange={() => {
-                      formik.setFieldValue("situationJeune", "connu");
-                      trackPlausibleEvent("ml_form_connaissance_jeune", undefined, { connaissance: "connu" });
-                    }}
-                  />
-                  <div>
-                    <span className={styles.radioListLabel}>Connu mais il n&apos;était pas en accompagnement</span>
-                    <span className={styles.radioListHint}>
-                      Dans les listes RIO, décrocheurs, ou jeune qui n&apos;a pas été vu depuis 6 mois
-                    </span>
-                  </div>
-                </label>
-
-                <label className={styles.radioListItem}>
-                  <input
-                    type="radio"
-                    name="situationJeune"
-                    className={styles.radioInput}
-                    checked={formik.values.situationJeune === "inconnu"}
-                    onChange={() => {
-                      formik.setFieldValue("situationJeune", "inconnu");
-                      trackPlausibleEvent("ml_form_connaissance_jeune", undefined, { connaissance: "inconnu" });
-                    }}
-                  />
-                  <div>
-                    <span className={styles.radioListLabel}>Non connu de la Mission Locale</span>
-                  </div>
-                </label>
+                  >
+                    <div>
+                      <span className={styles.radioListLabel}>{option.label}</span>
+                      {option.hint && <span className={styles.radioListHint}>{option.hint}</span>}
+                    </div>
+                  </LigneRadio>
+                ))}
               </div>
             </>
           )}

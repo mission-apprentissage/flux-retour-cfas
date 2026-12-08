@@ -1,7 +1,7 @@
 import * as Boom from "@hapi/boom";
 import { zSiret, zUai } from "api-alternance-sdk/internal";
 import { ObjectId } from "mongodb";
-import { ERREURS_TELEVERSEMENT, TELEVERSEMENT_MAX_ETABLISSEMENTS } from "shared/constants";
+import { ERREURS_TELEVERSEMENT, SIRET_REGEX, TELEVERSEMENT_MAX_ETABLISSEMENTS } from "shared/constants";
 import { IOrganisme } from "shared/models/data/organismes.model";
 import { extensions } from "shared/models/parts/zodPrimitives";
 
@@ -40,7 +40,7 @@ async function construirePerimetre(source: IOrganisme): Promise<Perimetre> {
   const formateurs = await organismesDb()
     .find({ _id: { $in: formateursIds } }, { projection: { siret: 1 } })
     .toArray();
-  const siren = source.siret && /^\d{14}$/.test(source.siret) ? source.siret.slice(0, 9) : null;
+  const siren = source.siret && SIRET_REGEX.test(source.siret) ? source.siret.slice(0, 9) : null;
   const memeSiren = siren
     ? await organismesDb()
         .find({ siret: { $regex: `^${siren}` } }, { projection: { _id: 1 } })

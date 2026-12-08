@@ -1,7 +1,8 @@
 "use client";
 
-import { format } from "date-fns/format";
 import { REGIONS_BY_CODE } from "shared/constants/territoires";
+
+import { formatDate } from "@/app/_utils/date.utils";
 
 import commonStyles from "./tables/common.module.css";
 import styles from "./tables/TraitementTable.module.css";
@@ -57,11 +58,6 @@ export function safeHttpUrl(url: string | null | undefined): string | null {
   }
 }
 
-export function formatDateCourte(dateString: string | null): string | null {
-  if (!dateString) return null;
-  return format(new Date(dateString), "dd/MM/yyyy");
-}
-
 export function formatDelta(delta: number) {
   if (delta === 0) return <span className={commonStyles.deltaZero}>=</span>;
   if (delta > 0) return <span className={commonStyles.deltaPositive}>+{delta}</span>;
@@ -83,5 +79,5 @@ export function formatDerniereActivite(date: Date | string | null): string {
   const ecart = Math.round((debutDuJour(new Date()) - debutDuJour(jour)) / 86_400_000);
   if (ecart <= 0) return "aujourd'hui";
   if (ecart === 1) return "hier";
-  return `le ${format(jour, "dd/MM/yyyy")}`;
+  return `le ${formatDate(jour)}`;
 }

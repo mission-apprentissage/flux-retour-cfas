@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { CFA_INVITATION_STATUT, ICfaToInvite } from "shared/models/routes/mission-locale/missionLocale.api";
 
-import { useMUIToaster } from "@/app/_components/MUIToaster";
+import { useAlerteEphemere } from "@/app/_components/AlerteEphemere";
 import { useCfaInvitations, useInviteCfa } from "@/app/_components/ruptures/mission-locale/invitations/hooks";
 import { SuspenseWrapper } from "@/app/_components/suspense/SuspenseWrapper";
 
@@ -25,7 +25,7 @@ function InviterCfaContenu({ onInvite }: { onInvite: (cfa: ICfaToInvite) => void
 
 export default function InviterCfaClient() {
   const inviteCfa = useInviteCfa();
-  const { toastSuccess } = useMUIToaster();
+  const { toastSuccess } = useAlerteEphemere();
   const [selectedCfa, setSelectedCfa] = useState<ICfaToInvite | null>(null);
 
   const handleInvite = (cfa: ICfaToInvite) => {

@@ -25,6 +25,7 @@ import { PageHeader } from "@/app/_components/page-header/PageHeader";
 import { TableSkeleton } from "@/app/_components/suspense/LoadingSkeletons";
 import { DataTable } from "@/app/_components/table/DataTable";
 import { usePlausibleAppTracking } from "@/app/_hooks/plausible";
+import { formatDate } from "@/app/_utils/date.utils";
 import { conserverParamsHote } from "@/app/_utils/params-conserves.utils";
 import { _get } from "@/common/httpClient";
 import { Organisme } from "@/common/internal/Organisme";
@@ -99,7 +100,7 @@ function StatutCell({ effectif }: { effectif: OrganismeEffectif }) {
   return (
     <>
       {getStatut(current.valeur)}
-      <span className={styles.cellSub}>depuis le {new Date(current.date).toLocaleDateString("fr-FR")}</span>
+      <span className={styles.cellSub}>depuis le {formatDate(current.date)}</span>
     </>
   );
 }

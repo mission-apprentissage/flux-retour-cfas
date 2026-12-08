@@ -4,10 +4,11 @@ import { Badge } from "@codegouvfr/react-dsfr/Badge";
 import { useSearchParams } from "next/navigation";
 import { useEffect } from "react";
 
+import { formatDate } from "@/app/_utils/date.utils";
+
 import { useCfaFiche, type ICfaFicheResponse } from "../hooks/useStatsQueries";
 import { StatsErrorHandler } from "../ui/StatsErrorHandler";
 import { StatsTabs, type StatsTab } from "../ui/StatsTabs";
-import { formatDateCourte } from "../utils";
 
 import { AlertesActivite } from "./AlertesActivite";
 import styles from "./FicheDetailView.module.css";
@@ -99,9 +100,7 @@ function cfaStatuts(data: ICfaFicheResponse) {
   }
   statuts.push(
     <span key="connexion">
-      {data.derniere_activite_at
-        ? `Dernière activité le ${formatDateCourte(data.derniere_activite_at)}`
-        : "Aucune activité"}
+      {data.derniere_activite_at ? `Dernière activité le ${formatDate(data.derniere_activite_at)}` : "Aucune activité"}
     </span>
   );
   return statuts;

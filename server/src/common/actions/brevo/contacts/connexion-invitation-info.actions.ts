@@ -1,3 +1,5 @@
+import { escapeRegex } from "shared/utils";
+
 import { missionLocaleVisibilityAggregationByOrganisme } from "@/common/actions/mission-locale/mission-locale.actions";
 import { missionLocaleEffectifsDb, usersMigrationDb } from "@/common/model/collections";
 
@@ -54,7 +56,7 @@ export const getConnexionInvitationInfoByEmail = async (email: string): Promise<
   // Match case-insensitive ancré, aligné sur la convention du projet
   // (cf. account.actions.ts / users.routes.ts) pour gérer les emails users
   // historiques en mixed-case sans migration.
-  const emailEsc = email.trim().replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  const emailEsc = escapeRegex(email.trim());
   const userResult = (await usersMigrationDb()
     .aggregate([
       { $match: { email: { $regex: `^${emailEsc}$`, $options: "i" } } },

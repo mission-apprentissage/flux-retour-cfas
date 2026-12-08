@@ -44,6 +44,63 @@ const CONTACTS_CARIF_OREF = (
   </DownloadFileLink>
 );
 
+const UAI_NON_DETERMINEE = (
+  <p>
+    Si l&apos;UAI est répertoriée comme « Non déterminée » alors que l’organisme en possède une, il doit la communiquer
+    en écrivant à{" "}
+    <ExternalLink href="mailto:referentiel-uai-siret@onisep.fr">referentiel-uai-siret@onisep.fr</ExternalLink> avec la
+    fiche descriptive UAI, pour mise à jour. L&apos;absence de ce numéro bloque l&apos;enregistrement des contrats
+    d&apos;apprentissage.
+  </p>
+);
+
+const NATURE_INCONNUE = (
+  <p>
+    Si un organisme a pour nature « Inconnue », cela signifie que l’offre de formation en apprentissage n&apos;est pas
+    collectée ou mal référencée par le Carif-Oref. L’organisme doit s’adresser auprès de son{" "}
+    <ExternalLink href="https://www.intercariforef.org/referencer-son-offre-de-formation">
+      Carif-Oref régional
+    </ExternalLink>{" "}
+    pour référencer ses offres et obtenir un ID formation, que l’on retrouve notamment dans le{" "}
+    <ExternalLink href="https://catalogue-apprentissage.intercariforef.org/">
+      Catalogue des offres de formations en apprentissage
+    </ExternalLink>
+    . Veuillez noter que la modification de la nature d’un organisme impacte ses relations avec les autres organismes.
+  </p>
+);
+
+const SIRET_FERME = (
+  <>
+    <p>
+      Cette information est tirée de la base INSEE. Un établissement est affiché &quot;Fermé&quot; suite à une cessation
+      d&apos;activité ou un déménagement. Si un changement d&apos;adresse a été déclaré (via{" "}
+      <ExternalLink href="https://procedures.inpi.fr/?/">Guichet unique des entreprises</ExternalLink>), un nouveau
+      Siret a été délivré par l’INSEE. L&apos;ancien Siret est alors fermé.
+    </p>
+    <p>
+      Pour garantir la mise à jour correcte des informations administratives et légales, il faut signaler le nouveau
+      Siret :
+    </p>
+    <ul>
+      <li>au Carif-Oref régional,</li>
+      <li>à la DREETS (Direction Régionale de l&apos;Économie, de l&apos;Emploi, du Travail et des Solidarités),</li>
+      <li>au Rectorat de votre Académie (voir les contacts dans l&apos;onglet dédié à l&apos;UAI),</li>
+      <li>à l&apos;OPCO (Opérateur de Compétences) concerné(s),</li>
+      <li>
+        au contact national ou régional, si le CFA appartient à un réseau (ex : Chambre de Commerce et d&apos;Industrie
+        (CCI), Chambre de Métiers et de l&apos;Artisanat (CMA), MFR, etc.),
+      </li>
+      <li>
+        et le mettre à jour sur{" "}
+        <ExternalLink href="https://mesdemarches.emploi.gouv.fr/identification/login?TARGET=https://www.monactiviteformation.emploi.gouv.fr/mon-activite-formation/">
+          Mon Activité Formation
+        </ExternalLink>
+        .
+      </li>
+    </ul>
+  </>
+);
+
 function FaqOrganismeFormation() {
   return (
     <div className="fr-accordions-group">
@@ -233,13 +290,7 @@ function FaqTeteDeReseau() {
           public ou privé). Il est utilisé pour les identifier dans différentes bases de données et systèmes
           administratifs. L’UAI s’obtient auprès des services du rectorat de l’académie où se situe le CFA.
         </p>
-        <p>
-          Si l&apos;UAI est répertoriée comme « Non déterminée » alors que l’organisme en possède une, il doit la
-          communiquer en écrivant à{" "}
-          <ExternalLink href="mailto:referentiel-uai-siret@onisep.fr">referentiel-uai-siret@onisep.fr</ExternalLink>{" "}
-          avec la fiche descriptive UAI, pour mise à jour. L&apos;absence de ce numéro bloque l&apos;enregistrement des
-          contrats d&apos;apprentissage.
-        </p>
+        {UAI_NON_DETERMINEE}
         <p>
           Si l’UAI est répertoriée comme « Non déterminée » alors que l’organisme en possède un, il doit la communiquer
           en écrivant à referentiel-uai-siret@onisep.fr avec la fiche UAI, pour mise à jour. L&apos;absence de ce numéro
@@ -253,53 +304,13 @@ function FaqTeteDeReseau() {
       </Accordion>
 
       <Accordion label="Si des établissements ont une nature 'inconnue', que cela signifie-t-il et que faire ?">
-        <p>
-          Si un organisme a pour nature « Inconnue », cela signifie que l’offre de formation en apprentissage n&apos;est
-          pas collectée ou mal référencée par le Carif-Oref. L’organisme doit s’adresser auprès de son{" "}
-          <ExternalLink href="https://www.intercariforef.org/referencer-son-offre-de-formation">
-            Carif-Oref régional
-          </ExternalLink>{" "}
-          pour référencer ses offres et obtenir un ID formation, que l’on retrouve notamment dans le{" "}
-          <ExternalLink href="https://catalogue-apprentissage.intercariforef.org/">
-            Catalogue des offres de formations en apprentissage
-          </ExternalLink>
-          . Veuillez noter que la modification de la nature d’un organisme impacte ses relations avec les autres
-          organismes.
-        </p>
+        {NATURE_INCONNUE}
         <p>En cas de questions, contactez votre Carif-Oref régional ou connectez-vous à votre espace.</p>
         {CONTACTS_CARIF_OREF}
       </Accordion>
 
       <Accordion label="Si des établissements ont un Siret 'fermé', que cela signifie-t-il et que faire ?">
-        <p>
-          Cette information est tirée de la base INSEE. Un établissement est affiché &quot;Fermé&quot; suite à une
-          cessation d&apos;activité ou un déménagement. Si un changement d&apos;adresse a été déclaré (via{" "}
-          <ExternalLink href="https://procedures.inpi.fr/?/">Guichet unique des entreprises</ExternalLink>), un nouveau
-          Siret a été délivré par l’INSEE. L&apos;ancien Siret est alors fermé.
-        </p>
-        <p>
-          Pour garantir la mise à jour correcte des informations administratives et légales, il faut signaler le nouveau
-          Siret :
-        </p>
-        <ul>
-          <li>au Carif-Oref régional,</li>
-          <li>
-            à la DREETS (Direction Régionale de l&apos;Économie, de l&apos;Emploi, du Travail et des Solidarités),
-          </li>
-          <li>au Rectorat de votre Académie (voir les contacts dans l&apos;onglet dédié à l&apos;UAI),</li>
-          <li>à l&apos;OPCO (Opérateur de Compétences) concerné(s),</li>
-          <li>
-            au contact national ou régional, si le CFA appartient à un réseau (ex : Chambre de Commerce et
-            d&apos;Industrie (CCI), Chambre de Métiers et de l&apos;Artisanat (CMA), MFR, etc.),
-          </li>
-          <li>
-            et le mettre à jour sur{" "}
-            <ExternalLink href="https://mesdemarches.emploi.gouv.fr/identification/login?TARGET=https://www.monactiviteformation.emploi.gouv.fr/mon-activite-formation/">
-              Mon Activité Formation
-            </ExternalLink>
-            .
-          </li>
-        </ul>
+        {SIRET_FERME}
       </Accordion>
     </div>
   );
@@ -327,13 +338,7 @@ function FaqTerritoire() {
       </Accordion>
 
       <Accordion label="Si des établissements ont une UAI 'non déterminée'. Que cela signifie-t-il et que faire ?">
-        <p>
-          Si l&apos;UAI est répertoriée comme « Non déterminée » alors que l’organisme en possède une, il doit la
-          communiquer en écrivant à{" "}
-          <ExternalLink href="mailto:referentiel-uai-siret@onisep.fr">referentiel-uai-siret@onisep.fr</ExternalLink>{" "}
-          avec la fiche descriptive UAI, pour mise à jour. L&apos;absence de ce numéro bloque l&apos;enregistrement des
-          contrats d&apos;apprentissage.
-        </p>
+        {UAI_NON_DETERMINEE}
         <div className="fr-highlight fr-my-2w">
           <p>
             <b>Démarche :</b> Téléchargez la liste et contactez les CFA concernés pour les encourager à transmettre leur
@@ -343,19 +348,7 @@ function FaqTerritoire() {
       </Accordion>
 
       <Accordion label="Si des établissements ont une nature 'inconnue', que cela signifie-t-il et que faire ?">
-        <p>
-          Si un organisme a pour nature « Inconnue », cela signifie que l’offre de formation en apprentissage n&apos;est
-          pas collectée ou mal référencée par le Carif-Oref. L’organisme doit s’adresser auprès de son{" "}
-          <ExternalLink href="https://www.intercariforef.org/referencer-son-offre-de-formation">
-            Carif-Oref régional
-          </ExternalLink>{" "}
-          pour référencer ses offres et obtenir un ID formation, que l’on retrouve notamment dans le{" "}
-          <ExternalLink href="https://catalogue-apprentissage.intercariforef.org/">
-            Catalogue des offres de formations en apprentissage
-          </ExternalLink>
-          . Veuillez noter que la modification de la nature d’un organisme impacte ses relations avec les autres
-          organismes.
-        </p>
+        {NATURE_INCONNUE}
         <div className="fr-highlight fr-my-2w">
           <p>
             <b>Démarche :</b> Téléchargez la liste et contactez les CFA concernés pour les encourager à déclarer (ou
@@ -365,35 +358,7 @@ function FaqTerritoire() {
       </Accordion>
 
       <Accordion label="Si des établissements ont un Siret 'fermé', que cela signifie-t-il et que faire ?">
-        <p>
-          Cette information est tirée de la base INSEE. Un établissement est affiché &quot;Fermé&quot; suite à une
-          cessation d&apos;activité ou un déménagement. Si un changement d&apos;adresse a été déclaré (via{" "}
-          <ExternalLink href="https://procedures.inpi.fr/?/">Guichet unique des entreprises</ExternalLink>), un nouveau
-          Siret a été délivré par l’INSEE. L&apos;ancien Siret est alors fermé.
-        </p>
-        <p>
-          Pour garantir la mise à jour correcte des informations administratives et légales, il faut signaler le nouveau
-          Siret :
-        </p>
-        <ul>
-          <li>au Carif-Oref régional,</li>
-          <li>
-            à la DREETS (Direction Régionale de l&apos;Économie, de l&apos;Emploi, du Travail et des Solidarités),
-          </li>
-          <li>au Rectorat de votre Académie (voir les contacts dans l&apos;onglet dédié à l&apos;UAI),</li>
-          <li>à l&apos;OPCO (Opérateur de Compétences) concerné(s),</li>
-          <li>
-            au contact national ou régional, si le CFA appartient à un réseau (ex : Chambre de Commerce et
-            d&apos;Industrie (CCI), Chambre de Métiers et de l&apos;Artisanat (CMA), MFR, etc.),
-          </li>
-          <li>
-            et le mettre à jour sur{" "}
-            <ExternalLink href="https://mesdemarches.emploi.gouv.fr/identification/login?TARGET=https://www.monactiviteformation.emploi.gouv.fr/mon-activite-formation/">
-              Mon Activité Formation
-            </ExternalLink>
-            .
-          </li>
-        </ul>
+        {SIRET_FERME}
         <div className="fr-highlight fr-my-2w">
           <p>
             <b>Démarche :</b> Téléchargez la liste et contactez les CFA concernés pour leur demander de mettre à jour

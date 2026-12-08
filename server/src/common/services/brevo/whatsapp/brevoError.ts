@@ -1,4 +1,5 @@
 import axios from "axios";
+import { escapeRegex } from "shared/utils";
 
 import { captureTiered } from "@/common/services/sentry/alertContract";
 import { getErrorMessage } from "@/common/utils/errorUtils";
@@ -50,8 +51,6 @@ export function resetBrevoErrorReports(): void {
 /** Les noms de champs (`TBA_EFFECTIF_PRENOM_WHATSAPP`, `templateId`) aident au diagnostic et ne sont pas des données. */
 const FIELD_NAME = /^(?:[A-Z0-9]+_[A-Z0-9_]+|[a-z]+[A-Z]\w*)$/;
 
-const escapeRegExp = (value: string): string => value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-
 /**
  * Le message d'erreur de Brevo peut citer une donnée que nous lui avons envoyée : prénom, numéro, e-mail.
  * On masque d'abord les valeurs que l'appelant sait avoir transmises (`sensitiveValues`), la seule protection
@@ -65,7 +64,7 @@ export function sanitizeBrevoText(text: string, sensitiveValues: readonly string
     if (trimmed.length >= MIN_SENSITIVE_VALUE_LENGTH) {
       // Mot entier seulement : « Ali » ne doit pas hacher « validation »
       sanitized = sanitized.replace(
-        new RegExp(`(?<![\\p{L}\\d])${escapeRegExp(trimmed)}(?![\\p{L}\\d])`, "giu"),
+        new RegExp(`(?<![\\p{L}\\d])${escapeRegex(trimmed)}(?![\\p{L}\\d])`, "giu"),
         "<valeur>"
       );
     }

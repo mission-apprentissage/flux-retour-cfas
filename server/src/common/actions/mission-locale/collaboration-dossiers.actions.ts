@@ -9,10 +9,10 @@ import type {
   ICollaborationDossierStructure,
   ICollaborationDossiersResponse,
 } from "shared/models/data/nationalStats.model";
+import { escapeRegex } from "shared/utils";
 
 import { addSituationDossierField, buildNameSearchConditions } from "@/common/actions/shared/rupture-pipeline.utils";
 import { missionLocaleEffectifsDb, organisationsDb, organismesDb, usersMigrationDb } from "@/common/model/collections";
-import { escapeRegex } from "@/common/utils/usersFiltersUtils";
 
 export interface CollaborationDossiersTerritoire {
   regions?: string[];

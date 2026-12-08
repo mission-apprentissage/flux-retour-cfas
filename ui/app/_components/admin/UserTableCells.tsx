@@ -1,6 +1,7 @@
 import { Badge } from "@codegouvfr/react-dsfr/Badge";
 import NavLink from "next/link";
 
+import { formatDate } from "@/app/_utils/date.utils";
 import { USER_STATUS_LABELS } from "@/common/constants/usersConstants";
 import { UserNormalized } from "@/modules/admin/users/models/users";
 
@@ -66,13 +67,9 @@ export function OrganisationCell({ user, displayName }: UserTableCellsProps) {
 export function CreatedAtCell({ user }: Pick<UserTableCellsProps, "user">) {
   return (
     <div className={styles.cell}>
-      <p className={styles.name}>
-        Créé le {user.created_at ? new Date(user.created_at).toLocaleDateString("fr-FR") : "N/A"}
-      </p>
+      <p className={styles.name}>Créé le {user.created_at ? formatDate(user.created_at) : "N/A"}</p>
       <p className={styles.caption}>
-        {user.last_connection
-          ? `Dernière connexion le ${new Date(user.last_connection).toLocaleDateString("fr-FR")}`
-          : "Jamais connecté"}
+        {user.last_connection ? `Dernière connexion le ${formatDate(user.last_connection)}` : "Jamais connecté"}
       </p>
     </div>
   );

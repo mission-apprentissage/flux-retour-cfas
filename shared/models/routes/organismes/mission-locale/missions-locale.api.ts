@@ -18,7 +18,7 @@ const zVerifiedInfoInput = zVerifiedInfo.extend({
   telephone: extensions.phone().refine((v) => !!v, { message: "Le numéro de téléphone est obligatoire" }),
 });
 
-const FREINS_MOTIFS: ACC_CONJOINT_MOTIF_ENUM[] = [
+export const FREINS_MOTIFS: ACC_CONJOINT_MOTIF_ENUM[] = [
   ACC_CONJOINT_MOTIF_ENUM.LOGEMENT,
   ACC_CONJOINT_MOTIF_ENUM.MOBILITE,
   ACC_CONJOINT_MOTIF_ENUM.SANTE,

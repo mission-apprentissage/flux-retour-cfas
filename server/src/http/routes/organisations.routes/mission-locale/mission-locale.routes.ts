@@ -15,6 +15,7 @@ import {
   effectifsParMoisFiltersMissionLocaleAPISchema,
   inviteCfaMissionLocaleApi,
 } from "shared/models/routes/mission-locale/missionLocale.api";
+import { calculerAge } from "shared/utils";
 import { z } from "zod";
 
 import {
@@ -32,12 +33,11 @@ import {
   setEffectifMissionLocaleData,
 } from "@/common/actions/mission-locale/mission-locale.actions";
 import { enregistrerActiviteOrganisation } from "@/common/actions/organisations-activite.actions";
-import { createTelechargementListeNomLog } from "@/common/actions/telechargementListeNomLogs.actions";
 import { missionLocaleEffectifsDb, organisationsDb } from "@/common/model/collections";
 import type { AuthContext } from "@/common/model/internal/AuthContext";
-import { getAgeFromDate } from "@/common/utils/miscUtils";
 import { validateFullZodObjectSchema } from "@/common/utils/validationUtils";
-import { addSheetToXlscFile, XlsxColumn } from "@/common/utils/xlsxUtils";
+import { XlsxColumn } from "@/common/utils/xlsxUtils";
+import { exporterListeNominativeXlsx } from "@/http/helpers/telechargement-liste-nominative";
 import { MissionLocaleLocals, returnResult, RouteHandler } from "@/http/middlewares/helpers";
 import { heavyLimiter } from "@/http/middlewares/rateLimit";
 
@@ -284,7 +284,7 @@ const exportEffectifMissionLocale: RouteHandler<MissionLocaleLocals> = async (re
     { name: "Date début contrat", id: "contrat_date_debut", transform: (d) => (d ? new Date(d as string) : "") },
     { name: "Date fin de contrat", id: "contrat_date_fin", transform: (d) => (d ? new Date(d as string) : "") },
     { name: "Date de naissance", id: "date_de_naissance", transform: (d) => new Date(d as string) },
-    { name: "Age", id: "date_de_naissance", transform: (d) => getAgeFromDate(d as Date) },
+    { name: "Age", id: "date_de_naissance", transform: (d) => calculerAge(d as Date) },
     { name: "RQTH", id: "rqth", transform: (d) => (d ? "OUI" : "NON") },
     { name: "Collaboration CFA", id: "collaboration_cfa", transform: (d) => (d ? "OUI" : "NON") },
     {
@@ -381,24 +381,12 @@ const exportEffectifMissionLocale: RouteHandler<MissionLocaleLocals> = async (re
     },
   ];
 
-  const templateFile = await addSheetToXlscFile("mission-locale/modele-rupturant-ml.xlsx", worksheetsInfo, columns);
-
-  res.attachment(fileName);
-  res.contentType("xlsx");
-
-  const date = new Date();
-  await Promise.all(
-    worksheetsInfo.map(async ({ logsTag, data }) => {
-      return createTelechargementListeNomLog(
-        logsTag,
-        data.map(({ _id }) => _id.toString()),
-        date,
-        req.user?._id,
-        undefined,
-        missionLocale._id
-      );
-    })
-  );
-
-  return templateFile?.xlsx.writeBuffer();
+  return exporterListeNominativeXlsx(res, {
+    modele: "mission-locale/modele-rupturant-ml.xlsx",
+    fileName,
+    worksheetsInfo,
+    columns,
+    userId: req.user?._id,
+    organisationId: missionLocale._id,
+  });
 };

@@ -4,7 +4,7 @@ import { IEffectifMissionLocale, SITUATION_ENUM } from "shared";
 
 import { useAuth } from "@/app/_context/UserContext";
 import { formatDate } from "@/app/_utils/date.utils";
-import { isCurrentUserId } from "@/app/_utils/user.utils";
+import { getUserDisplayName, isCurrentUserId } from "@/app/_utils/user.utils";
 
 import { BooleanLine } from "./BooleanLine";
 import { isContactReussi, MlLog } from "./collaboration.utils";
@@ -42,7 +42,7 @@ export function FeedbackBubble({ log, effectif, styles, variant, showCurrentUser
   // Réponse reçue par message : ce n'est pas une absence de réponse.
   const isRefusRecontact = log.situation === SITUATION_ENUM.NE_SOUHAITE_PAS_ETRE_RECONTACTE;
 
-  const creatorName = [log.created_by_user?.prenom, log.created_by_user?.nom].filter(Boolean).join(" ");
+  const creatorName = getUserDisplayName(log.created_by_user);
   const isCurrent = showCurrentUser ? isCurrentUserId(log.created_by, user?._id) : false;
   const mlName = effectif.mission_locale_organisation?.nom;
 

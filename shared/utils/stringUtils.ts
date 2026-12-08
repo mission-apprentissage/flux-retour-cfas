@@ -7,6 +7,10 @@ export function normalize(string: string | null | undefined) {
         .replace(/[\u0300-\u036f]/g, "");
 }
 
+export const escapeRegex = (value: string): string => value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+
+export const compareText = (a: string, b: string): number => a.localeCompare(b, "fr", { sensitivity: "base" });
+
 // Source: https://stackoverflow.com/a/52171480/978690
 export const cyrb53Hash = (str: string, seed = 0) => {
   let h1 = 0xdeadbeef ^ seed;

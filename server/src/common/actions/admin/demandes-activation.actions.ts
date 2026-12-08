@@ -5,7 +5,7 @@ import { format } from "date-fns";
 import escapeStringRegexp from "escape-string-regexp";
 import { addJob } from "job-processor";
 import { ObjectId } from "mongodb";
-import { NATURE_ORGANISME_DE_FORMATION } from "shared/constants";
+import { NATURE_ORGANISME_DE_FORMATION, SIRET_REGEX } from "shared/constants";
 import {
   BrancheDemandeActivation,
   estRenvoyable,
@@ -317,7 +317,7 @@ export async function evaluerDemande(
   let siretPropose: string | null = null;
   let effectifs: { effectifsErpCount?: number; effectifsDecaCount?: number } | undefined;
 
-  if (!/^\d{14}$/.test(siret)) {
+  if (!SIRET_REGEX.test(siret)) {
     motifs.add("siret_mal_forme");
   } else {
     const candidats = await organismesDb().find({ siret }, { projection: PROJECTION_ORGANISME }).toArray();

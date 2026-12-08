@@ -3,8 +3,8 @@
 import { Badge } from "@codegouvfr/react-dsfr/Badge";
 import { isBefore, subMonths } from "date-fns";
 
+import { formatDate } from "@/app/_utils/date.utils";
 import { TRANSMISSION_ORGANISME } from "@/common/constants/organismes";
-import { formatDateNumericDayMonthYear } from "@/common/utils/dateUtils";
 
 import styles from "./organismes.module.scss";
 
@@ -42,9 +42,7 @@ export function InfoTransmissionDonnees({
   modeBadge = false,
 }: InfoTransmissionDonneesProps) {
   const state = getTranmissionDonneesState(lastTransmissionDate, permissionInfoTransmissionEffectifs);
-  const maj = lastTransmissionDate
-    ? `${modeBadge ? "Dernière " : ""}MAJ : ${formatDateNumericDayMonthYear(lastTransmissionDate)}`
-    : null;
+  const maj = lastTransmissionDate ? `${modeBadge ? "Dernière " : ""}MAJ : ${formatDate(lastTransmissionDate)}` : null;
 
   switch (state) {
     case "donnees_non_disponibles":

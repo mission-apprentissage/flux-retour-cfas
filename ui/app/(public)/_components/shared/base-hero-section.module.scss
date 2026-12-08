@@ -15,6 +15,13 @@
   max-width: var(--container-sm);
 }
 
+.titleBlockCfa {
+  padding-top: 0;
+  padding-right: 1.5rem;
+  padding-bottom: 0;
+  padding-left: 1.5rem;
+}
+
 .subtitle {
   margin: 0;
   font-size: 16px;
@@ -200,6 +207,20 @@
   align-items: center;
   width: 100%;
   max-width: calc(996px + 48px);
+}
+
+.dashboardPreviewContainerCfa {
+  padding-top: 0;
+  padding-right: 1.5rem;
+  padding-bottom: 0;
+  padding-left: 1.5rem;
+  margin-top: 2.25rem;
+  margin-right: auto;
+  margin-bottom: 0;
+  margin-left: auto;
+}
+
+.dashboardPreviewContainerMissionLocale {
   padding: 0.5rem;
   margin: auto;
 }

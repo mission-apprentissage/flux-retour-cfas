@@ -1,9 +1,8 @@
-import { IOrganisationMissionLocale } from "shared/models";
-
 import { getMissionLocaleEffectifsAccConjointLast24h } from "@/common/actions/mission-locale/mission-locale-daily-recap.actions";
 import parentLogger from "@/common/logger";
-import { organisationsDb, usersMigrationDb } from "@/common/model/collections";
 import { sendEmail } from "@/common/services/mailer/mailer";
+
+import { listerMissionsLocalesActivees, listerUtilisateursConfirmes } from "./mission-locale-recap.utils";
 
 const logger = parentLogger.child({
   module: "job:send-mission-locale-daily-recap",
@@ -12,21 +11,7 @@ const logger = parentLogger.child({
 export async function sendMissionLocaleDailyRecap() {
   logger.info("Starting mission locale daily recap email job");
 
-  const missionsLocales = (await organisationsDb()
-    .find(
-      {
-        type: "MISSION_LOCALE",
-        activated_at: { $exists: true },
-      },
-      {
-        projection: {
-          _id: 1,
-          ml_id: 1,
-          nom: 1,
-        },
-      }
-    )
-    .toArray()) as IOrganisationMissionLocale[];
+  const missionsLocales = await listerMissionsLocalesActivees();
 
   logger.info({ count: missionsLocales.length }, "Found active missions locales");
 
@@ -54,21 +39,7 @@ export async function sendMissionLocaleDailyRecap() {
         continue;
       }
 
-      const users = await usersMigrationDb()
-        .find(
-          {
-            organisation_id: ml._id,
-            account_status: "CONFIRMED",
-          },
-          {
-            projection: {
-              email: 1,
-              nom: 1,
-              prenom: 1,
-            },
-          }
-        )
-        .toArray();
+      const users = await listerUtilisateursConfirmes(ml._id);
 
       if (users.length === 0) {
         logger.warn({ ml_id: ml.ml_id }, "No confirmed users found for mission locale");

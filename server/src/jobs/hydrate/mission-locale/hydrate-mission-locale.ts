@@ -1,4 +1,4 @@
-import { ObjectId } from "mongodb";
+import { Filter, ObjectId } from "mongodb";
 import { CODES_STATUT_APPRENANT } from "shared/constants";
 import { IEffectif, IOrganisationARML, IOrganisationMissionLocale } from "shared/models";
 import { IEffectifComputedStatut } from "shared/models/data/effectifs.model";
@@ -140,8 +140,39 @@ export const updateMissionLocaleSnapshotFromLastStatus = async () => {
   }
 };
 
-export const updateEffectifMissionLocaleSnapshotAtMLActivation = async (missionLocaleId: ObjectId) => {
-  const cursor = missionLocaleEffectifsDb().find({
+const rafraichirSnapshotsMissionLocale = async (filter: Filter<IMissionLocaleEffectif>) => {
+  const cursor = missionLocaleEffectifsDb().find(filter);
+
+  while (await cursor.hasNext()) {
+    const effML = await cursor.next();
+    if (!effML) {
+      continue;
+    }
+    const upToDateEffectif = (await effectifsDb()
+      .aggregate([
+        {
+          $unionWith: {
+            coll: "effectifsDECA",
+            pipeline: [{ $match: { _id: effML.effectif_id } }],
+          },
+        },
+        {
+          $match: {
+            _id: effML.effectif_id,
+          },
+        },
+      ])
+      .toArray()) as Array<IEffectif | IEffectifDECA>;
+
+    if (!upToDateEffectif || upToDateEffectif.length === 0) {
+      continue;
+    }
+    await updateOrDeleteMissionLocaleSnapshot(upToDateEffectif[0]);
+  }
+};
+
+export const updateEffectifMissionLocaleSnapshotAtMLActivation = (missionLocaleId: ObjectId) =>
+  rafraichirSnapshotsMissionLocale({
     mission_locale_id: new ObjectId(missionLocaleId),
     situation: null,
     $or: [
@@ -150,67 +181,11 @@ export const updateEffectifMissionLocaleSnapshotAtMLActivation = async (missionL
     ],
   });
 
-  while (await cursor.hasNext()) {
-    const effML = await cursor.next();
-    if (!effML) {
-      continue;
-    }
-    const upToDateEffectif = (await effectifsDb()
-      .aggregate([
-        {
-          $unionWith: {
-            coll: "effectifsDECA",
-            pipeline: [{ $match: { _id: effML.effectif_id } }],
-          },
-        },
-        {
-          $match: {
-            _id: effML.effectif_id,
-          },
-        },
-      ])
-      .toArray()) as Array<IEffectif | IEffectifDECA>;
-
-    if (!upToDateEffectif || upToDateEffectif.length === 0) {
-      continue;
-    }
-    await updateOrDeleteMissionLocaleSnapshot(upToDateEffectif[0]);
-  }
-};
-
-export const updateEffectifMissionLocaleSnapshotAtOrganismeActivation = async (organismeId: ObjectId) => {
-  const cursor = missionLocaleEffectifsDb().find({
+export const updateEffectifMissionLocaleSnapshotAtOrganismeActivation = (organismeId: ObjectId) =>
+  rafraichirSnapshotsMissionLocale({
     "effectif_snapshot.organisme_id": new ObjectId(organismeId),
     situation: { $exists: false },
   });
-
-  while (await cursor.hasNext()) {
-    const effML = await cursor.next();
-    if (!effML) {
-      continue;
-    }
-    const upToDateEffectif = (await effectifsDb()
-      .aggregate([
-        {
-          $unionWith: {
-            coll: "effectifsDECA",
-            pipeline: [{ $match: { _id: effML.effectif_id } }],
-          },
-        },
-        {
-          $match: {
-            _id: effML.effectif_id,
-          },
-        },
-      ])
-      .toArray()) as Array<IEffectif | IEffectifDECA>;
-
-    if (!upToDateEffectif || upToDateEffectif.length === 0) {
-      continue;
-    }
-    await updateOrDeleteMissionLocaleSnapshot(upToDateEffectif[0]);
-  }
-};
 
 export const hydrateMissionLocaleAdresse = async () => {
   const allMl = await apiAlternanceClient.geographie.listMissionLocales({});

@@ -2,6 +2,7 @@ import * as Boom from "@hapi/boom";
 import { format } from "date-fns";
 import { Document, ObjectId } from "mongodb";
 import { IUsersMigration } from "shared/models/data/usersMigration.model";
+import { escapeRegex } from "shared/utils";
 
 import { renvoyerInvitationAdminDemande } from "@/common/actions/admin/demandes-activation.actions";
 import { envoyerInvitationCollaborateurCfa, INVITATION_EXPIRATION_MS } from "@/common/actions/organisations.actions";
@@ -27,8 +28,6 @@ export interface ListAdminInvitationsParams {
   limit?: number;
   sort?: string;
 }
-
-const escapeRegex = (term: string) => term.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
 function parseSort(sort?: string): { field: string; order: 1 | -1 } {
   if (!sort) return { field: "created_at", order: -1 };

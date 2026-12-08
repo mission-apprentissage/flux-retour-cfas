@@ -1,11 +1,10 @@
 "use client";
 
-import { Pagination } from "@codegouvfr/react-dsfr/Pagination";
-
 import { Skeleton } from "@/app/_components/common/Skeleton";
 import type { ICfaEffectif, ICfaEffectifsResponse } from "@/common/types/cfaRuptures";
 
 import { CfaEffectifsTable } from "./CfaEffectifsTable";
+import { CfaPagination } from "./CfaPagination";
 import cardStyles from "./CfaRuptureSegment.module.css";
 import styles from "./CfaSearchResults.module.css";
 
@@ -70,21 +69,12 @@ export function CfaSearchResults({
       />
 
       {data.pagination.totalPages > 1 && (
-        <div className={cardStyles.paginationContainer}>
-          <Pagination
-            key={data.pagination.page}
-            count={data.pagination.totalPages}
-            defaultPage={data.pagination.page}
-            getPageLinkProps={(pageNumber) => ({
-              href: `#page-${pageNumber}`,
-              onClick: (e: React.MouseEvent) => {
-                e.preventDefault();
-                onPageChange(pageNumber);
-              },
-            })}
-            showFirstLast
-          />
-        </div>
+        <CfaPagination
+          key={data.pagination.page}
+          page={data.pagination.page}
+          totalPages={data.pagination.totalPages}
+          onPageChange={onPageChange}
+        />
       )}
     </section>
   );

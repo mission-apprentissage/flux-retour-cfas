@@ -3,7 +3,7 @@
 import { Alert } from "@codegouvfr/react-dsfr/Alert";
 import { createContext, ReactNode, useCallback, useContext, useEffect, useMemo, useState } from "react";
 
-import styles from "./MUIToaster.module.css";
+import styles from "./AlerteEphemere.module.css";
 
 const AUTO_HIDE_MS = 5000;
 
@@ -17,17 +17,17 @@ interface ToastState {
   nonce: number;
 }
 
-interface MUIToasterContextValue {
+interface AlerteEphemereContextValue {
   toastSuccess: (message: string) => void;
   toastError: (message: string) => void;
   toastWarning: (message: string) => void;
   toastInfo: (message: string) => void;
 }
 
-const MUIToasterContext = createContext<MUIToasterContextValue | null>(null);
+const AlerteEphemereContext = createContext<AlerteEphemereContextValue | null>(null);
 
 /** Alert DSFR épinglée en bas à droite. Remplace `useToaster` (Chakra), non monté en App Router. */
-export function MUIToasterProvider({ children }: { children: ReactNode }) {
+export function AlerteEphemereProvider({ children }: { children: ReactNode }) {
   const [toast, setToast] = useState<ToastState>({ open: false, message: "", severity: "success", nonce: 0 });
 
   const showToast = useCallback(
@@ -46,7 +46,7 @@ export function MUIToasterProvider({ children }: { children: ReactNode }) {
     return () => clearTimeout(timer);
   }, [toast.open, toast.nonce, closeToast]);
 
-  const value = useMemo<MUIToasterContextValue>(
+  const value = useMemo<AlerteEphemereContextValue>(
     () => ({
       toastSuccess: showToast("success"),
       toastError: showToast("error"),
@@ -57,7 +57,7 @@ export function MUIToasterProvider({ children }: { children: ReactNode }) {
   );
 
   return (
-    <MUIToasterContext.Provider value={value}>
+    <AlerteEphemereContext.Provider value={value}>
       {children}
       {toast.open && (
         <div className={styles.viewport} role="status" aria-live="polite">
@@ -73,14 +73,14 @@ export function MUIToasterProvider({ children }: { children: ReactNode }) {
           </div>
         </div>
       )}
-    </MUIToasterContext.Provider>
+    </AlerteEphemereContext.Provider>
   );
 }
 
-export function useMUIToaster(): MUIToasterContextValue {
-  const ctx = useContext(MUIToasterContext);
+export function useAlerteEphemere(): AlerteEphemereContextValue {
+  const ctx = useContext(AlerteEphemereContext);
   if (!ctx) {
-    throw new Error("useMUIToaster doit être utilisé dans un MUIToasterProvider");
+    throw new Error("useAlerteEphemere doit être utilisé dans un AlerteEphemereProvider");
   }
   return ctx;
 }

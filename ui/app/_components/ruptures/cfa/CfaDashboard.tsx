@@ -3,50 +3,13 @@
 import { Tooltip } from "@codegouvfr/react-dsfr/Tooltip";
 
 import { DECA_TOOLTIP_TEXT } from "@/common/types/cfaRuptures";
-import type { ICfaEffectifsResponse, ICfaRupturesResponse } from "@/common/types/cfaRuptures";
 
 import styles from "./CfaDashboard.module.css";
-import { CfaRupturesList } from "./CfaRupturesList";
+import { CfaRupturesList, type CfaRupturesListProps } from "./CfaRupturesList";
 
-interface CfaDashboardProps {
-  ruptureData: ICfaRupturesResponse | undefined;
-  isRuptureLoading: boolean;
-  isAllowedDeca: boolean;
-  organismeId: string;
-  sort: string;
-  order: "asc" | "desc";
-  collabStatusFilter: string;
-  formationFilter?: string;
-  onParamsChange: (updates: Record<string, string | undefined>) => void;
-  searchInput: string;
-  onSearchChange: (value: string) => void;
-  searchData: ICfaEffectifsResponse | undefined;
-  isSearchLoading: boolean;
-  searchSort: string;
-  searchOrder: "asc" | "desc";
-  onSearchSort: (sortKey: string) => void;
-  onSearchPageChange: (page: number) => void;
-}
+type CfaDashboardProps = CfaRupturesListProps & { isAllowedDeca: boolean };
 
-export function CfaDashboard({
-  ruptureData,
-  isRuptureLoading,
-  isAllowedDeca,
-  organismeId,
-  sort,
-  order,
-  collabStatusFilter,
-  formationFilter,
-  onParamsChange,
-  searchInput,
-  onSearchChange,
-  searchData,
-  isSearchLoading,
-  searchSort,
-  searchOrder,
-  onSearchSort,
-  onSearchPageChange,
-}: CfaDashboardProps) {
+export function CfaDashboard({ isAllowedDeca, ...listeProps }: CfaDashboardProps) {
   return (
     <div>
       <div className={styles.header}>
@@ -75,24 +38,7 @@ export function CfaDashboard({
           .
         </p>
       </div>
-      <CfaRupturesList
-        ruptureData={ruptureData}
-        isRuptureLoading={isRuptureLoading}
-        organismeId={organismeId}
-        sort={sort}
-        order={order}
-        collabStatusFilter={collabStatusFilter}
-        formationFilter={formationFilter}
-        onParamsChange={onParamsChange}
-        searchInput={searchInput}
-        onSearchChange={onSearchChange}
-        searchData={searchData}
-        isSearchLoading={isSearchLoading}
-        searchSort={searchSort}
-        searchOrder={searchOrder}
-        onSearchSort={onSearchSort}
-        onSearchPageChange={onSearchPageChange}
-      />
+      <CfaRupturesList {...listeProps} />
     </div>
   );
 }

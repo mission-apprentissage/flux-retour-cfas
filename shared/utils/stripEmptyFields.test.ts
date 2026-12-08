@@ -1,10 +1,8 @@
-import { strict as assert } from "assert";
+import { describe, expect, it } from "vitest";
 
-import { it, describe } from "vitest";
+import { stripEmptyFields } from "./stripEmptyFields";
 
-import { stripEmptyFields } from "@/common/utils/miscUtils";
-
-describe("stripEmptyFields", () => {
+describe("stripEmptyFields()", () => {
   it('supprime les champs undefined, null, et "" à la racine et imbriqués', () => {
     const output = stripEmptyFields({
       a: 1,
@@ -23,7 +21,7 @@ describe("stripEmptyFields", () => {
         c: [],
       },
     });
-    assert.deepStrictEqual(output, {
+    expect(output).toStrictEqual({
       a: 1,
       b: 2,
       c: 3,

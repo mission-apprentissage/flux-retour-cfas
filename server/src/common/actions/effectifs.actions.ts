@@ -176,16 +176,12 @@ export async function getEffectifByIdWithCollection(effectifId: ObjectId): Promi
 }
 
 export async function getEffectifForm(effectifId: ObjectId) {
-  let effectif: IEffectif | IEffectifDECA | null = await effectifsDb().findOne({ _id: effectifId });
-
-  if (!effectif) {
-    effectif = await effectifsDECADb().findOne({ _id: effectifId });
-  }
-  if (!effectif) {
+  const resultat = await getEffectifByIdWithCollection(effectifId);
+  if (!resultat) {
     throw Boom.notFound(`Unable to find effectif ${effectifId.toString()}`);
   }
 
-  return buildEffectifResult(effectif);
+  return buildEffectifResult(resultat.effectif);
 }
 
 export async function softDeleteEffectif(

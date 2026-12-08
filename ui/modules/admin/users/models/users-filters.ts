@@ -1,4 +1,4 @@
-import { stripEmptyFields } from "@/common/utils/misc";
+import { stripEmptyFields } from "shared";
 
 export interface UsersFilters {
   type_utilisateur: string[];

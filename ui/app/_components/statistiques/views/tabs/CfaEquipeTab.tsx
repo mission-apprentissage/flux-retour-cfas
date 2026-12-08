@@ -10,6 +10,7 @@ import { useState } from "react";
 import { DropdownMenu, DropdownMenuButton, DropdownMenuLink } from "@/app/_components/common/DropdownMenu";
 import { TableSkeleton } from "@/app/_components/common/Skeleton";
 import InvitationSidePanel from "@/app/_components/roles-habilitations/InvitationSidePanel";
+import { getUserDisplayName } from "@/app/_utils/user.utils";
 import { _delete, _post, _put } from "@/common/httpClient";
 import { getApiErrorMessage } from "@/common/rateLimit";
 
@@ -30,8 +31,7 @@ const INVITATION_LIBELLES = {
 type Retour = { severity: "success" | "error"; message: string };
 type Confirmation = { titre: string; texte: string; bouton: string; action: () => Promise<string> };
 
-const nomAffiche = (membre: ICfaMembreResponse) =>
-  [membre.prenom, membre.nom].filter(Boolean).join(" ") || membre.email;
+const nomAffiche = (membre: ICfaMembreResponse) => getUserDisplayName(membre) || membre.email;
 
 function DerniereActivite({ membre }: { membre: ICfaMembreResponse }) {
   if (membre.invitation_statut) {
