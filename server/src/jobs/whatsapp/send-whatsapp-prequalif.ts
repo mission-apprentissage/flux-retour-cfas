@@ -3,6 +3,7 @@ import { STATUT_APPRENANT } from "shared/constants";
 import { getBornesNaissanceMissionLocale } from "shared/utils";
 
 import { CONTACT_OPPORTUN_SCORE_THRESHOLD } from "@/common/actions/mission-locale/mission-locale.constants";
+import { drapeauNouveauContratExpr } from "@/common/actions/shared/rupture-pipeline.utils";
 import parentLogger from "@/common/logger";
 import { missionLocaleEffectifsDb, organisationsDb } from "@/common/model/collections";
 import { isEligibleForPrequalif, PREQUALIF_RUPTURE_MAX_DAYS } from "@/common/services/brevo/whatsapp/eligibility";
@@ -31,7 +32,7 @@ interface EligibleRow {
  * Effectifs candidats à un envoi préqualif. Filtre score ≥ 0.75, exclusions
  * CFA V2 + acc_conjoint + opt-out + soft-deleted, et capture les `failed_send`.
  */
-async function getEligibleEffectifs(): Promise<EligibleRow[]> {
+export async function getEligibleEffectifs(): Promise<EligibleRow[]> {
   const failedRetryThreshold = new Date(Date.now() - RETRY_FAILED_AFTER_MS);
   const ruptureCutoff = new Date(Date.now() - PREQUALIF_RUPTURE_MAX_DAYS * 24 * 60 * 60 * 1000);
   const { nesApres, nesAvant } = getBornesNaissanceMissionLocale();
@@ -49,6 +50,7 @@ async function getEligibleEffectifs(): Promise<EligibleRow[]> {
           "effectif_snapshot.apprenant.telephone": { $exists: true, $nin: [null, ""] },
           "effectif_snapshot.apprenant.date_de_naissance": { $gte: nesApres, $lte: nesAvant },
           date_rupture: { $gte: ruptureCutoff },
+          $expr: { $not: [drapeauNouveauContratExpr()] },
           $or: [
             { whatsapp_contact: { $exists: false } },
             { "whatsapp_contact.last_message_sent_at": { $exists: false } },

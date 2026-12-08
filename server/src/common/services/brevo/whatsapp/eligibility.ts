@@ -5,6 +5,7 @@ import { CONVERSATION_STATE } from "shared/models/data/whatsappContact.model";
 import { isAgeEligibleMissionLocale } from "shared/utils";
 
 import { CONTACT_OPPORTUN_SCORE_THRESHOLD } from "@/common/actions/mission-locale/mission-locale.constants";
+import { aLeDrapeauNouveauContrat } from "@/common/actions/shared/rupture-pipeline.utils";
 import logger from "@/common/logger";
 import config from "@/config";
 
@@ -46,6 +47,8 @@ export function isEligibleForPrequalif(effectif: IMissionLocaleEffectif): boolea
   if (effectif.situation !== null && effectif.situation !== undefined) return false;
 
   if (effectif.current_status?.value === STATUT_APPRENANT.FIN_DE_FORMATION) return false;
+
+  if (aLeDrapeauNouveauContrat(effectif)) return false;
 
   if (!effectif.date_rupture) return false;
   const ruptureCutoff = new Date(Date.now() - PREQUALIF_RUPTURE_MAX_DAYS * 24 * 60 * 60 * 1000);

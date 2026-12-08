@@ -54,6 +54,7 @@ import {
   buildEffRuptureAgeFilter,
   buildVisibilityWindowMatch,
   createDernierStatutFieldPipeline as createDernierStatutFieldPipelineShared,
+  drapeauNouveauContratExpr,
   getCurrentStatutFromParcours,
 } from "../shared/rupture-pipeline.utils";
 
@@ -506,21 +507,7 @@ export const matchFromJointOrganisme = (visibility: "MISSION_LOCALE" | "ORGANISM
 const addFieldTraitementStatus = (visibility: "MISSION_LOCALE" | "ORGANISME_FORMATION") => {
   const commonFields = {
     $addFields: {
-      nouveau_contrat: {
-        $cond: [
-          {
-            $and: [
-              { $eq: ["$current_status.value", "APPRENTI"] },
-              { $not: [{ $ifNull: ["$cfa_rupture_declaration", false] }] },
-              // Un dossier de prévention porte sur un jeune toujours en contrat : le statut
-              // APPRENTI sans déclaration de rupture y est normal, ce n'est pas un nouveau contrat.
-              { $ne: ["$organisme_data.situation_type", CFA_SITUATION_TYPE_ENUM.EN_CONTRAT] },
-            ],
-          },
-          true,
-          false,
-        ],
-      },
+      nouveau_contrat: { $cond: [drapeauNouveauContratExpr(), true, false] },
     },
   };
   let fields: Record<string, object>[] = [];

@@ -1,5 +1,9 @@
 import { ML_SITUATION_DOSSIER, STATUT_APPRENANT } from "shared/constants";
-import { CFA_RISQUE_RUPTURE_ENUM, CFA_SITUATION_TYPE_ENUM } from "shared/models/data/missionLocaleEffectif.model";
+import {
+  CFA_RISQUE_RUPTURE_ENUM,
+  CFA_SITUATION_TYPE_ENUM,
+  type IMissionLocaleEffectif,
+} from "shared/models/data/missionLocaleEffectif.model";
 import { USER_RESPONSE_TYPE } from "shared/models/data/whatsappContact.model";
 import { CFA_COLLAB_STATUS } from "shared/models/routes/organismes/cfa";
 import { getAnneeScolaireListFromDateRange, getBornesNaissanceMissionLocale } from "shared/utils";
@@ -7,6 +11,21 @@ import { getAnneeScolaireListFromDateRange, getBornesNaissanceMissionLocale } fr
 import { escapeRegex, parseStringToArray } from "@/common/utils/usersFiltersUtils";
 
 export const DATE_START_RUPTURES = new Date("2025-01-01");
+
+export const drapeauNouveauContratExpr = () => ({
+  $and: [
+    { $eq: ["$current_status.value", STATUT_APPRENANT.APPRENTI] },
+    { $not: [{ $ifNull: ["$cfa_rupture_declaration", false] }] },
+    { $ne: ["$organisme_data.situation_type", CFA_SITUATION_TYPE_ENUM.EN_CONTRAT] },
+  ],
+});
+
+export const aLeDrapeauNouveauContrat = (
+  dossier: Pick<IMissionLocaleEffectif, "current_status" | "cfa_rupture_declaration" | "organisme_data">
+): boolean =>
+  dossier.current_status?.value === STATUT_APPRENANT.APPRENTI &&
+  !dossier.cfa_rupture_declaration &&
+  dossier.organisme_data?.situation_type !== CFA_SITUATION_TYPE_ENUM.EN_CONTRAT;
 
 /**
  * Statuts courants traduisant une sortie de rupture : retour en contrat ou arrivée au terme
