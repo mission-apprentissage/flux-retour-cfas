@@ -56,6 +56,7 @@ import {
   createDernierStatutFieldPipeline as createDernierStatutFieldPipelineShared,
   drapeauNouveauContratExpr,
   getCurrentStatutFromParcours,
+  nouveauContratAvantEnvoiAutoExpr,
 } from "../shared/rupture-pipeline.utils";
 
 import { estDossierMlTraite } from "./dossier-traite.actions";
@@ -104,6 +105,7 @@ const cfaForceVisibleExpr = () => ({
           ],
         },
         { $ne: [{ $ifNull: ["$current_status.value", null] }, STATUT_APPRENANT.FIN_DE_FORMATION] },
+        { $not: [nouveauContratAvantEnvoiAutoExpr()] },
       ],
     },
   ],

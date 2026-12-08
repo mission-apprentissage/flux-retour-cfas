@@ -1,4 +1,5 @@
 import { ML_SITUATION_DOSSIER, STATUT_APPRENANT } from "shared/constants";
+import { CFA_COLLAB_AUTO_SEND_DELAI_DAYS } from "shared/constants/collaboration";
 import {
   CFA_RISQUE_RUPTURE_ENUM,
   CFA_SITUATION_TYPE_ENUM,
@@ -17,6 +18,28 @@ export const drapeauNouveauContratExpr = () => ({
     { $eq: ["$current_status.value", STATUT_APPRENANT.APPRENTI] },
     { $not: [{ $ifNull: ["$cfa_rupture_declaration", false] }] },
     { $ne: ["$organisme_data.situation_type", CFA_SITUATION_TYPE_ENUM.EN_CONTRAT] },
+  ],
+});
+
+export const nouveauContratAvantEnvoiAutoExpr = () => ({
+  $and: [
+    drapeauNouveauContratExpr(),
+    { $ne: [{ $ifNull: ["$current_status.date", null] }, null] },
+    {
+      $lt: [
+        "$current_status.date",
+        {
+          $min: [
+            { $dateAdd: { startDate: "$date_rupture", unit: "day", amount: CFA_COLLAB_AUTO_SEND_DELAI_DAYS } },
+            "$computed.organisme.collab_suspended_at",
+          ],
+        },
+      ],
+    },
+    { $eq: [{ $ifNull: ["$date_derniere_action_ml", null] }, null] },
+    { $eq: [{ $ifNull: ["$commentaires", ""] }, ""] },
+    { $eq: [{ $ifNull: ["$whatsapp_contact.last_message_sent_at", null] }, null] },
+    { $ne: [{ $ifNull: ["$souhaite_rdv", false] }, true] },
   ],
 });
 

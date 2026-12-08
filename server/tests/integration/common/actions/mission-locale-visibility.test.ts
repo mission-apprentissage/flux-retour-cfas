@@ -218,3 +218,72 @@ describe("Visibilité mission locale des dossiers sans date de rupture", () => {
     expect(await cursor.toArray()).toHaveLength(0);
   });
 });
+
+describe("Envoi automatique à 45 jours d'un jeune reparti en contrat", () => {
+  useMongo();
+
+  const daysAgo = (days: number) => {
+    const date = new Date();
+    date.setUTCDate(date.getUTCDate() - days);
+    date.setUTCHours(0, 0, 0, 0);
+    return date;
+  };
+
+  beforeEach(async () => {
+    await missionLocaleEffectifsDb().deleteMany({});
+    await organisationsDb().deleteMany({});
+    await organismesDb().deleteMany({});
+    await organismesDb().insertOne(sampleOrganisme);
+    await organisationsDb().insertOne(testDoc<IOrganisation>(missionLocale));
+  });
+
+  const enContratDepuis = (debutContrat: Date, extra: Record<string, unknown> = {}) => ({
+    date_rupture: daysAgo(90),
+    current_status: { value: STATUT_APPRENANT.APPRENTI, date: debutContrat },
+    computed: { organisme: { is_allowed_collab: true } },
+    ...extra,
+  });
+
+  const aTraiter = async () =>
+    flatten(await getEffectifsParMoisByMissionLocaleId(missionLocale, { type: API_EFFECTIF_LISTE.A_TRAITER }));
+
+  it("n'envoie pas automatiquement un jeune reparti en contrat avant le 45e jour", async () => {
+    await insertMlRecord(enContratDepuis(daysAgo(70)));
+
+    expect(await aTraiter()).toHaveLength(0);
+  });
+
+  it("envoie un jeune reparti en contrat après le 45e jour", async () => {
+    await insertMlRecord(enContratDepuis(daysAgo(30)));
+
+    expect(await aTraiter()).toHaveLength(1);
+  });
+
+  it("garde visible un dossier sur lequel la ML a déjà écrit", async () => {
+    await insertMlRecord(enContratDepuis(daysAgo(70), { commentaires: "Appel prévu" }));
+
+    expect(await aTraiter()).toHaveLength(1);
+  });
+
+  it("transmet toujours la demande de collaboration du CFA", async () => {
+    await insertMlRecord(enContratDepuis(daysAgo(70), collabDossier(daysAgo(80))));
+
+    expect(await aTraiter()).toHaveLength(1);
+  });
+
+  it("n'envoie pas à la suspension de la collaboration un jeune reparti en contrat avant", async () => {
+    const suspendu = (debutContrat: Date) =>
+      insertMlRecord({
+        date_rupture: daysAgo(20),
+        current_status: { value: STATUT_APPRENANT.APPRENTI, date: debutContrat },
+        computed: { organisme: { is_allowed_collab: true, collab_suspended_at: daysAgo(5) } },
+      });
+
+    const avant = await suspendu(daysAgo(10));
+    expect(await aTraiter()).toHaveLength(0);
+
+    await missionLocaleEffectifsDb().deleteOne({ _id: avant._id });
+    await suspendu(daysAgo(2));
+    expect(await aTraiter()).toHaveLength(1);
+  });
+});
