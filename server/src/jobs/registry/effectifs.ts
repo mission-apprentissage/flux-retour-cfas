@@ -2,6 +2,8 @@ import type { CronDef, JobDef } from "job-processor";
 import { ObjectId } from "mongodb";
 import { getAnneesScolaireListFromDate, subtractDaysUTC } from "shared/utils";
 
+import { updateFranceTravailEffectifCurrentStatus } from "@/common/actions/franceTravail/franceTravailEffectif.actions";
+
 import { scoreExistingEffectifs } from "../classifier/score-effectifs";
 import { updateComputedFields } from "../computed/update-computed";
 import { SEUIL_JOURS_DEFAUT, traiterDoublonsObsoletes } from "../effectifs/doublons-obsoletes";
@@ -106,6 +108,7 @@ export const effectifsCrons = {
       // Sans ce rafraîchissement, `current_status` reste figé pour les dossiers dont le
       // CFA ne transmet plus : les sortants requalifiés ne seraient jamais masqués.
       await updateMissionLocaleEffectifCurrentStatus(signal);
+      await updateFranceTravailEffectifCurrentStatus(signal);
     },
     resumable: true,
   },
