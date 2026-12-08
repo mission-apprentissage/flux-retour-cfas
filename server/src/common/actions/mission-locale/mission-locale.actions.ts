@@ -210,8 +210,8 @@ const buildCriteresPrioritairesMatchOr = () => ({
   $or: [
     { a_risque_accompagnement_conjoint: true },
     { a_risque_souhaite_rdv: true },
-    { a_risque_mineur: true },
-    { a_risque_rqth: true },
+    { a_risque_mineur: true, nouveau_contrat: false },
+    { a_risque_rqth: true, nouveau_contrat: false },
   ],
 });
 
