@@ -293,7 +293,9 @@ export const updateMissionLocaleEffectifCurrentStatus = async (signal?: AbortSig
       return [
         {
           updateOne: {
-            filter: { _id: eff._id },
+            filter: nettoyerDeclaration
+              ? { _id: eff._id, "cfa_rupture_declaration.date_rupture": eff.cfa_rupture_declaration?.date_rupture }
+              : { _id: eff._id },
             update: {
               $set: { "current_status.value": currentStatus.valeur, "current_status.date": currentStatus.date },
               ...(nettoyerDeclaration ? { $unset: { cfa_rupture_declaration: "" as const } } : {}),
