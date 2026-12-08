@@ -205,7 +205,7 @@ const buildPrioritaireMatchOr = () => ({
   ],
 });
 
-/** Critères de la liste « Dossiers prioritaires », alignés sur le filtre « Critère priorité » de l'UI. */
+/** Critères de la liste « Dossiers prioritaires ». */
 const buildCriteresPrioritairesMatchOr = () => ({
   $or: [
     { a_risque_accompagnement_conjoint: true },
