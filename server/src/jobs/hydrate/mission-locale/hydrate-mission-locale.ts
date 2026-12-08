@@ -16,6 +16,7 @@ import {
   getAllEffectifForMissionLocaleCursor,
   mergeAndSoftDeleteDuplicates,
   migrateMlRecordEffectifId,
+  shouldCleanCfaRuptureDeclaration,
   sortKeeperPriority,
   updateOrDeleteMissionLocaleSnapshot,
 } from "@/common/actions/mission-locale/mission-locale.actions";
@@ -249,7 +250,8 @@ export const updateMissionLocaleEffectifCurrentStatus = async (signal?: AbortSig
     .toArray();
 
   let nbEffectifsMisAJour = 0;
-  let batch: Array<Pick<IMissionLocaleEffectif, "_id" | "effectif_id" | "current_status">> = [];
+  let batch: Array<Pick<IMissionLocaleEffectif, "_id" | "effectif_id" | "current_status" | "cfa_rupture_declaration">> =
+    [];
 
   const flushBatch = async () => {
     if (batch.length === 0) {
@@ -280,7 +282,9 @@ export const updateMissionLocaleEffectifCurrentStatus = async (signal?: AbortSig
       if (!currentStatus) {
         return [];
       }
+      const nettoyerDeclaration = shouldCleanCfaRuptureDeclaration(eff.cfa_rupture_declaration, currentStatus);
       if (
+        !nettoyerDeclaration &&
         eff.current_status?.value === currentStatus.valeur &&
         eff.current_status?.date?.getTime() === currentStatus.date?.getTime()
       ) {
@@ -292,6 +296,7 @@ export const updateMissionLocaleEffectifCurrentStatus = async (signal?: AbortSig
             filter: { _id: eff._id },
             update: {
               $set: { "current_status.value": currentStatus.valeur, "current_status.date": currentStatus.date },
+              ...(nettoyerDeclaration ? { $unset: { cfa_rupture_declaration: "" as const } } : {}),
             },
           },
         },
@@ -307,7 +312,7 @@ export const updateMissionLocaleEffectifCurrentStatus = async (signal?: AbortSig
 
   const cursor = missionLocaleEffectifsDb().find(
     { mission_locale_id: { $in: missionLocaleIds } },
-    { projection: { _id: 1, effectif_id: 1, current_status: 1 } }
+    { projection: { _id: 1, effectif_id: 1, current_status: 1, cfa_rupture_declaration: 1 } }
   );
 
   while (await cursor.hasNext()) {

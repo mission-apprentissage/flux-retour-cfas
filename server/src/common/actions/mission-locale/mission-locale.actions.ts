@@ -137,7 +137,7 @@ const anterieurActivationCollabExpr = () => ({
  * Vérifie si un nouveau contrat est arrivé après une rupture déclarée par le CFA.
  * Retourne true si cfa_rupture_declaration doit être nettoyé.
  */
-function shouldCleanCfaRuptureDeclaration(
+export function shouldCleanCfaRuptureDeclaration(
   cfaRuptureDeclaration: { date_rupture: Date } | null | undefined,
   currentStatus: { valeur?: string; date?: Date } | undefined
 ): boolean {

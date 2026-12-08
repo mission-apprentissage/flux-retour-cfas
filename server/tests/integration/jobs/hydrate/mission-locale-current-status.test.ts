@@ -136,6 +136,48 @@ describe("updateMissionLocaleEffectifCurrentStatus", () => {
     expect(doc?.current_status?.value).toBe(STATUT_APPRENANT.RUPTURANT);
   });
 
+  it("lève la déclaration de rupture du CFA quand un contrat a commencé depuis", async () => {
+    const effectifId = new ObjectId();
+    const declaration = { date_rupture: dayOffset(-60), declared_at: dayOffset(-60), declared_by: new ObjectId() };
+    const debutContrat = dayOffset(-5);
+    await effectifsDb().insertOne(
+      testDoc<IEffectif>(createEffectifDoc([{ valeur: STATUT_APPRENANT.APPRENTI, date: debutContrat }], effectifId))
+    );
+    await missionLocaleEffectifsDb().insertOne(
+      testDoc<IMissionLocaleEffectif>({
+        ...createMlEffectifDoc(effectifId, { value: STATUT_APPRENANT.APPRENTI, date: debutContrat }),
+        cfa_rupture_declaration: declaration,
+      })
+    );
+
+    const result = await updateMissionLocaleEffectifCurrentStatus();
+
+    expect(result.nbEffectifsMisAJour).toBe(1);
+    const doc = await missionLocaleEffectifsDb().findOne({ effectif_id: effectifId });
+    expect(doc?.cfa_rupture_declaration).toBeUndefined();
+  });
+
+  it("garde la déclaration de rupture du CFA tant qu'aucun contrat n'a commencé depuis", async () => {
+    const effectifId = new ObjectId();
+    const declaration = { date_rupture: dayOffset(-60), declared_at: dayOffset(-60), declared_by: new ObjectId() };
+    const debutContrat = dayOffset(-200);
+    await effectifsDb().insertOne(
+      testDoc<IEffectif>(createEffectifDoc([{ valeur: STATUT_APPRENANT.APPRENTI, date: debutContrat }], effectifId))
+    );
+    await missionLocaleEffectifsDb().insertOne(
+      testDoc<IMissionLocaleEffectif>({
+        ...createMlEffectifDoc(effectifId, { value: STATUT_APPRENANT.APPRENTI, date: debutContrat }),
+        cfa_rupture_declaration: declaration,
+      })
+    );
+
+    const result = await updateMissionLocaleEffectifCurrentStatus();
+
+    expect(result.nbEffectifsMisAJour).toBe(0);
+    const doc = await missionLocaleEffectifsDb().findOne({ effectif_id: effectifId });
+    expect(doc?.cfa_rupture_declaration).toEqual(declaration);
+  });
+
   it("traite les dossiers au-delà d'un batch", async () => {
     const docs = Array.from({ length: 1200 }, () => {
       const effectifId = new ObjectId();
