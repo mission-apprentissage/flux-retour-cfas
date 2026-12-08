@@ -1,6 +1,6 @@
 import * as Boom from "@hapi/boom";
 import express from "express";
-import { Document, ObjectId } from "mongodb";
+import { ObjectId } from "mongodb";
 import { SIRET_REGEX, UAI_REGEX } from "shared/constants/validations";
 import { z } from "zod";
 
@@ -8,7 +8,7 @@ import { inviteCfaMembres } from "@/common/actions/cfa/cfa-fiche.actions";
 import { compterContratsFlechesVers } from "@/common/actions/deca/deca-flechage.actions";
 import { checkCollabV2Eligibility } from "@/common/actions/organismes/collab-v2-eligibility";
 import { checkActivationEligibility } from "@/common/actions/organismes/deca-cfa-eligibility";
-import { findOrganismeById, getAllOrganismes } from "@/common/actions/organismes/organismes.actions";
+import { findOrganismeById } from "@/common/actions/organismes/organismes.actions";
 import {
   activateCollabV2,
   activateDecaCfaPilotBatch,
@@ -21,17 +21,8 @@ import {
 } from "@/common/actions/organismes/organismes.admin.actions";
 import { validateFullZodObjectSchema } from "@/common/utils/validationUtils";
 import objectIdSchema from "@/common/validation/objectIdSchema";
-import organismesFilterSchema from "@/common/validation/organismesFilterSchema";
-import paginationShema from "@/common/validation/paginationSchema";
-import searchShema from "@/common/validation/searchSchema";
 import { heavyLimiter } from "@/http/middlewares/rateLimit";
 import validateRequestMiddleware from "@/http/middlewares/validateRequestMiddleware";
-
-const listSchema = paginationShema({ defaultSort: "created_at:-1" })
-  .merge(searchShema())
-  .merge(organismesFilterSchema())
-  .strict();
-type ListSchema = z.infer<typeof listSchema>;
 
 const invitationsMembresSchema = {
   emails: z.array(z.string().trim().toLowerCase().email()).min(1).max(50),
@@ -52,27 +43,6 @@ const decaCfaPilotBatchSchema = z.object({
 
 export default () => {
   const router = express.Router();
-
-  router.get(
-    "/",
-    validateRequestMiddleware({
-      query: listSchema,
-    }),
-    async (req, res) => {
-      const { page, limit, sort, q, filter } = req.query as ListSchema;
-      const query: Document = filter || {};
-      if (q) {
-        query.$text = { $search: q };
-      }
-
-      const result = await getAllOrganismes(query, { page, limit, sort });
-      if (result) {
-        result.filter = filter;
-      }
-
-      return res.json(result);
-    }
-  );
 
   router.get(
     "/search/:q",

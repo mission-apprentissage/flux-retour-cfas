@@ -5,7 +5,6 @@ import { z } from "zod";
 
 import {
   cancelAdminInvitation,
-  getOrganisationCounts,
   getOrganismeCounts,
   listAdminInvitations,
   resendAdminInvitation,
@@ -53,16 +52,6 @@ export default () => {
         throw Boom.badRequest("ID invalide");
       }
       return await resendAdminInvitation(req.params.id, req.user);
-    })
-  );
-
-  router.get(
-    "/counts/:organisationId",
-    returnResult(async (req) => {
-      if (!ObjectId.isValid(req.params.organisationId)) {
-        throw Boom.badRequest("ID d'organisation invalide");
-      }
-      return await getOrganisationCounts(req.params.organisationId);
     })
   );
 

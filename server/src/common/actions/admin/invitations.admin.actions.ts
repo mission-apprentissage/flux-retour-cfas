@@ -220,7 +220,7 @@ export async function resendAdminInvitation(
   return { email: invitation.email, expiresAt: newExpiresAt };
 }
 
-export async function getOrganisationCounts(organisationId: string): Promise<{
+async function getOrganisationCounts(organisationId: string): Promise<{
   usersTotal: number;
   usersAdmin: number;
   invitationsPending: number;

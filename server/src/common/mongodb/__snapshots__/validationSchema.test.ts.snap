@@ -27350,14 +27350,6 @@ exports[`validation-schema > should create validation schema for usersMigration 
       "bsonType": "string",
       "description": "Le prénom de l'utilisateur",
     },
-    "reminder_missing_configuration_and_data_sent_date": {
-      "bsonType": "date",
-      "description": "Date d'envoi de la relance email pour configuration et données manquantes",
-    },
-    "reminder_missing_data_sent_date": {
-      "bsonType": "date",
-      "description": "Date d'envoi de la relance email pour données manquantes",
-    },
     "telephone": {
       "bsonType": "string",
       "description": "Le téléphone de l'utilisateur",

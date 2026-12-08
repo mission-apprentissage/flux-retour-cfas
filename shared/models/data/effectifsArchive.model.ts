@@ -10,7 +10,7 @@ const collectionName = "effectifsArchive";
 
 const indexes: [IndexSpecification, CreateIndexesOptions][] = [];
 
-export const zEffectifArchive = zEffectif.extend({
+const zEffectifArchive = zEffectif.extend({
   suppression: z.object({
     user_id: zObjectId.describe("Identifiant MongoDB de l'utilisateur responsable de la suppression").nullish(),
     motif: z.nativeEnum(MOTIF_SUPPRESSION),
