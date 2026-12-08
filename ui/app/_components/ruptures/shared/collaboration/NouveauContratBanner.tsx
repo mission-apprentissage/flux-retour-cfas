@@ -17,7 +17,7 @@ export function NouveauContratBanner({ effectif }: NouveauContratBannerProps) {
   return (
     <div className={styles.nouveauContratBanner}>
       <div className={styles.nouveauContratBannerTag}>
-        <EffectifStatusBadge effectif={effectif} />
+        <EffectifStatusBadge effectif={{ ...effectif, a_traiter: true }} />
       </div>
       <div className={styles.nouveauContratBannerContent}>
         <div className={styles.nouveauContratBannerRow}>
