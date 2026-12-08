@@ -4,6 +4,7 @@ import { IEffectif } from "shared/models";
 import { IEffectifDECA } from "shared/models/data/effectifsDECA.model";
 
 import { voeuxAffelnetDb } from "../model/collections";
+import { escapeRegExp } from "../utils/regexUtils";
 
 const computeFilter = (academie_list: Array<string> | null) => {
   return {
@@ -276,22 +277,18 @@ export const updateVoeuxAffelnetEffectif = async (
   }
 };
 
-export const updateVoeuxAffelnetEffectifDeca = async (
-  effectif_id: ObjectId,
-  effectif: WithoutId<IEffectifDECA>,
-  uai: string | undefined | null
-) => {
-  const { apprenant, annee_scolaire } = effectif;
-  const { nom, prenom } = apprenant;
-  const filter = {
-    "raw.uai_etatblissement_formateur": uai,
-    "raw.prenom_1": { $regex: `^${prenom.toLowerCase()}$`, $options: "i" },
-    "raw.nom": { $regex: `^${nom.toLowerCase()}$`, $options: "i" },
-    annee_scolaire_rentree: annee_scolaire.substring(0, 4),
-  };
-  const voeux = await voeuxAffelnetDb().find(filter).toArray();
-  const voeuxId = voeux.map((v) => v._id);
-  if (voeuxId.length) {
-    return await voeuxAffelnetDb().updateMany({ _id: { $in: voeuxId } }, { $set: { effectif_deca_id: effectif_id } });
+export const updateVoeuxAffelnetEffectifDeca = async (effectif_id: ObjectId, effectif: WithoutId<IEffectifDECA>) => {
+  const { apprenant, annee_scolaire, organisme_formateur_id } = effectif;
+  if (!organisme_formateur_id) {
+    return;
   }
+  await voeuxAffelnetDb().updateMany(
+    {
+      organisme_formateur_id,
+      annee_scolaire_rentree: annee_scolaire.substring(0, 4),
+      "raw.prenom_1": { $regex: `^${escapeRegExp(apprenant.prenom)}$`, $options: "i" },
+      "raw.nom": { $regex: `^${escapeRegExp(apprenant.nom)}$`, $options: "i" },
+    },
+    { $set: { effectif_deca_id: effectif_id } }
+  );
 };

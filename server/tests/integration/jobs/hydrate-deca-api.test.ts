@@ -4,18 +4,20 @@ import { captureException, captureMessage, setMeasurement } from "@sentry/node";
 import { ObjectId } from "bson";
 import { addJob } from "job-processor";
 import nock from "nock";
+import { IVoeuAffelnet } from "shared/models/data/voeuxAffelnet.model";
 import { cyrb53Hash } from "shared/utils";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { withStatsMlDifferees } from "@/common/actions/mission-locale/statsMlDifferees";
 import { apiAlternanceClient } from "@/common/apis/apiAlternance/client";
 import parentLogger from "@/common/logger";
-import { effectifsDECADb, organismesDb } from "@/common/model/collections";
+import { effectifsDECADb, organismesDb, voeuxAffelnetDb } from "@/common/model/collections";
 import { createIndexes } from "@/common/model/indexes";
 import config from "@/config";
 import { hydrateDecaRaw } from "@/jobs/hydrate/deca/hydrate-deca-raw";
 import { createRandomOrganisme } from "@tests/data/randomizedSample";
 import { useMongo } from "@tests/jest/setupMongo";
+import { testDoc } from "@tests/utils/testUtils";
 
 vi.mock("job-processor", async (importOriginal) => ({
   ...(await importOriginal<typeof import("job-processor")>()),
@@ -88,6 +90,18 @@ const contratBal = (overrides: Record<string, unknown> = {}) => ({
   etablissement_formation: { siret: SIRET },
   ...overrides,
 });
+
+const voeuAffelnet = (organisme_formateur_id: ObjectId, nom: string, prenom_1: string) =>
+  testDoc<IVoeuAffelnet>({
+    organisme_formateur_id,
+    annee_scolaire_rentree: "2025",
+    raw: { nom, prenom_1 },
+    created_at: new Date(),
+    updated_at: new Date(),
+    is_contacted: false,
+    history: [],
+    _computed: { formation: {}, organisme: {} },
+  });
 
 const bal = () => nock("https://bal.test").get("/api/v1/deca/contrats");
 
@@ -163,6 +177,33 @@ describe("import DECA par l'API de la BAL", () => {
     expect(effectifs).toHaveLength(1);
     expect(effectifs[0].deca_raw_id).toEqual(new ObjectId(recent._id));
     expect(effectifs[0].formation?.cfd).toBe("50022138");
+  });
+
+  it("rattache l'effectif créé aux vœux Affelnet de son organisme formateur, quelle que soit la casse", async () => {
+    const organisme = await organismesDb().findOne({ uai: UAI });
+    const duFormateur = voeuAffelnet(organisme!._id, "Dupont", "JEAN");
+    const dUnAutre = voeuAffelnet(new ObjectId(), "DUPONT", "Jean");
+    await voeuxAffelnetDb().insertMany([duFormateur, dUnAutre]);
+    bal().reply(200, { contrats: [contratBal()], pagination: { next: null, ecartes: 0 } });
+
+    await hydrateDecaRaw();
+
+    const effectif = await effectifsDECADb().findOne({});
+    expect((await voeuxAffelnetDb().findOne({ _id: duFormateur._id }))?.effectif_deca_id).toEqual(effectif?._id);
+    expect((await voeuxAffelnetDb().findOne({ _id: dUnAutre._id }))?.effectif_deca_id).toBeUndefined();
+  });
+
+  it("crée sans échec l'effectif d'un alternant dont le nom contient une parenthèse, et le rattache à son vœu", async () => {
+    const organisme = await organismesDb().findOne({ uai: UAI });
+    const voeu = voeuAffelnet(organisme!._id, "DUPONT (MARTIN", "Jean");
+    await voeuxAffelnetDb().insertOne(voeu);
+    const alternant = { ...contratBal().alternant, nom: "DUPONT (MARTIN" };
+    bal().reply(200, { contrats: [contratBal({ alternant })], pagination: { next: null, ecartes: 0 } });
+
+    await hydrateDecaRaw();
+
+    expect(mesures()).toMatchObject({ "deca.contrats": 1, "deca.effectifs": 1, "deca.echecs": 0 });
+    expect((await voeuxAffelnetDb().findOne({ _id: voeu._id }))?.effectif_deca_id).toBeDefined();
   });
 
   it("met type_employeur à null pour un code hors de l'énumération", async () => {
