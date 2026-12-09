@@ -1,6 +1,6 @@
 "use client";
 
-import { useParams, usePathname, useSearchParams } from "next/navigation";
+import { useSearchParams } from "next/navigation";
 import { API_EFFECTIF_LISTE } from "shared";
 
 import { Spinner } from "@/app/_components/common/Spinner";
@@ -23,10 +23,6 @@ export function PageHeader({
   isLoading?: boolean;
   isATraiter?: boolean;
 }) {
-  const params = useParams();
-  const pathname = usePathname();
-  const mlId = params?.id;
-  const effectifId = params && "effectifId" in params ? params.effectifId : undefined;
   const searchParams = useSearchParams();
   const rawList = searchParams ? (searchParams.get("nom_liste") as API_EFFECTIF_LISTE | null) : null;
   const nomListe = rawList || API_EFFECTIF_LISTE.A_TRAITER;
@@ -35,14 +31,7 @@ export function PageHeader({
   const triQuery = triQueryDepuisUrl(searchParams?.get("tri"), searchParams?.get("ordre"));
   const listQuery = `?nom_liste=${nomListe}${codePostal ? `&cp=${codePostal}` : ""}${triQuery}`;
 
-  const basePath = (() => {
-    if (pathname && pathname.startsWith("/cfa")) {
-      return `/cfa`;
-    }
-    return effectifId ? `/admin/mission-locale/${mlId}/edit` : `/mission-locale`;
-  })();
-
-  const getHref = (id: string) => `${basePath}/${id}${listQuery}`;
+  const getHref = (id: string) => `/mission-locale/${id}${listQuery}`;
 
   const getListeHeader = (list: API_EFFECTIF_LISTE) => {
     switch (list) {
