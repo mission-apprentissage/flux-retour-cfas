@@ -518,7 +518,7 @@ export interface ICollaborationDossier {
   situation: string | null;
   motifs: string[];
   resultat: CollabDossierResultat | null;
-  date_envoi: Date;
+  date_envoi: Date | null;
   delai_jours: number;
   traite_par_ml: boolean;
 }

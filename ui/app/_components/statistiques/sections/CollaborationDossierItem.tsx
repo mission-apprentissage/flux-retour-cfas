@@ -91,7 +91,7 @@ export function CollaborationDossierItem({
         </dd>
       </dl>
       <p className={styles.footer}>
-        <span>Date d&apos;envoi</span> <strong>{formatDate(dossier.date_envoi)}</strong>
+        <span>Date d&apos;envoi</span> <strong>{dossier.date_envoi ? formatDate(dossier.date_envoi) : "-"}</strong>
         {" • "}
         <span>Délai de traitement ML</span>{" "}
         <strong>
