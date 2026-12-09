@@ -19,9 +19,13 @@ jobs:
   deploy:
     needs: ["notify-start"]
     name: Synchronisation de la base de donnée Production -> Preprod
-    # Runner prive (nouvelle infra) : seul chemin vers tdb.production.ssh.mna.internal.
-    # Le playbook attend jusqu'a 3 h : le runner TDB est occupe pendant ce temps.
+    # Runner prive (nouvelle infra) : seul chemin vers tdb.production et tdb.preprod.
+    # Le flux de la prod vers la preprod passe par lui : le runner TDB est occupe pendant ce temps.
     runs-on: [self-hosted, deploy-tdb]
+    timeout-minutes: 360
+    concurrency:
+      group: sync-preprod
+      cancel-in-progress: false
     steps:
       - name: Checkout project
         uses: actions/checkout@v6
@@ -30,11 +34,10 @@ jobs:
           submodules: true
           persist-credentials: false
 
-      - name: Run playbook
+      - name: Synchronisation
         run: .bin/mna preprod:sync
         env:
           ANSIBLE_REMOTE_USER: runner-deploy
-          ANSIBLE_SKIP_GALAXY: "true"
 
       - name: Encrypt logs
         run: .bin/mna app:deploy:log:encrypt
