@@ -14,6 +14,7 @@ const indexes: [IndexSpecification, CreateIndexesOptions][] = [
   [{ "raw.ine": 1 }, {}],
   [{ deleted_at: 1 }, {}],
   [{ effectif_id: 1 }, {}],
+  [{ organisme_formateur_id: 1, annee_scolaire_rentree: 1 }, {}],
 ];
 
 const zVoeuAffelnetRaw = z.object({

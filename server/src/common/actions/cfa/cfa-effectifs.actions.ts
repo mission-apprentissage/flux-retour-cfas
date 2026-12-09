@@ -19,6 +19,7 @@ import {
   buildCsvInConditions,
   buildDistinctFacet,
   buildNameSearchConditions,
+  drapeauNouveauContratExpr,
   estSnapshotDecaExpr,
 } from "@/common/actions/shared/rupture-pipeline.utils";
 import {
@@ -524,6 +525,8 @@ export async function getCfaEffectifDetail(organismeId: ObjectId, effectifId: st
         organisme: "$organisme",
         organisme_data: "$organisme_data",
         cfa_rupture_declaration: "$cfa_rupture_declaration",
+        current_status: "$current_status",
+        nouveau_contrat: { $cond: [drapeauNouveauContratExpr(), true, false] },
         acc_conjoint_by_user: { $arrayElemAt: ["$acc_conjoint_by_user_arr", 0] },
         collab_status: buildCollabStatusSwitch(),
         date_rupture: "$date_rupture",

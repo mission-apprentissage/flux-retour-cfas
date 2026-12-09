@@ -334,8 +334,7 @@ describe("fléchage des contrats DECA", () => {
       expect(await effectifsDECADb().countDocuments({ organisme_id: responsable._id })).toBe(0);
       expect(mockUpdateVoeux).toHaveBeenCalledWith(
         nouvelleAnnee?._id,
-        expect.objectContaining({ organisme_formateur_id: cible._id }),
-        cible._id.toString()
+        expect.objectContaining({ organisme_formateur_id: cible._id })
       );
     });
 
