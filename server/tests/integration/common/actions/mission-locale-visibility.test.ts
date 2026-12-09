@@ -265,6 +265,12 @@ describe("Envoi automatique à 45 jours d'un jeune reparti en contrat", () => {
     expect(await aTraiter()).toHaveLength(1);
   });
 
+  it("garde visible un dossier sur lequel la ML a agi sans situation ni commentaire", async () => {
+    await insertMlRecord(enContratDepuis(daysAgo(70), { date_derniere_action_ml: daysAgo(60) }));
+
+    expect(await aTraiter()).toHaveLength(1);
+  });
+
   it("transmet toujours la demande de collaboration du CFA", async () => {
     await insertMlRecord(enContratDepuis(daysAgo(70), collabDossier(daysAgo(80))));
 
