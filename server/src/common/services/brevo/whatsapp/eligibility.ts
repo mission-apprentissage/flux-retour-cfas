@@ -5,6 +5,7 @@ import { CONVERSATION_STATE } from "shared/models/data/whatsappContact.model";
 import { isAgeEligibleMissionLocale } from "shared/utils";
 
 import { CONTACT_OPPORTUN_SCORE_THRESHOLD } from "@/common/actions/mission-locale/mission-locale.constants";
+import { aLeDrapeauNouveauContrat } from "@/common/actions/shared/rupture-pipeline.utils";
 import logger from "@/common/logger";
 import config from "@/config";
 
@@ -47,6 +48,8 @@ export function isEligibleForPrequalif(effectif: IMissionLocaleEffectif): boolea
 
   if (effectif.current_status?.value === STATUT_APPRENANT.FIN_DE_FORMATION) return false;
 
+  if (aLeDrapeauNouveauContrat(effectif)) return false;
+
   if (!effectif.date_rupture) return false;
   const ruptureCutoff = new Date(Date.now() - PREQUALIF_RUPTURE_MAX_DAYS * 24 * 60 * 60 * 1000);
   if (new Date(effectif.date_rupture) < ruptureCutoff) return false;
@@ -72,6 +75,10 @@ export function isEligibleForWhatsApp(effectif: IMissionLocaleEffectif): boolean
   // ouvert en prévention ou pour une rentrée sans contrat n'a pas de date de rupture et ne doit
   // pas le recevoir. Le job batch applique déjà ce filtre, pas le déclenchement immédiat.
   if (!effectif.date_rupture) {
+    return false;
+  }
+
+  if (aLeDrapeauNouveauContrat(effectif)) {
     return false;
   }
 

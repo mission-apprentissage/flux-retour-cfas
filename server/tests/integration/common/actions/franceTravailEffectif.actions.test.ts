@@ -4,8 +4,13 @@ import { IEffectif } from "shared/models/data/effectifs.model";
 import type { IFranceTravailEffectif } from "shared/models/data/franceTravailEffectif.model";
 import { describe, it, expect, beforeEach } from "vitest";
 
-import { getFranceTravailEffectifsByCodeSecteur } from "@/common/actions/franceTravail/franceTravailEffectif.actions";
-import { franceTravailEffectifsDb, romeSecteurActivitesDb } from "@/common/model/collections";
+import {
+  getDepartementCountsBySecteur,
+  getFranceTravailEffectifsByCodeSecteur,
+  updateFranceTravailEffectifCurrentStatus,
+} from "@/common/actions/franceTravail/franceTravailEffectif.actions";
+import { effectifsDb, franceTravailEffectifsDb, romeSecteurActivitesDb } from "@/common/model/collections";
+import { getDatabase } from "@/common/mongodb";
 import { createSampleEffectif, createRandomOrganisme, createRandomFormation } from "@tests/data/randomizedSample";
 import { useMongo } from "@tests/jest/setupMongo";
 import { testDocs } from "@tests/utils/testUtils";
@@ -751,5 +756,77 @@ describe("Tests des actions France Travail Effectif", () => {
       expect(result?.effectifs).toHaveLength(1);
       expect(result?.effectifs[0]).toHaveProperty("jours_sans_contrat");
     });
+  });
+});
+
+describe("Jeunes repartis en contrat dans la liste France Travail", () => {
+  const dossier = async (statut: string | null) => {
+    const organisme = createRandomOrganisme();
+    const formation = createRandomFormation("2024-2025", new Date("2024-09-01"), new Date("2026-06-30"));
+    const snapshot = (await createSampleEffectif({ organisme, formation })) as IEffectif;
+    return {
+      _id: new ObjectId(),
+      created_at: new Date(),
+      effectif_id: new ObjectId(),
+      effectif_snapshot: {
+        ...snapshot,
+        apprenant: { ...snapshot.apprenant, adresse: { ...snapshot.apprenant.adresse, departement: "13" } },
+      },
+      code_region: "93",
+      ...(statut ? { current_status: { value: statut, date: new Date() } } : {}),
+      date_inscription: new Date(),
+      ft_data: { 1: null },
+      romes: { code: ["A1234"], secteur_activites: [{ code_secteur: 1, libelle_secteur: "Agriculture" }] },
+    };
+  };
+
+  const aTraiter = async () =>
+    (await getFranceTravailEffectifsByCodeSecteur("93", API_EFFECTIF_LISTE.A_TRAITER, 1))?.pagination.total;
+
+  beforeEach(async () => {
+    await franceTravailEffectifsDb().deleteMany({});
+    await getDatabase().command({ collMod: "effectifs", validationLevel: "off" });
+    await getDatabase().command({ collMod: "franceTravailEffectif", validationLevel: "off" });
+  });
+
+  it("sort de la liste à traiter et des compteurs les jeunes en contrat ou en fin de formation, garde l'abandon et le statut vide", async () => {
+    const dossiers = await Promise.all(["APPRENTI", "FIN_DE_FORMATION", "ABANDON", null, "INSCRIT"].map(dossier));
+    await franceTravailEffectifsDb().insertMany(dossiers as never[], { bypassDocumentValidation: true });
+
+    expect(await aTraiter()).toBe(3);
+    expect(await getDepartementCountsBySecteur("93", 1)).toMatchObject({ "13": 3 });
+  });
+
+  it("le rafraîchissement du samedi sort un jeune reparti en contrat et remet dans la liste celui qui redevient inscrit", async () => {
+    const repartiEnContrat = await dossier("INSCRIT");
+    const redevenuInscrit = await dossier("APPRENTI");
+    await franceTravailEffectifsDb().insertMany([repartiEnContrat, redevenuInscrit] as never[], {
+      bypassDocumentValidation: true,
+    });
+    const parcours = (...etapes: string[]) => ({
+      _computed: {
+        statut: {
+          parcours: etapes.map((valeur, index) => ({ valeur, date: new Date(Date.now() - (10 - index) * 864e5) })),
+        },
+      },
+    });
+    await effectifsDb().insertMany(
+      [
+        { _id: repartiEnContrat._id, ...parcours("INSCRIT", "APPRENTI") },
+        { _id: redevenuInscrit._id, ...parcours("APPRENTI", "INSCRIT") },
+      ] as never[],
+      { bypassDocumentValidation: true }
+    );
+    expect(await aTraiter()).toBe(1);
+
+    expect(await updateFranceTravailEffectifCurrentStatus()).toEqual({ misAJour: 2 });
+
+    expect((await franceTravailEffectifsDb().findOne({ _id: repartiEnContrat._id }))?.current_status?.value).toBe(
+      "APPRENTI"
+    );
+    expect(await aTraiter()).toBe(1);
+    const liste = await getFranceTravailEffectifsByCodeSecteur("93", API_EFFECTIF_LISTE.A_TRAITER, 1);
+    expect(JSON.stringify(liste?.effectifs)).toContain(redevenuInscrit._id.toString());
+    expect(await updateFranceTravailEffectifCurrentStatus()).toEqual({ misAJour: 0 });
   });
 });

@@ -1,6 +1,7 @@
 import { SITUATION_ENUM } from "shared/models/data/missionLocaleEffectif.model";
 import { getBornesNaissanceMissionLocale } from "shared/utils";
 
+import { drapeauNouveauContratExpr } from "@/common/actions/shared/rupture-pipeline.utils";
 import parentLogger from "@/common/logger";
 import { missionLocaleEffectifsDb } from "@/common/model/collections";
 import { isEligibleForWhatsApp, triggerWhatsAppIfEligible } from "@/common/services/brevo/whatsapp";
@@ -34,6 +35,7 @@ async function getEligibleEffectifs() {
             { "whatsapp_contact.last_message_sent_at": { $exists: false } },
           ],
           "whatsapp_contact.opted_out": { $ne: true },
+          $expr: { $not: [drapeauNouveauContratExpr()] },
         },
       },
       {
