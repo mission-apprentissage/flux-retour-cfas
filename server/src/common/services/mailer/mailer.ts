@@ -88,6 +88,10 @@ export function getEmailInfos<T extends TemplateName>(template: T, payload: Temp
   };
 }
 
+export function isTemplateName(name: string): name is TemplateName {
+  return Object.hasOwn(templatesTitleFuncs, name);
+}
+
 const templatesTitleFuncs: TemplateTitleFuncs = {
   activation_user: () => "Activation de votre compte",
   invitation_organisation: (payload) =>
