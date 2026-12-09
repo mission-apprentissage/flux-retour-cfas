@@ -16,6 +16,12 @@ describe("buildUiSentryOptions", () => {
     expect(beforeSend(withException("AuthError", "Request rejected with status code 401"))).toBeNull();
   });
 
+  it.each(["next-server", "next-edge"] as const)("rejette un en-tête de routeur forgé en %s", (runtime) => {
+    const { beforeSend } = buildUiSentryOptions(runtime);
+
+    expect(beforeSend(withException("Error", "The router state header was sent but could not be parsed."))).toBeNull();
+  });
+
   it("conserve une vraie erreur de rendu serveur", () => {
     const { beforeSend } = buildUiSentryOptions("next-server");
 

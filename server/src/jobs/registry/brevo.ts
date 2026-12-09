@@ -72,9 +72,11 @@ export const brevoJobs = {
 export const brevoCrons = {
   // 05h00 Paris — synchro complète des contacts TBA vers Brevo (si le toggle daily full sync est actif)
   // Mesuré sur 90 j : durée max 0,2 s.
+  // Marge de 45 min : le samedi, les statuts d'effectifs partent à la même minute sur le worker
+  // unique et durent jusqu'à 36 min ; avec 15 min, le monitor passait en « missed ».
   "Synchro Brevo de tous les contacts TBA à 5h": {
     cron_string: "0 5 * * *",
-    checkinMargin: 15,
+    checkinMargin: 45,
     maxRuntimeInMinutes: 5,
     handler: async () => {
       if (!(await isBrevoDailyFullSyncActive())) {
