@@ -2017,10 +2017,7 @@ export const getCompteursOngletsMissionLocale = async (organisation: IOrganisati
   };
 };
 
-export async function getAllEffectifsParMois(
-  organisation: IOrganisationMissionLocale | IOrganisationOrganismeFormation,
-  userId?: ObjectId
-) {
+export async function getAllEffectifsParMois(organisation: IOrganisationMissionLocale, userId?: ObjectId) {
   const fetchByType = (type: API_EFFECTIF_LISTE, tousLesMois = false, parDateReception = false) =>
     getEffectifsParMoisByMissionLocaleId(
       organisation,
@@ -2030,19 +2027,14 @@ export async function getAllEffectifsParMois(
       parDateReception
     );
 
-  // La liste ML des dossiers traités se navigue par année : elle a besoin de tous les mois.
-  const estMissionLocale = organisation.type === "MISSION_LOCALE";
-
   const [a_traiter, traite, prioritaire, injoignable_prioritaire, injoignable, a_traiter_ou_recontacter] =
     await Promise.all([
       fetchByType(API_EFFECTIF_LISTE.A_TRAITER),
-      fetchByType(API_EFFECTIF_LISTE.TRAITE, estMissionLocale, estMissionLocale),
+      fetchByType(API_EFFECTIF_LISTE.TRAITE, true, true),
       getEffectifARisqueByMissionLocaleId(organisation, API_EFFECTIF_LISTE.PRIORITAIRE),
       getEffectifARisqueByMissionLocaleId(organisation, API_EFFECTIF_LISTE.INJOIGNABLE_PRIORITAIRE),
       fetchByType(API_EFFECTIF_LISTE.INJOIGNABLE),
-      // Sous-onglet unique de la liste ruptures : à traiter et à recontacter dans les mêmes mois.
-      // Propre à l'espace ML : côté organisme, un dossier n'est jamais « à recontacter ».
-      estMissionLocale ? fetchByType(API_EFFECTIF_LISTE.A_TRAITER_OU_RECONTACTER, true, true) : [],
+      fetchByType(API_EFFECTIF_LISTE.A_TRAITER_OU_RECONTACTER, true, true),
     ]);
 
   return { a_traiter, traite, prioritaire, injoignable_prioritaire, injoignable, a_traiter_ou_recontacter };

@@ -8,10 +8,8 @@ import { API_EFFECTIF_LISTE, CONNAISSANCE_ML_ENUM } from "shared/models/data/mis
 import type { IOrganisation } from "shared/models/data/organisations.model";
 import { it, expect, describe, beforeEach, vi } from "vitest";
 
-import {
-  getAllEffectifsParMois,
-  updateOrDeleteMissionLocaleSnapshot,
-} from "@/common/actions/mission-locale/mission-locale.actions";
+import { getCfaEffectifsEnRupture } from "@/common/actions/cfa/cfa-effectifs-ruptures.actions";
+import { updateOrDeleteMissionLocaleSnapshot } from "@/common/actions/mission-locale/mission-locale.actions";
 import { getOrganisationOrganismeByOrganismeId } from "@/common/actions/organisations.actions";
 import {
   effectifsDb,
@@ -56,9 +54,15 @@ const ML_DATA = { ml_id: 609, nom: "MA MISSION LOCALE", type: "MISSION_LOCALE" a
 let EFFECTIF_ID: ObjectId;
 let requestAsOrganisation: RequestAsOrganisationFunc;
 
-const effectifsParMoisCfa = async () => {
+const nombreEffectifsEnRuptureCfa = async () => {
   const organisation = await getOrganisationOrganismeByOrganismeId(ORGANISME_ID);
-  return getAllEffectifsParMois(organisation!);
+  const { pagination } = await getCfaEffectifsEnRupture(organisation!, false, {
+    page: 1,
+    limit: 100,
+    sort: "date_rupture",
+    order: "desc",
+  });
+  return pagination.total;
 };
 
 describe("Mission Locale Routes", () => {
@@ -443,11 +447,7 @@ describe("Mission Locale Routes", () => {
     });
 
     it("Le CFA voit l'effectif", async () => {
-      const effectifs = await effectifsParMoisCfa();
-
-      expect(effectifs.a_traiter.reduce((acc, mois) => acc + mois.data.length, 0)).toStrictEqual(1);
-      // Le sous-onglet fusionné est propre à l'espace ML : rien à exposer côté organisme.
-      expect(effectifs.a_traiter_ou_recontacter).toStrictEqual([]);
+      expect(await nombreEffectifsEnRuptureCfa()).toStrictEqual(1);
     });
 
     it("Le CFA ne voit pas l'effectif qui a retrouvé un nouveau contrat", async () => {
@@ -463,8 +463,7 @@ describe("Mission Locale Routes", () => {
         }
       );
 
-      const effectifs = await effectifsParMoisCfa();
-      expect(effectifs.a_traiter.reduce((acc, mois) => acc + mois.data.length, 0)).toStrictEqual(0);
+      expect(await nombreEffectifsEnRuptureCfa()).toStrictEqual(0);
     });
 
     describe("Le CFA traite un jeune", () => {
@@ -659,8 +658,7 @@ describe("Mission Locale Routes", () => {
         const updatedEffectif = await effectifsDb().findOne({ _id: EFFECTIF_ID });
         await updateOrDeleteMissionLocaleSnapshot(updatedEffectif!);
 
-        const effectifs = await effectifsParMoisCfa();
-        expect(effectifs.a_traiter.reduce((acc, mois) => acc + mois.data.length, 0)).toStrictEqual(0);
+        expect(await nombreEffectifsEnRuptureCfa()).toStrictEqual(0);
 
         const after = await missionLocaleEffectifsDb().findOne({ effectif_id: EFFECTIF_ID });
         expect(after?.soft_deleted).toBeFalsy();
