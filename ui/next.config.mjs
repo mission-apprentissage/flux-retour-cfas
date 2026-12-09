@@ -124,6 +124,16 @@ const nextConfig = {
         permanent: false,
       },
       {
+        source: "/organismes/a-completer",
+        destination: "/organismes",
+        permanent: true,
+      },
+      {
+        source: "/mission-locale/validation/:path*",
+        destination: "/mission-locale",
+        permanent: true,
+      },
+      {
         source: "/sondage",
         destination: "https://tally.so/r/rjv1GN",
         basePath: false,
