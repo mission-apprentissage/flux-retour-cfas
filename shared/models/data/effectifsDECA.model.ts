@@ -20,22 +20,6 @@ const indexes: [IndexSpecification, CreateIndexesOptions][] = [
       unique: true,
     },
   ],
-  [
-    {
-      "apprenant.nom": "text",
-      "apprenant.prenom": "text",
-      annee_scolaire: "text",
-      id_erp_apprenant: "text",
-    },
-    {
-      name: "nom_prenom_annsco_iderp_text",
-      default_language: "french",
-      collation: {
-        locale: "simple", // simple binary comparison
-        strength: 1, // case and accent insensitive
-      },
-    },
-  ],
   [{ organisme_id: 1, created_at: 1 }, {}],
   [{ annee_scolaire: 1 }, { name: "annee_scolaire" }],
   [{ id_erp_apprenant: 1 }, { name: "id_erp_apprenant" }],
