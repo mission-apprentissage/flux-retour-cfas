@@ -16,7 +16,6 @@ export const READ_ONLY_IMPERSONATION_ALLOWED_GET: RegExp[] = [
   new RegExp(
     `^/api/v1/organismes/${ID}/cfa/(effectifs|effectifs-ruptures|suivi-mission-locale|unread-notifications-count|effectif/${ID})$`
   ),
-  new RegExp(`^/api/v1/organismes/${ID}/mission-locale/(effectifs-per-month|effectif/${ID})$`),
   // Espace Mission Locale : dossiers, compteurs, paramètres (l'export des dossiers reste exclu)
   new RegExp(
     `^/api/v1/organisation/mission-locale/(effectifs|compteurs-onglets|effectifs-per-month|villes|parametres|banner-stats|cfa-invitations|effectif/${ID})$`
