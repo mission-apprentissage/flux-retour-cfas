@@ -2,7 +2,6 @@ import * as Boom from "@hapi/boom";
 import { ObjectId } from "bson";
 import { differenceInYears } from "date-fns";
 import type { Document } from "mongodb";
-import { STATUT_APPRENANT } from "shared/constants";
 import { TOUS_LES_SECTEURS_CODE } from "shared/constants/franceTravail";
 import { API_EFFECTIF_LISTE, IEffectif, IPersonV2 } from "shared/models";
 import { FRANCE_TRAVAIL_SITUATION_ENUM } from "shared/models/data/franceTravailEffectif.model";
@@ -13,6 +12,7 @@ import { effectifsDb, franceTravailEffectifsDb, organisationsDb } from "@/common
 import { getCurrentAndNextStatus } from "../effectifs.statut.actions";
 import { getPersonV2FromIdentifiant } from "../personV2/personV2.actions";
 import { getRomeByRncp, getSecteurActivitesByCodeRome } from "../rome/rome.actions";
+import { STATUTS_SORTIE_RUPTURE } from "../shared/rupture-pipeline.utils";
 
 const escapeRegex = (str: string) => str.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
@@ -201,13 +201,11 @@ export const addATraiterField = () => {
   };
 };
 
-export const STATUTS_HORS_LISTE_A_TRAITER = [STATUT_APPRENANT.APPRENTI, STATUT_APPRENANT.FIN_DE_FORMATION];
-
 export const matchATraiter = (a_traiter: boolean) => {
   return {
     $match: {
       a_traiter: a_traiter,
-      ...(a_traiter ? { "current_status.value": { $nin: STATUTS_HORS_LISTE_A_TRAITER } } : {}),
+      ...(a_traiter ? { "current_status.value": { $nin: STATUTS_SORTIE_RUPTURE } } : {}),
     },
   };
 };
