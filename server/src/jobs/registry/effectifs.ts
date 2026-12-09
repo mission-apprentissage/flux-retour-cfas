@@ -1,6 +1,10 @@
+import { captureException } from "@sentry/node";
 import type { CronDef, JobDef } from "job-processor";
 import { ObjectId } from "mongodb";
 import { getAnneesScolaireListFromDate, subtractDaysUTC } from "shared/utils";
+
+import { updateFranceTravailEffectifCurrentStatus } from "@/common/actions/franceTravail/franceTravailEffectif.actions";
+import logger from "@/common/logger";
 
 import { scoreExistingEffectifs } from "../classifier/score-effectifs";
 import { updateComputedFields } from "../computed/update-computed";
@@ -105,7 +109,13 @@ export const effectifsCrons = {
       await hydratePreviousYearMissionLocaleEffectifStatut(evaluationDate, signal);
       // Sans ce rafraîchissement, `current_status` reste figé pour les dossiers dont le
       // CFA ne transmet plus : les sortants requalifiés ne seraient jamais masqués.
-      await updateMissionLocaleEffectifCurrentStatus(signal);
+      try {
+        await updateMissionLocaleEffectifCurrentStatus(signal);
+      } catch (error) {
+        logger.error({ error }, "Statuts des dossiers ML non rafraîchis");
+        captureException(error);
+      }
+      await updateFranceTravailEffectifCurrentStatus(signal);
     },
     resumable: true,
   },

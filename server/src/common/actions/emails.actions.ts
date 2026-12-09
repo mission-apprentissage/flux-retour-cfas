@@ -63,32 +63,6 @@ function addEmailError(token: string, e: unknown) {
   );
 }
 
-export async function markEmailAsDelivered(messageId: string) {
-  return usersMigrationDb().findOneAndUpdate(
-    { "emails.messageIds": messageId },
-    {
-      $unset: {
-        "emails.$.error": 1,
-      },
-    },
-    { returnDocument: "after" }
-  );
-}
-
-export async function markEmailAsFailed(messageId: string, type: string) {
-  return usersMigrationDb().findOneAndUpdate(
-    { "emails.messageIds": messageId },
-    {
-      $set: {
-        "emails.$.error": {
-          type,
-        },
-      },
-    },
-    { returnDocument: "after" }
-  );
-}
-
 export async function markEmailAsOpened(token: string) {
   return usersMigrationDb().findOneAndUpdate(
     { "emails.token": token },

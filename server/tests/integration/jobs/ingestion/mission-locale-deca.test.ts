@@ -1,17 +1,25 @@
 import { ObjectId } from "bson";
 import { MongoServerError } from "mongodb";
 import { SOURCE_APPRENANT, STATUT_APPRENANT } from "shared/constants";
-import { IEffectif, IOrganisation } from "shared/models";
+import { IEffectif, IOrganisation, IOrganisme } from "shared/models";
 import { IEffectifDECA } from "shared/models/data/effectifsDECA.model";
 import { SITUATION_ENUM } from "shared/models/data/missionLocaleEffectif.model";
 import { it, expect, describe, beforeAll, beforeEach, vi } from "vitest";
 
+import { createOrUpdateMissionLocaleStats } from "@/common/actions/mission-locale/mission-locale-stats.actions";
 import {
   createMissionLocaleSnapshot,
   matchFromJointOrganisme,
 } from "@/common/actions/mission-locale/mission-locale.actions";
+import { withStatsMlDifferees } from "@/common/actions/mission-locale/statsMlDifferees";
 import * as collectionsModule from "@/common/model/collections";
-import { missionLocaleEffectifsDb, organisationsDb, organismesDb } from "@/common/model/collections";
+import {
+  missionLocaleEffectifsDb,
+  missionLocaleEffectifsLogDb,
+  missionLocaleStatsDb,
+  organisationsDb,
+  organismesDb,
+} from "@/common/model/collections";
 import { createIndexes } from "@/common/model/indexes";
 import { createRandomOrganisme } from "@tests/data/randomizedSample";
 import { useMongo } from "@tests/jest/setupMongo";
@@ -384,6 +392,44 @@ describe("Filtrage DECA pour les snapshots Mission Locale", () => {
       const result = await createMissionLocaleSnapshot(effectif);
 
       expect(result?.upserted).toBe(true);
+    });
+  });
+
+  describe("Statistiques ML différées", () => {
+    it("écrit en fin de contexte le document du jour de fin, identique à un recalcul à ce moment", async () => {
+      const ml = await organisationsDb().findOne({ type: "MISSION_LOCALE", ml_id: ML_ID });
+      const jourDeFin = { mission_locale_id: ml?._id, computed_day: new Date("2025-12-16T00:00:00.000Z") };
+      let statsPendant: unknown = "non lu";
+
+      await withStatsMlDifferees(async () => {
+        await createMissionLocaleSnapshot(createBaseDecaEffectif());
+        statsPendant = await missionLocaleStatsDb().findOne({ mission_locale_id: ml?._id });
+        vi.setSystemTime(new Date("2025-12-16T10:00:00Z"));
+      });
+
+      const differees = await missionLocaleStatsDb().findOne(jourDeFin);
+      await createOrUpdateMissionLocaleStats(ml!._id);
+      const immediates = await missionLocaleStatsDb().findOne(jourDeFin);
+
+      expect(statsPendant).toBeNull();
+      expect(differees?.stats.total).toBe(1);
+      expect(differees?.stats).toEqual(immediates?.stats);
+      expect(differees?.segments).toEqual(immediates?.segments);
+    });
+
+    it("garde immédiat le recalcul du dédoublonnage quand l'ERP remplace le DECA", async () => {
+      const ml = await organisationsDb().findOne({ type: "MISSION_LOCALE", ml_id: ML_ID });
+      let statsPendant: unknown = null;
+
+      await withStatsMlDifferees(async () => {
+        await createMissionLocaleSnapshot(createBaseDecaEffectif({ apprenant: makeApprenant("DUPONT", "Jean", 20) }));
+        await createMissionLocaleSnapshot(
+          createBaseErpEffectif({ _id: new ObjectId(), apprenant: makeApprenant("DUPONT", "Jean", 20) })
+        );
+        statsPendant = await missionLocaleStatsDb().findOne({ mission_locale_id: ml?._id });
+      });
+
+      expect(statsPendant).not.toBeNull();
     });
   });
 
@@ -760,6 +806,24 @@ describe("Filtrage DECA pour les snapshots Mission Locale", () => {
       expect(active.length).toBe(1);
       expect(softDeleted.length).toBe(1);
       expect(active[0].effectif_id.toString()).toBe(erpML2._id.toString());
+    });
+
+    it("garde immédiat le recalcul de l'ancienne ML pendant l'import DECA", async () => {
+      const mlA = await organisationsDb().findOne({ type: "MISSION_LOCALE", ml_id: ML_ID });
+      let statsPendant: unknown = null;
+
+      await withStatsMlDifferees(async () => {
+        await createMissionLocaleSnapshot(
+          createBaseErpEffectif({ apprenant: makeApprenant("TESTNOM_G", "Prenomg", 21) })
+        );
+        await missionLocaleStatsDb().deleteMany({});
+        await createMissionLocaleSnapshot(
+          createBaseErpEffectif({ _id: new ObjectId(), apprenant: makeApprenant("TESTNOM_G", "Prenomg", 21, ML_ID_2) })
+        );
+        statsPendant = await missionLocaleStatsDb().findOne({ mission_locale_id: mlA?._id });
+      });
+
+      expect(statsPendant).not.toBeNull();
     });
 
     it("ERP dans ML-A, puis DECA pour même personne dans ML-B → DECA rejeté, ERP intact", async () => {
@@ -1302,6 +1366,122 @@ describe("Filtrage DECA pour les snapshots Mission Locale", () => {
         .find({ soft_deleted: { $ne: true } })
         .toArray();
       expect(mlEffectifs.length).toBe(2);
+    });
+  });
+
+  describe("Fusion entre organismes sans lien", () => {
+    const ML_ID_2 = 611;
+    const donneesCfa = {
+      acc_conjoint: true,
+      commentaires: "Absences répétées",
+      reponse_at: new Date("2025-12-02"),
+      has_unread_notification: false,
+    };
+
+    beforeEach(async () => {
+      await organisationsDb().insertOne({
+        _id: new ObjectId(),
+        type: "MISSION_LOCALE",
+        nom: "TROISIEME MISSION LOCALE",
+        created_at: new Date(),
+        ml_id: ML_ID_2,
+        email: "",
+        telephone: "",
+        site_web: "",
+      });
+    });
+
+    const qualifier = async (effectifId: ObjectId, champsCfa: Record<string, unknown>) => {
+      await missionLocaleEffectifsDb().updateOne(
+        { effectif_id: effectifId },
+        { $set: { situation: SITUATION_ENUM.RDV_PRIS, commentaires: "Rendez-vous fixé", ...champsCfa } }
+      );
+      const dossier = await missionLocaleEffectifsDb().findOne({ effectif_id: effectifId });
+      await missionLocaleEffectifsLogDb().insertOne({
+        _id: new ObjectId(),
+        mission_locale_effectif_id: dossier!._id,
+        situation: SITUATION_ENUM.RDV_PRIS,
+        created_at: new Date(),
+        created_by: new ObjectId(),
+        read_by: [],
+      });
+    };
+
+    const declaration = () => ({
+      date_rupture: new Date("2025-12-01"),
+      declared_at: new Date("2025-12-02"),
+      declared_by: new ObjectId(),
+    });
+
+    it("changement de ML et de CFA : le suivi ML suit le jeune, les données du CFA restent sur l'ancien dossier", async () => {
+      const ancien = createBaseErpEffectif({ apprenant: makeApprenant("TESTNOM_X", "Prenomx", 21) });
+      await createMissionLocaleSnapshot(ancien);
+      await qualifier(ancien._id, { organisme_data: donneesCfa });
+
+      const nouveau = createBaseErpEffectif({
+        _id: new ObjectId(),
+        apprenant: makeApprenant("TESTNOM_X", "Prenomx", 21, ML_ID_2),
+      });
+      expect((await createMissionLocaleSnapshot(nouveau))?.upserted).toBe(true);
+
+      const keeper = await missionLocaleEffectifsDb().findOne({ effectif_id: nouveau._id });
+      expect(keeper?.situation).toBe(SITUATION_ENUM.RDV_PRIS);
+      expect(keeper?.commentaires).toBe("Rendez-vous fixé");
+      expect(keeper?.organisme_data).toBeFalsy();
+      expect(await missionLocaleEffectifsLogDb().countDocuments({ mission_locale_effectif_id: keeper!._id })).toBe(1);
+
+      const clos = await missionLocaleEffectifsDb().findOne({ effectif_id: ancien._id });
+      expect(clos?.soft_deleted).toBe(true);
+      expect(clos?.organisme_data?.commentaires).toBe("Absences répétées");
+    });
+
+    it("DECA d'un CFA remplacé par l'ERP d'un autre CFA : ni données CFA ni déclaration recopiées", async () => {
+      const deca = createBaseDecaEffectif({ apprenant: makeApprenant("TESTNOM_Y", "Prenomy", 21) });
+      await createMissionLocaleSnapshot(deca);
+      await qualifier(deca._id, { organisme_data: donneesCfa, cfa_rupture_declaration: declaration() });
+
+      const erp = createBaseErpEffectif({ _id: new ObjectId(), apprenant: makeApprenant("TESTNOM_Y", "Prenomy", 21) });
+      expect((await createMissionLocaleSnapshot(erp))?.upserted).toBe(true);
+
+      const keeper = await missionLocaleEffectifsDb().findOne({ effectif_id: erp._id });
+      expect(keeper?.situation).toBe(SITUATION_ENUM.RDV_PRIS);
+      expect(keeper?.organisme_data).toBeFalsy();
+      expect(keeper?.cfa_rupture_declaration).toBeFalsy();
+    });
+
+    it("DECA chez le formateur remplacé par l'ERP du responsable lié : données CFA et déclaration recopiées", async () => {
+      const formateur = { _id: new ObjectId(), ...createRandomOrganisme(), uai: "0141866C", siret: "78071394700015" };
+      const responsable = {
+        _id: new ObjectId(),
+        ...createRandomOrganisme(),
+        uai: "0141867D",
+        siret: "78071394700023",
+      };
+      await organismesDb().insertMany([
+        testDoc<IOrganisme>({
+          ...formateur,
+          organismesResponsables: [{ _id: responsable._id, siret: responsable.siret }],
+        }),
+        testDoc<IOrganisme>({ ...responsable, organismesFormateurs: [{ _id: formateur._id, siret: formateur.siret }] }),
+      ]);
+
+      const deca = createBaseDecaEffectif({
+        organisme_id: formateur._id,
+        apprenant: makeApprenant("TESTNOM_Z", "Prenomz", 21),
+      });
+      await createMissionLocaleSnapshot(deca);
+      await qualifier(deca._id, { organisme_data: donneesCfa, cfa_rupture_declaration: declaration() });
+
+      const erp = createBaseErpEffectif({
+        _id: new ObjectId(),
+        organisme_id: responsable._id,
+        apprenant: makeApprenant("TESTNOM_Z", "Prenomz", 21),
+      });
+      expect((await createMissionLocaleSnapshot(erp))?.upserted).toBe(true);
+
+      const keeper = await missionLocaleEffectifsDb().findOne({ effectif_id: erp._id });
+      expect(keeper?.organisme_data?.commentaires).toBe("Absences répétées");
+      expect(keeper?.cfa_rupture_declaration?.date_rupture).toEqual(new Date("2025-12-01"));
     });
   });
 

@@ -79,6 +79,8 @@ import {
 } from "@/common/actions/organismes/organismes.duplicates.actions";
 import { searchOrganismesFormations } from "@/common/actions/organismes/organismes.formations.actions";
 import { createSession, removeSession } from "@/common/actions/sessions.actions";
+import { loginSipaVnext } from "@/common/actions/sipa-vnext-comptes.actions";
+import { getSuiviSipaVnextEffectifs, parseSuiviVnextQuery } from "@/common/actions/sipa-vnext.actions";
 import {
   getSuiviSipaEffectifs,
   isSipaConfigured,
@@ -122,7 +124,7 @@ import { authMiddleware, checkActivationToken, checkPasswordToken } from "./help
 import errorMiddleware, { dependanceIndisponible } from "./middlewares/errorMiddleware";
 import {
   requireAdministrator,
-  requireCfaAdminIfCfa,
+  requireAdminSiOrganisationAvecAdministrateurs,
   requireEffectifOrganismePermission,
   requireMissionLocale,
   requireOrganismePermission,
@@ -155,6 +157,7 @@ import { restrictReadOnlyImpersonation } from "./middlewares/readOnlyImpersonati
 import requireApiKeyAuthenticationMiddleware from "./middlewares/requireApiKeyAuthentication";
 import requireBearerAuthentication from "./middlewares/requireBearerAuthentication";
 import requireSipaAuthentication from "./middlewares/requireSipaAuthentication";
+import requireSipaVnextAuthentication from "./middlewares/requireSipaVnextAuthentication";
 import validateRequestMiddleware from "./middlewares/validateRequestMiddleware";
 import { openApiFilePath } from "./open-api-path";
 import affelnetRoutesAdmin from "./routes/admin.routes/affelnet.routes";
@@ -217,6 +220,44 @@ const sipaSuiviRateLimiter = new RateLimiterMemory({
 async function sipaSuiviRateLimitMiddleware(req: express.Request, res: express.Response, next: express.NextFunction) {
   try {
     await sipaSuiviRateLimiter.consume(req.ip || "unknown");
+    next();
+  } catch {
+    next(Boom.tooManyRequests("Trop de requêtes, réessayez plus tard"));
+  }
+}
+
+export const sipaVnextLoginRateLimiter = new RateLimiterMemory({
+  keyPrefix: "sipa_vnext_login",
+  points: 20,
+  duration: 15 * 60,
+});
+
+async function sipaVnextLoginRateLimitMiddleware(
+  req: express.Request,
+  res: express.Response,
+  next: express.NextFunction
+) {
+  try {
+    await sipaVnextLoginRateLimiter.consume(req.ip || "unknown");
+    next();
+  } catch {
+    next(Boom.tooManyRequests("Trop de tentatives, réessayez plus tard"));
+  }
+}
+
+const sipaVnextSuiviRateLimiter = new RateLimiterMemory({
+  keyPrefix: "sipa_vnext_suivi",
+  points: 2000,
+  duration: 60,
+});
+
+async function sipaVnextSuiviRateLimitMiddleware(
+  req: express.Request,
+  res: express.Response,
+  next: express.NextFunction
+) {
+  try {
+    await sipaVnextSuiviRateLimiter.consume(req.ip || "unknown");
     next();
   } catch {
     next(Boom.tooManyRequests("Trop de requêtes, réessayez plus tard"));
@@ -443,6 +484,24 @@ function setupRoutes(app: Application) {
       requireSipaAuthentication(),
       returnResult(async (req) => {
         return getSuiviSipaEffectifs(await parseSuiviQuery(req.query));
+      })
+    )
+    .post(
+      "/api/vnext/auth/login",
+      sipaVnextLoginRateLimitMiddleware,
+      returnResult(async (req) => {
+        const { username, password } = await validateFullZodObjectSchema(req.body, zSipaLoginBody.shape);
+        const result = await loginSipaVnext(username, password);
+        await sipaVnextLoginRateLimiter.reward(req.ip || "unknown");
+        return result;
+      })
+    )
+    .get(
+      "/api/vnext/affelnet/suivi",
+      sipaVnextSuiviRateLimitMiddleware,
+      requireSipaVnextAuthentication(),
+      returnResult(async (req) => {
+        return getSuiviSipaVnextEffectifs(await parseSuiviVnextQuery(req.query));
       })
     )
     .post(
@@ -939,7 +998,7 @@ function setupRoutes(app: Application) {
       )
       .post(
         "/membres/batch",
-        requireCfaAdminIfCfa,
+        requireAdminSiOrganisationAvecAdministrateurs,
         heavyLimiter,
         returnResult(async (req) => {
           const batchSchema = {
@@ -961,28 +1020,28 @@ function setupRoutes(app: Application) {
       )
       .delete(
         "/membres/:userId",
-        requireCfaAdminIfCfa,
+        requireAdminSiOrganisationAvecAdministrateurs,
         returnResult(async (req) => {
           await removeUserFromOrganisation(req.user, req.params.userId as string);
         })
       )
       .post(
         "/membres/:userId/validate",
-        requireCfaAdminIfCfa,
+        requireAdminSiOrganisationAvecAdministrateurs,
         returnResult(async (req) => {
           await validateMembre(req.user, req.params.userId as string);
         })
       )
       .post(
         "/membres/:userId/reject",
-        requireCfaAdminIfCfa,
+        requireAdminSiOrganisationAvecAdministrateurs,
         returnResult(async (req) => {
           await rejectMembre(req.user, req.params.userId as string);
         })
       )
       .put(
         "/membres/:userId/role",
-        requireCfaAdminIfCfa,
+        requireAdminSiOrganisationAvecAdministrateurs,
         returnResult(async (req) => {
           const { role } = await validateFullZodObjectSchema(req.body, { role: z.enum(["admin", "member"]) });
           await updateMemberRole(req.user, req.params.userId as string, role);
@@ -996,14 +1055,14 @@ function setupRoutes(app: Application) {
       )
       .delete(
         "/invitations/:invitationId",
-        requireCfaAdminIfCfa,
+        requireAdminSiOrganisationAvecAdministrateurs,
         returnResult(async (req) => {
           await cancelInvitation(req.user, req.params.invitationId as string);
         })
       )
       .post(
         "/invitations/:invitationId/resend",
-        requireCfaAdminIfCfa,
+        requireAdminSiOrganisationAvecAdministrateurs,
         returnResult(async (req) => {
           await resendInvitationEmail(req.user, req.params.invitationId as string);
         })

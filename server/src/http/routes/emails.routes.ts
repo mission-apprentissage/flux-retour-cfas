@@ -1,33 +1,7 @@
 import * as Boom from "@hapi/boom";
 import express, { NextFunction, Request, Response } from "express";
-import passport from "passport";
-import { Strategy as LocalAPIKeyStrategy } from "passport-localapikey";
-import { z } from "zod";
 
-import {
-  checkIfEmailExists,
-  unsubscribeUser,
-  markEmailAsOpened,
-  markEmailAsFailed,
-  markEmailAsDelivered,
-  renderEmail,
-} from "@/common/actions/emails.actions";
-import config from "@/config";
-
-function checkWebhookKey() {
-  passport.use(
-    new LocalAPIKeyStrategy(
-      {
-        apiKeyField: "webhookKey",
-      },
-      async (apiKey, done) => {
-        return done(null, config.smtp.webhookKey === apiKey ? { apiKey } : false);
-      }
-    )
-  );
-
-  return passport.authenticate("localapikey", { session: false, failWithError: true });
-}
+import { checkIfEmailExists, unsubscribeUser, markEmailAsOpened, renderEmail } from "@/common/actions/emails.actions";
 
 export default () => {
   const router = express.Router(); // eslint-disable-line new-cap
@@ -54,24 +28,6 @@ export default () => {
 
     res.writeHead(200, { "Content-Type": "image/gif" });
     res.end(Buffer.from("R0lGODlhAQABAIAAAP///wAAACH5BAEAAAAALAAAAAABAAEAAAICRAEAOw==", "base64"), "binary");
-  });
-
-  router.post("/webhook", checkWebhookKey(), async (req, res) => {
-    const parameters = await z
-      .object({
-        event: z.string(), //https://developers.sendinblue.com/docs/transactional-webhooks
-        "message-id": z.string(),
-      })
-      .passthrough()
-      .parseAsync(req.body);
-
-    if (parameters.event === "delivered") {
-      markEmailAsDelivered(parameters["message-id"]);
-    } else {
-      markEmailAsFailed(parameters["message-id"], parameters.event);
-    }
-
-    return res.json({});
   });
 
   router.get("/:token/unsubscribe", checkEmailToken, async (req, res) => {

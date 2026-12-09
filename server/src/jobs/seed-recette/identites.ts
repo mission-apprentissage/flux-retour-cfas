@@ -1,6 +1,6 @@
 export const EMAIL_DOMAIN = "example.com";
 
-const PRENOMS: Array<{ prenom: string; sexe: "M" | "F" }> = [
+export const PRENOMS: Array<{ prenom: string; sexe: "M" | "F" }> = [
   { prenom: "Léa", sexe: "F" },
   { prenom: "Lucas", sexe: "M" },
   { prenom: "Chloé", sexe: "F" },

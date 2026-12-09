@@ -3,10 +3,12 @@ import { ObjectId } from "bson";
 import type { IMissionLocaleEffectif, IMissionLocaleStats } from "shared/models";
 import { SITUATION_ENUM } from "shared/models/data/missionLocaleEffectif.model";
 import type { IOrganisationCreate } from "shared/models/data/organisations.model";
+import { getActiveAnneesScolaires } from "shared/utils/anneeScolaire";
 import { beforeEach, describe, expect, it } from "vitest";
 
 import {
   auditLogsDb,
+  effectifsDb,
   invitationsDb,
   missionLocaleCfaInvitationsDb,
   missionLocaleEffectifsDb,
@@ -1247,7 +1249,7 @@ describe("Indicateurs ML routes (territoriales)", () => {
       await organismesDb().insertMany(
         [
           buildOrganisme(CFA_A, "11", { has_account: true }),
-          buildOrganisme(new ObjectId(), "11"),
+          buildOrganisme(new ObjectId(), "11", { formations_count: 2 }),
           buildOrganisme(new ObjectId(), "11", { ferme: true, has_account: true }),
           buildOrganisme(new ObjectId(), "11", { est_dans_le_referentiel: "absent" }),
           buildOrganisme(CFA_B, "84", { has_account: true }),
@@ -1270,6 +1272,25 @@ describe("Indicateurs ML routes (territoriales)", () => {
         avec_compte: { current: 1 },
         avec_collaboration: { current: 1 },
       });
+    });
+
+    it("Ne compte que les CFA avec une offre publiée, des effectifs récents ou un compte", async () => {
+      await organismesDb().insertMany(
+        [
+          buildOrganisme(new ObjectId(), "11", { effectifs_annees_actives_count: 4 }),
+          buildOrganisme(new ObjectId(), "11", { formations_count: 0, effectifs_annees_actives_count: 0 }),
+          buildOrganisme(new ObjectId(), "11", { nature: "lieu_formation", has_account: false }),
+        ] as never[],
+        { bypassDocumentValidation: true }
+      );
+
+      const response = await requestAsOrganisation(
+        DREETS_IDF,
+        "get",
+        "/api/v1/organisation/indicateurs-ml/stats/cfa/adoption"
+      );
+
+      expect(response.data).toMatchObject({ estimation: 3, avec_compte: { current: 1 } });
     });
 
     it("Date la création du compte d'un CFA par la confirmation de son premier utilisateur", async () => {
@@ -1371,16 +1392,23 @@ describe("Indicateurs ML routes (territoriales)", () => {
           buildOrganisme(
             CFA_ALPHA,
             { region: "11", departement: "77", commune: "Melun", code_postal: "77000" },
-            { raison_sociale: " Alpha", uai: "0771234A", qualiopi: false }
+            { raison_sociale: " Alpha", uai: "0771234A", qualiopi: false, effectifs_annees_actives_count: 3 }
           ),
           buildOrganisme(CFA_GAMMA, idf, {
             enseigne: "Gamma",
             nature: "formateur",
+            formations_count: 2,
             is_allowed_collab: true,
             collab_suspended_at: new Date(),
           }),
-          buildOrganisme(new ObjectId(), idf, { enseigne: "Fermé", ferme: true }),
-          buildOrganisme(CFA_B, { region: "84", departement: "69", commune: "Lyon" }, { enseigne: "Delta" }),
+          buildOrganisme(new ObjectId(), idf, { enseigne: "Fermé", ferme: true, formations_count: 1 }),
+          buildOrganisme(new ObjectId(), idf, { enseigne: "Lieu", nature: "lieu_formation" }),
+          buildOrganisme(new ObjectId(), idf, { enseigne: "Sans activité", effectifs_annees_actives_count: 0 }),
+          buildOrganisme(
+            CFA_B,
+            { region: "84", departement: "69", commune: "Lyon" },
+            { enseigne: "Delta", formations_count: 1 }
+          ),
         ] as never[],
         { bypassDocumentValidation: true }
       );
@@ -1499,6 +1527,31 @@ describe("Indicateurs ML routes (territoriales)", () => {
       const exportAdmin = await requestAsOrganisation(ADMIN, "get", `${BASE}/export?sort_by=nom&sort_order=asc`);
       expect(exportAdmin.status).toBe(200);
       expect(noms({ data: exportAdmin.data })).toEqual(["Alpha", "Beta", "Delta", "Gamma"]);
+    });
+
+    it("Exporte la compatibilité collaboration ML comptée par la carte", async () => {
+      const [anneeEnCours] = getActiveAnneesScolaires(new Date());
+      await effectifsDb().insertMany(
+        [CFA_ALPHA, CFA_A, CFA_GAMMA].map((organisme_id) => ({
+          _id: new ObjectId(),
+          organisme_id,
+          annee_scolaire: anneeEnCours,
+        })) as never[],
+        { bypassDocumentValidation: true }
+      );
+
+      const exportAdmin = await requestAsOrganisation(ADMIN, "get", `${BASE}/export?sort_by=nom&sort_order=asc`);
+      const compatibles = exportAdmin.data.data
+        .filter((row: { compatible_collab: boolean }) => row.compatible_collab)
+        .map((row: { nom: string }) => row.nom);
+      expect(compatibles).toEqual(["Alpha"]);
+
+      const adoption = await requestAsOrganisation(
+        ADMIN,
+        "get",
+        "/api/v1/organisation/indicateurs-ml/stats/cfa/adoption"
+      );
+      expect(adoption.data.compatibles).toBe(compatibles.length);
     });
   });
 

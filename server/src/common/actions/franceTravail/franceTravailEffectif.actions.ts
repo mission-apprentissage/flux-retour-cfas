@@ -7,11 +7,12 @@ import { API_EFFECTIF_LISTE, IEffectif, IPersonV2 } from "shared/models";
 import { FRANCE_TRAVAIL_SITUATION_ENUM } from "shared/models/data/franceTravailEffectif.model";
 
 import logger from "@/common/logger";
-import { franceTravailEffectifsDb, organisationsDb } from "@/common/model/collections";
+import { effectifsDb, franceTravailEffectifsDb, organisationsDb } from "@/common/model/collections";
 
 import { getCurrentAndNextStatus } from "../effectifs.statut.actions";
 import { getPersonV2FromIdentifiant } from "../personV2/personV2.actions";
 import { getRomeByRncp, getSecteurActivitesByCodeRome } from "../rome/rome.actions";
+import { STATUTS_SORTIE_RUPTURE } from "../shared/rupture-pipeline.utils";
 
 const escapeRegex = (str: string) => str.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
@@ -204,6 +205,7 @@ export const matchATraiter = (a_traiter: boolean) => {
   return {
     $match: {
       a_traiter: a_traiter,
+      ...(a_traiter ? { "current_status.value": { $nin: STATUTS_SORTIE_RUPTURE } } : {}),
     },
   };
 };
@@ -889,6 +891,55 @@ export const createFranceTravailEffectifSnapshot = async (effectif: IEffectif, w
   } catch (e) {
     logger.error({ err: e, effectifId: effectif._id }, "Error while creating France Travail effectif snapshot");
   }
+};
+
+const TAILLE_LOT_STATUTS = 1000;
+
+export const updateFranceTravailEffectifCurrentStatus = async (signal?: AbortSignal) => {
+  let lot: Array<{ _id: ObjectId; current_status?: { value?: string | null; date?: Date | null } | null }> = [];
+  let misAJour = 0;
+
+  const traiterLot = async () => {
+    const effectifIds = lot.map(({ _id }) => _id);
+    const parcoursParEffectif = new Map(
+      (
+        await effectifsDb()
+          .find({ _id: { $in: effectifIds } }, { projection: { "_computed.statut.parcours": 1 } })
+          .toArray()
+      ).map((effectif) => [effectif._id.toString(), effectif._computed?.statut?.parcours])
+    );
+    const now = new Date();
+    const operations = lot.flatMap((dossier) => {
+      const parcours = parcoursParEffectif.get(dossier._id.toString());
+      if (!parcours) return [];
+      const { current } = getCurrentAndNextStatus(parcours, now);
+      const value = current?.valeur ?? null;
+      const date = current?.date ?? null;
+      if (dossier.current_status?.value === value && dossier.current_status?.date?.getTime() === date?.getTime()) {
+        return [];
+      }
+      return [{ updateOne: { filter: { _id: dossier._id }, update: { $set: { current_status: { value, date } } } } }];
+    });
+    if (operations.length > 0) {
+      await franceTravailEffectifsDb().bulkWrite(operations);
+      misAJour += operations.length;
+    }
+    lot = [];
+  };
+
+  const cursor = franceTravailEffectifsDb().find(
+    { soft_deleted: { $ne: true } },
+    { projection: { _id: 1, current_status: 1 } }
+  );
+  for await (const dossier of cursor) {
+    if (signal?.aborted) break;
+    lot.push(dossier);
+    if (lot.length >= TAILLE_LOT_STATUTS) await traiterLot();
+  }
+  if (lot.length > 0) await traiterLot();
+
+  logger.info({ misAJour }, "France Travail : statuts courants rafraîchis");
+  return { misAJour };
 };
 
 export const dedupeFranceTravailEffectifSnapshots = async (effectifId: ObjectId, personId: ObjectId | null) => {

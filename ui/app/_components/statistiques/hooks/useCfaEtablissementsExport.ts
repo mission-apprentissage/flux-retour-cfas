@@ -1,5 +1,5 @@
 import { DEPARTEMENTS_BY_CODE } from "shared/constants/territoires";
-import type { ICfaEtablissement } from "shared/models/data/nationalStats.model";
+import type { ICfaEtablissementExport } from "shared/models/data/nationalStats.model";
 
 import { cfaEtablissementsExportColumns } from "@/common/exports";
 import { _get } from "@/common/httpClient";
@@ -14,7 +14,7 @@ const ouiNon = (value: boolean | null) => (value === null ? "" : value ? "Oui" :
 
 export function useCfaEtablissementsExport(params: CfaEtablissementsParams) {
   return useStatsXlsxExport("Etablissements-de-formation", cfaEtablissementsExportColumns, async () => {
-    const { data } = await _get<{ data: ICfaEtablissement[] }>(
+    const { data } = await _get<{ data: ICfaEtablissementExport[] }>(
       `${INDICATEURS_ML_BASE}/stats/cfa/etablissements/export`,
       { params: buildCfaEtablissementsRequestParams(params) }
     );
@@ -33,6 +33,7 @@ export function useCfaEtablissementsExport(params: CfaEtablissementsParams) {
         code_postal: row.adresse?.code_postal ?? "",
         commune: row.adresse?.commune ?? "",
         adresse: row.adresse?.complete ?? "",
+        compatible_collab: ouiNon(row.compatible_collab),
         compte_tba: ouiNon(row.has_account),
         collab_active: ouiNon(row.collab_active),
         nb_collaborations: row.nb_collaborations,

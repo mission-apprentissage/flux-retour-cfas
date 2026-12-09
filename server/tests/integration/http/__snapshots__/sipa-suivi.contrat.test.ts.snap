@@ -1,0 +1,294 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`Contrat de sortie figé de GET /api/v2/affelnet/suivi > pagination : 1 000 élèves par page, ordre stable, page 2 complète 1`] = `
+{
+  "apprenant": {
+    "dateNaissance": "2009-01-01",
+    "ine": null,
+    "nom": "ELEVE0000",
+    "prenom": "Test",
+  },
+  "contrats": null,
+  "dateActualisation": "2026-10-01",
+  "formation": {
+    "dateDebutFormation": "2025-09-15",
+    "dateFinFormation": "2027-06-30",
+    "dateInscriptionCfa": "2025-07-01",
+    "diplomeNiveau": "4",
+    "intituleDiplome": "BAC PRO CONTRAT",
+  },
+  "organismeFormation": {
+    "adresse": "1 RUE DU CONTRAT 59000 LILLE",
+    "denomination": "CFA CONTRAT LILLE",
+    "departement": "059",
+    "siret": "19040492100016",
+    "uaiCfa": "0590001A",
+  },
+  "source": "CFA",
+}
+`;
+
+exports[`Contrat de sortie figé de GET /api/v2/affelnet/suivi > pagination : 1 000 élèves par page, ordre stable, page 2 complète 2`] = `
+{
+  "effectifs": [
+    {
+      "apprenant": {
+        "dateNaissance": "2009-01-01",
+        "ine": null,
+        "nom": "ELEVE1000",
+        "prenom": "Test",
+      },
+      "contrats": null,
+      "dateActualisation": "2026-10-01",
+      "formation": {
+        "dateDebutFormation": "2025-09-15",
+        "dateFinFormation": "2027-06-30",
+        "dateInscriptionCfa": "2025-07-01",
+        "diplomeNiveau": "4",
+        "intituleDiplome": "BAC PRO CONTRAT",
+      },
+      "organismeFormation": {
+        "adresse": "1 RUE DU CONTRAT 59000 LILLE",
+        "denomination": "CFA CONTRAT LILLE",
+        "departement": "059",
+        "siret": "19040492100016",
+        "uaiCfa": "0590001A",
+      },
+      "source": "CFA",
+    },
+    {
+      "apprenant": {
+        "dateNaissance": "2009-01-01",
+        "ine": null,
+        "nom": "ELEVE1001",
+        "prenom": "Test",
+      },
+      "contrats": null,
+      "dateActualisation": "2026-10-01",
+      "formation": {
+        "dateDebutFormation": "2025-09-15",
+        "dateFinFormation": "2027-06-30",
+        "dateInscriptionCfa": "2025-07-01",
+        "diplomeNiveau": "4",
+        "intituleDiplome": "BAC PRO CONTRAT",
+      },
+      "organismeFormation": {
+        "adresse": "1 RUE DU CONTRAT 59000 LILLE",
+        "denomination": "CFA CONTRAT LILLE",
+        "departement": "059",
+        "siret": "19040492100016",
+        "uaiCfa": "0590001A",
+      },
+      "source": "CFA",
+    },
+  ],
+  "metadonnees": {
+    "page": 2,
+    "totalElements": 1002,
+    "totalPages": 2,
+  },
+}
+`;
+
+exports[`Contrat de sortie figé de GET /api/v2/affelnet/suivi > réponse complète sur un jeu fixe : filtres, dédoublonnage, ruptures, adresses, départements 1`] = `
+{
+  "effectifs": [
+    {
+      "apprenant": {
+        "dateNaissance": "2009-01-01",
+        "ine": "111111111AA",
+        "nom": "ALPHA",
+        "prenom": "Anne",
+      },
+      "contrats": {
+        "dateConclusionContrat": null,
+        "dateDebutContrat": "2025-09-15",
+        "dateFinContrat": "2027-06-30",
+      },
+      "dateActualisation": "2026-10-01",
+      "formation": {
+        "dateDebutFormation": "2025-09-15",
+        "dateFinFormation": "2027-06-30",
+        "dateInscriptionCfa": "2025-07-01",
+        "diplomeNiveau": "4",
+        "intituleDiplome": "BAC PRO CONTRAT",
+      },
+      "organismeFormation": {
+        "adresse": "1 RUE DU CONTRAT 59000 LILLE",
+        "denomination": "CFA CONTRAT LILLE",
+        "departement": "059",
+        "siret": "19040492100016",
+        "uaiCfa": "0590001A",
+      },
+      "source": "CFA",
+    },
+    {
+      "apprenant": {
+        "dateNaissance": "2009-01-01",
+        "ine": "222222222BB",
+        "nom": "BRAVO",
+        "prenom": "Bob",
+      },
+      "contrats": {
+        "dateConclusionContrat": null,
+        "dateDebutContrat": "2025-10-01",
+        "dateFinContrat": "2027-06-30",
+      },
+      "dateActualisation": "2026-10-01",
+      "formation": {
+        "dateDebutFormation": "2025-09-15",
+        "dateFinFormation": "2027-06-30",
+        "dateInscriptionCfa": "2025-07-01",
+        "diplomeNiveau": "4",
+        "intituleDiplome": "BAC PRO CONTRAT",
+      },
+      "organismeFormation": {
+        "adresse": "1 RUE DU CONTRAT 59000 LILLE",
+        "denomination": "CFA CONTRAT LILLE",
+        "departement": "059",
+        "siret": "19040492100016",
+        "uaiCfa": "0590001A",
+      },
+      "source": "DECA",
+    },
+    {
+      "apprenant": {
+        "dateNaissance": "2009-01-01",
+        "ine": null,
+        "nom": "DELTA",
+        "prenom": "Dan",
+      },
+      "contrats": {
+        "dateConclusionContrat": null,
+        "dateDebutContrat": "2025-09-15",
+        "dateFinContrat": "2027-06-30",
+      },
+      "dateActualisation": "2026-10-01",
+      "formation": {
+        "dateDebutFormation": "2025-09-15",
+        "dateFinFormation": "2027-06-30",
+        "dateInscriptionCfa": "2025-07-01",
+        "diplomeNiveau": "4",
+        "intituleDiplome": "BAC PRO CONTRAT",
+      },
+      "organismeFormation": {
+        "adresse": "1 RUE DU CONTRAT 59000 LILLE",
+        "denomination": "CFA CONTRAT LILLE",
+        "departement": "059",
+        "siret": "19040492100016",
+        "uaiCfa": "0590001A",
+      },
+      "source": "DECA",
+    },
+    {
+      "apprenant": {
+        "dateNaissance": "2009-01-01",
+        "ine": null,
+        "nom": "ECHO",
+        "prenom": "Eva",
+      },
+      "contrats": null,
+      "dateActualisation": "2026-10-01",
+      "formation": {
+        "dateDebutFormation": "2025-09-15",
+        "dateFinFormation": "2027-06-30",
+        "dateInscriptionCfa": "2025-07-01",
+        "diplomeNiveau": "4",
+        "intituleDiplome": "BAC PRO CONTRAT",
+      },
+      "organismeFormation": {
+        "adresse": "2 COURS DU CONTRAT 20000 AJACCIO",
+        "denomination": "CFA CONTRAT AJACCIO",
+        "departement": "02A",
+        "siret": "77568013501139",
+        "uaiCfa": "6200001B",
+      },
+      "source": "CFA",
+    },
+    {
+      "apprenant": {
+        "dateNaissance": "2009-02-15",
+        "ine": null,
+        "nom": "INDIA",
+        "prenom": "Ines",
+      },
+      "contrats": null,
+      "dateActualisation": "2026-10-01",
+      "formation": {
+        "dateDebutFormation": "2025-09-15",
+        "dateFinFormation": "2027-06-30",
+        "dateInscriptionCfa": "2025-07-01",
+        "diplomeNiveau": "4",
+        "intituleDiplome": "BAC PRO CONTRAT",
+      },
+      "organismeFormation": {
+        "adresse": "5 RUE DU PORT 97400 SAINT-DENIS",
+        "denomination": "CFA CONTRAT SAINT-DENIS",
+        "departement": "974",
+        "siret": "41461021200014",
+        "uaiCfa": "9740001C",
+      },
+      "source": "CFA",
+    },
+    {
+      "apprenant": {
+        "dateNaissance": "2009-01-01",
+        "ine": null,
+        "nom": "JULIET",
+        "prenom": "Jade",
+      },
+      "contrats": null,
+      "dateActualisation": "2026-10-01",
+      "formation": {
+        "dateDebutFormation": "2025-09-15",
+        "dateFinFormation": "2027-06-30",
+        "dateInscriptionCfa": "2025-08-01",
+        "diplomeNiveau": "4",
+        "intituleDiplome": "INSCRIPTION RECENTE",
+      },
+      "organismeFormation": {
+        "adresse": "1 RUE DU CONTRAT 59000 LILLE",
+        "denomination": "CFA CONTRAT LILLE",
+        "departement": "059",
+        "siret": "19040492100016",
+        "uaiCfa": "0590001A",
+      },
+      "source": "CFA",
+    },
+    {
+      "apprenant": {
+        "dateNaissance": "2009-01-01",
+        "ine": null,
+        "nom": "KILO",
+        "prenom": "Kim",
+      },
+      "contrats": {
+        "dateConclusionContrat": null,
+        "dateDebutContrat": "2026-01-05",
+        "dateFinContrat": "2027-06-30",
+      },
+      "dateActualisation": "2026-10-01",
+      "formation": {
+        "dateDebutFormation": "2025-09-15",
+        "dateFinFormation": "2027-06-30",
+        "dateInscriptionCfa": "2025-07-01",
+        "diplomeNiveau": "4",
+        "intituleDiplome": "BAC PRO CONTRAT",
+      },
+      "organismeFormation": {
+        "adresse": "1 RUE DU CONTRAT 59000 LILLE",
+        "denomination": "CFA CONTRAT LILLE",
+        "departement": "059",
+        "siret": "19040492100016",
+        "uaiCfa": "0590001A",
+      },
+      "source": "CFA",
+    },
+  ],
+  "metadonnees": {
+    "page": 1,
+    "totalElements": 7,
+    "totalPages": 1,
+  },
+}
+`;

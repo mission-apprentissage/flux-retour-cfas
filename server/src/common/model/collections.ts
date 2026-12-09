@@ -39,6 +39,11 @@ import ReseauxModelDescriptor, { IReseau } from "shared/models/data/reseaux.mode
 import rncpModelDescriptor, { IRncp } from "shared/models/data/rncp.model";
 import romeSecteurActivitesDescriptor, { IRomeSecteurActivites } from "shared/models/data/romeSecteurActivites.model";
 import sipaUsersModelDescriptor, { ISipaUser } from "shared/models/data/sipaUsers.model";
+import {
+  sipaVnextEffectifsDECAModelDescriptor,
+  sipaVnextEffectifsModelDescriptor,
+  sipaVnextUsersModelDescriptor,
+} from "shared/models/data/sipaVnext.model";
 import telechargementListesNominativesLogsDescriptor, {
   ITelechargementListeNomLogs,
 } from "shared/models/data/telechargementListesNomLogs.model";
@@ -92,6 +97,9 @@ export const modelDescriptors = [
   franceTravailEffectifDescriptor,
   romeSecteurActivitesDescriptor,
   sipaUsersModelDescriptor,
+  sipaVnextUsersModelDescriptor,
+  sipaVnextEffectifsModelDescriptor,
+  sipaVnextEffectifsDECAModelDescriptor,
   communesVoiesModelDescriptor,
 ];
 
@@ -100,6 +108,10 @@ export const formationsCatalogueDb = () =>
 export const usersMigrationDb = () => getDbCollection<IUsersMigration>(usersMigrationModelDescriptor.collectionName);
 export const jwtSessionsDb = () => getDbCollection<IJwtSession>(JwtSessionsModelDescriptor.collectionName);
 export const sipaUsersDb = () => getDbCollection<ISipaUser>(sipaUsersModelDescriptor.collectionName);
+export const sipaVnextUsersDb = () => getDbCollection<ISipaUser>(sipaVnextUsersModelDescriptor.collectionName);
+export const sipaVnextEffectifsDb = () => getDbCollection<IEffectif>(sipaVnextEffectifsModelDescriptor.collectionName);
+export const sipaVnextEffectifsDECADb = () =>
+  getDbCollection<IEffectifDECA>(sipaVnextEffectifsDECAModelDescriptor.collectionName);
 export const organismesDb = () => getDbCollection<IOrganisme>(OrganismesModelDescriptor.collectionName);
 export const invitationsDb = () => getDbCollection<IInvitation>(invitationsModelDescriptor.collectionName);
 export const demandesActivationCfaDb = () =>

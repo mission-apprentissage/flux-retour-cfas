@@ -2,4 +2,5 @@
 set -euo pipefail
 #Needs to be run as sudo
 
+cd /opt/app
 /opt/app/tools/docker-compose.sh run --rm --no-deps server yarn cli "$@"

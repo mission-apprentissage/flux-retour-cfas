@@ -16,6 +16,7 @@ import {
   getAllEffectifForMissionLocaleCursor,
   mergeAndSoftDeleteDuplicates,
   migrateMlRecordEffectifId,
+  shouldCleanCfaRuptureDeclaration,
   sortKeeperPriority,
   updateOrDeleteMissionLocaleSnapshot,
 } from "@/common/actions/mission-locale/mission-locale.actions";
@@ -26,6 +27,7 @@ import { apiAlternanceClient } from "@/common/apis/apiAlternance/client";
 import logger from "@/common/logger";
 import { effectifsDb, effectifsQueueDb, missionLocaleEffectifsDb, organisationsDb } from "@/common/model/collections";
 import { createErrorAggregator } from "@/common/utils/errorAggregator";
+import { traiterEnParallele } from "@/common/utils/traiterEnParallele";
 
 export const hydrateMissionLocaleSnapshot = async (missionLocaleStructureId: number | null) => {
   const cursor = organisationsDb().find({
@@ -248,7 +250,8 @@ export const updateMissionLocaleEffectifCurrentStatus = async (signal?: AbortSig
     .toArray();
 
   let nbEffectifsMisAJour = 0;
-  let batch: Array<Pick<IMissionLocaleEffectif, "_id" | "effectif_id" | "current_status">> = [];
+  let batch: Array<Pick<IMissionLocaleEffectif, "_id" | "effectif_id" | "current_status" | "cfa_rupture_declaration">> =
+    [];
 
   const flushBatch = async () => {
     if (batch.length === 0) {
@@ -279,7 +282,9 @@ export const updateMissionLocaleEffectifCurrentStatus = async (signal?: AbortSig
       if (!currentStatus) {
         return [];
       }
+      const nettoyerDeclaration = shouldCleanCfaRuptureDeclaration(eff.cfa_rupture_declaration, currentStatus);
       if (
+        !nettoyerDeclaration &&
         eff.current_status?.value === currentStatus.valeur &&
         eff.current_status?.date?.getTime() === currentStatus.date?.getTime()
       ) {
@@ -288,9 +293,12 @@ export const updateMissionLocaleEffectifCurrentStatus = async (signal?: AbortSig
       return [
         {
           updateOne: {
-            filter: { _id: eff._id },
+            filter: nettoyerDeclaration
+              ? { _id: eff._id, "cfa_rupture_declaration.date_rupture": eff.cfa_rupture_declaration?.date_rupture }
+              : { _id: eff._id },
             update: {
               $set: { "current_status.value": currentStatus.valeur, "current_status.date": currentStatus.date },
+              ...(nettoyerDeclaration ? { $unset: { cfa_rupture_declaration: "" as const } } : {}),
             },
           },
         },
@@ -306,7 +314,7 @@ export const updateMissionLocaleEffectifCurrentStatus = async (signal?: AbortSig
 
   const cursor = missionLocaleEffectifsDb().find(
     { mission_locale_id: { $in: missionLocaleIds } },
-    { projection: { _id: 1, effectif_id: 1, current_status: 1 } }
+    { projection: { _id: 1, effectif_id: 1, current_status: 1, cfa_rupture_declaration: 1 } }
   );
 
   while (await cursor.hasNext()) {
@@ -901,17 +909,6 @@ export const hydrateMissionLocaleStats = async () => {
 
 const DAILY_STATS_CONCURRENCY = 8;
 
-const runWithConcurrency = async <T>(items: T[], concurrency: number, task: (item: T) => Promise<void>) => {
-  let nextIndex = 0;
-  const workers = Array.from({ length: Math.min(concurrency, items.length) }, async () => {
-    while (nextIndex < items.length) {
-      const item = items[nextIndex++];
-      await task(item);
-    }
-  });
-  await Promise.all(workers);
-};
-
 export const hydrateDailyMissionLocaleStats = async () => {
   const mls = (await organisationsDb().find({ type: "MISSION_LOCALE" }).toArray()) as Array<IOrganisationMissionLocale>;
 
@@ -926,14 +923,16 @@ export const hydrateDailyMissionLocaleStats = async () => {
   let firstError: unknown;
 
   for (const date of allDates) {
-    await runWithConcurrency(mls, DAILY_STATS_CONCURRENCY, async (ml) => {
-      try {
+    await traiterEnParallele(mls, {
+      concurrence: DAILY_STATS_CONCURRENCY,
+      traiter: async (ml) => {
         await createOrUpdateMissionLocaleStats(new ObjectId(ml._id), date);
-      } catch (err) {
+      },
+      surErreur: (err, ml) => {
         errors++;
         firstError ??= err;
         logger.error({ err, missionLocaleId: ml._id, date }, "daily mission locale stats computation failed");
-      }
+      },
     });
   }
 

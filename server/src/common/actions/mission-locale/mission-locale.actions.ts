@@ -45,6 +45,7 @@ import { cachedInRun } from "@/common/utils/runCache";
 
 import { createDernierStatutFieldPipeline } from "../indicateurs/indicateurs.actions";
 import { getOrganisationOrganismeByOrganismeId } from "../organisations.actions";
+import { getFamilyOrganismeIds } from "../organismes/organismes.actions";
 import { normalisePersonIdentifiant } from "../personV2/personV2.actions";
 import {
   DATE_START_RUPTURES,
@@ -53,7 +54,9 @@ import {
   buildEffRuptureAgeFilter,
   buildVisibilityWindowMatch,
   createDernierStatutFieldPipeline as createDernierStatutFieldPipelineShared,
+  drapeauNouveauContratExpr,
   getCurrentStatutFromParcours,
+  nouveauContratAvantEnvoiAutoExpr,
 } from "../shared/rupture-pipeline.utils";
 
 import { estDossierMlTraite } from "./dossier-traite.actions";
@@ -68,6 +71,7 @@ import {
 } from "./mission-locale-stats.helpers";
 import { computeSuiviDatesSet } from "./mission-locale-suivi-dates";
 import { CONTACT_OPPORTUN_SCORE_THRESHOLD } from "./mission-locale.constants";
+import { recalculerStatsMl } from "./statsMlDifferees";
 
 const DECA_RUPTURE_DATE_DEBUT = new Date("2025-11-01");
 const DELAI_MIN_RUPTURE_FIN_FORMATION_DAYS = 90;
@@ -101,6 +105,7 @@ const cfaForceVisibleExpr = () => ({
           ],
         },
         { $ne: [{ $ifNull: ["$current_status.value", null] }, STATUT_APPRENANT.FIN_DE_FORMATION] },
+        { $not: [nouveauContratAvantEnvoiAutoExpr()] },
       ],
     },
   ],
@@ -132,7 +137,7 @@ const anterieurActivationCollabExpr = () => ({
  * Vérifie si un nouveau contrat est arrivé après une rupture déclarée par le CFA.
  * Retourne true si cfa_rupture_declaration doit être nettoyé.
  */
-function shouldCleanCfaRuptureDeclaration(
+export function shouldCleanCfaRuptureDeclaration(
   cfaRuptureDeclaration: { date_rupture: Date } | null | undefined,
   currentStatus: { valeur?: string; date?: Date } | undefined
 ): boolean {
@@ -200,13 +205,13 @@ const buildPrioritaireMatchOr = () => ({
   ],
 });
 
-/** Critères de la liste « Dossiers prioritaires », alignés sur le filtre « Critère priorité » de l'UI. */
+/** Critères de la liste « Dossiers prioritaires ». */
 const buildCriteresPrioritairesMatchOr = () => ({
   $or: [
     { a_risque_accompagnement_conjoint: true },
     { a_risque_souhaite_rdv: true },
-    { a_risque_mineur: true },
-    { a_risque_rqth: true },
+    { a_risque_mineur: true, nouveau_contrat: false },
+    { a_risque_rqth: true, nouveau_contrat: false },
   ],
 });
 
@@ -504,21 +509,7 @@ export const matchFromJointOrganisme = (visibility: "MISSION_LOCALE" | "ORGANISM
 const addFieldTraitementStatus = (visibility: "MISSION_LOCALE" | "ORGANISME_FORMATION") => {
   const commonFields = {
     $addFields: {
-      nouveau_contrat: {
-        $cond: [
-          {
-            $and: [
-              { $eq: ["$current_status.value", "APPRENTI"] },
-              { $not: [{ $ifNull: ["$cfa_rupture_declaration", false] }] },
-              // Un dossier de prévention porte sur un jeune toujours en contrat : le statut
-              // APPRENTI sans déclaration de rupture y est normal, ce n'est pas un nouveau contrat.
-              { $ne: ["$organisme_data.situation_type", CFA_SITUATION_TYPE_ENUM.EN_CONTRAT] },
-            ],
-          },
-          true,
-          false,
-        ],
-      },
+      nouveau_contrat: { $cond: [drapeauNouveauContratExpr(), true, false] },
     },
   };
   let fields: Record<string, object>[] = [];
@@ -2995,67 +2986,6 @@ export const setEffectifMissionLocaleData = async (
   return updated;
 };
 
-const logMissionLocaleSnapshot = (effectif: IEffectif | IEffectifDECA) => {
-  try {
-    // Détection des incohérences
-    const parcours = effectif._computed?.statut?.parcours ?? [];
-    const inconsistencies: string[] = [];
-
-    if (parcours.length > 0) {
-      const today = new Date();
-
-      // Statut actif selon les dates vs dernier du parcours
-      const currentStatusML =
-        parcours.filter((statut) => new Date(statut.date) <= today).slice(-1)[0] || parcours.slice(-1)[0];
-      const lastParcoursStatus = parcours[parcours.length - 1];
-
-      if (currentStatusML && lastParcoursStatus && currentStatusML.valeur !== lastParcoursStatus.valeur) {
-        inconsistencies.push(
-          `Statut actif (${currentStatusML.valeur}) != dernier parcours (${lastParcoursStatus.valeur})`
-        );
-      }
-
-      // Statut futur utilisé comme current
-      if (currentStatusML && new Date(currentStatusML.date) > today) {
-        const daysFuture = Math.floor(
-          (new Date(currentStatusML.date).getTime() - today.getTime()) / (1000 * 3600 * 24)
-        );
-        inconsistencies.push(`Statut futur activé (${currentStatusML.valeur} dans ${daysFuture} jours)`);
-      }
-
-      // Rupture sans RUPTURANT après la date
-      const hasRuptureDate = effectif.contrats?.some((c) => c.date_rupture && new Date(c.date_rupture) <= today);
-      if (hasRuptureDate && currentStatusML?.valeur !== "RUPTURANT") {
-        inconsistencies.push(`Contrat rompu mais statut != RUPTURANT (${currentStatusML?.valeur})`);
-      }
-
-      if (inconsistencies.length > 0) {
-        logger.warn(
-          {
-            effectifId: effectif._id,
-            apprenant: `${effectif.apprenant?.prenom} ${effectif.apprenant?.nom}`,
-            inconsistencies,
-            parcours: parcours.map((p) => ({ statut: p.valeur, date: p.date })),
-            contrats:
-              effectif.contrats?.map((c) => ({
-                debut: c.date_debut,
-                fin: c.date_fin,
-                rupture: c.date_rupture,
-              })) || [],
-            currentStatusWillBe: {
-              statut: currentStatusML?.valeur,
-              date: currentStatusML?.date,
-            },
-          },
-          "[INCONSISTANCES] Effectif avec incohérences détectées"
-        );
-      }
-    }
-  } catch (error) {
-    logger.error({ error }, "[INCONSISTANCES] Erreur lors de la détection des incohérences");
-  }
-};
-
 /** Type guard : distingue un effectif DECA d'un effectif ERP */
 export function isDeca(effectif: IEffectif | IEffectifDECA): effectif is IEffectifDECA {
   return "is_deca_compatible" in effectif;
@@ -3341,7 +3271,6 @@ export async function migrateMlRecordEffectifId(
 export const createMissionLocaleSnapshot = async (
   effectif: IEffectif | IEffectifDECA
 ): Promise<IMissionLocaleSnapshotResult | null> => {
-  logMissionLocaleSnapshot(effectif);
   const currentStatus = getCurrentStatutFromParcours(effectif._computed?.statut?.parcours);
 
   // Calcul de l'identifiant normalisé pour la détection de doublons
@@ -3504,7 +3433,7 @@ export const createMissionLocaleSnapshot = async (
   }
 
   if (mongoInfo.lastErrorObject?.n > 0) {
-    await createOrUpdateMissionLocaleStats(mlData._id);
+    await recalculerStatsMl(mlData._id);
     if (upsertedId) {
       // Si on a remplacé un DECA, merger les données utilisateur du DECA vers le nouveau keeper ERP
       if (softDeletedId) {
@@ -3661,6 +3590,16 @@ const MERGEABLE_FIELDS = [
   "classification_reponse_appel",
 ] as const;
 
+const CHAMPS_SAISIS_PAR_LE_CFA = new Set<(typeof MERGEABLE_FIELDS)[number]>([
+  "organisme_data",
+  "cfa_rupture_declaration",
+]);
+
+const organismesDuDossier = (dossier: IMissionLocaleEffectif): ObjectId[] =>
+  [dossier.effectif_snapshot?.organisme_id, dossier.effectif_snapshot?.organisme_responsable_id].filter(
+    (id): id is ObjectId => !!id
+  );
+
 /**
  * Tri de priorité pour le keeper : source ERP > situation non-null > plus récent.
  * ERP prime toujours sur DECA
@@ -3715,14 +3654,40 @@ export async function mergeAndSoftDeleteDuplicates(keeperId: ObjectId, duplicate
     .find({ _id: { $in: duplicateIds } })
     .toArray();
 
-  const mergeUpdate: Record<string, unknown> = {};
-  for (const field of MERGEABLE_FIELDS) {
-    if (keeper[field] == null) {
-      const donor = duplicates.find((d) => d[field] != null);
-      if (donor) {
-        mergeUpdate[field] = field === "organisme_data" ? sansChampsRetires(donor[field]) : donor[field];
-      }
+  let familleDuKeeper: Set<string> | null = null;
+  const estDeLaFamilleDuKeeper = async (donor: IMissionLocaleEffectif) => {
+    if (!familleDuKeeper) {
+      const organismeDuKeeper = keeper.effectif_snapshot?.organisme_id;
+      const famille = organismeDuKeeper ? await getFamilyOrganismeIds(organismeDuKeeper) : [];
+      familleDuKeeper = new Set([...famille, ...organismesDuDossier(keeper)].map((id) => id.toString()));
     }
+    const famille = familleDuKeeper;
+    return organismesDuDossier(donor).some((id) => famille.has(id.toString()));
+  };
+
+  const mergeUpdate: Record<string, unknown> = {};
+  const champsNonFusionnes: string[] = [];
+  for (const field of MERGEABLE_FIELDS) {
+    if (keeper[field] != null) continue;
+    let retenu = false;
+    for (const donor of duplicates) {
+      if (donor[field] == null) continue;
+      if (CHAMPS_SAISIS_PAR_LE_CFA.has(field) && !(await estDeLaFamilleDuKeeper(donor))) {
+        retenu = true;
+        continue;
+      }
+      mergeUpdate[field] = field === "organisme_data" ? sansChampsRetires(donor[field]) : donor[field];
+      retenu = false;
+      break;
+    }
+    if (retenu) champsNonFusionnes.push(field);
+  }
+
+  if (champsNonFusionnes.length > 0) {
+    logger.info(
+      { keeper_id: keeperId, duplicate_ids: duplicateIds, champs: champsNonFusionnes },
+      "ml record: données CFA non fusionnées entre organismes sans lien"
+    );
   }
 
   const now = new Date();

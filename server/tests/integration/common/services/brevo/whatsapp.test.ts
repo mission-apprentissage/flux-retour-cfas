@@ -43,7 +43,7 @@ import { applyTestPhoneOverride } from "@/common/services/brevo/whatsapp/phone";
 import { isPhoneAlreadyContacted, reserveAndSendPrequalif } from "@/common/services/brevo/whatsapp/prequalif";
 import { sendEmail } from "@/common/services/mailer/mailer";
 import config from "@/config";
-import { sendWhatsAppPrequalif } from "@/jobs/whatsapp/send-whatsapp-prequalif";
+import { getEligibleEffectifs, sendWhatsAppPrequalif } from "@/jobs/whatsapp/send-whatsapp-prequalif";
 import { useMongo } from "@tests/jest/setupMongo";
 import { DeepPartial, testDoc, testDocs } from "@tests/utils/testUtils";
 
@@ -365,6 +365,27 @@ describe("WhatsApp Service", () => {
     it("retourne false sans date de rupture (dossier de prévention ou rentrée sans contrat)", () => {
       const effectif = { ...baseEffectif, date_rupture: null } as IMissionLocaleEffectif;
       assert.strictEqual(isEligibleForWhatsApp(effectif), false);
+    });
+
+    it("retourne false pour un jeune en contrat sans déclaration de rupture du CFA", () => {
+      const effectif = {
+        ...baseEffectif,
+        current_status: { value: STATUT_APPRENANT.APPRENTI, date: new Date("2026-06-01") },
+      } as IMissionLocaleEffectif;
+      assert.strictEqual(isEligibleForWhatsApp(effectif), false);
+    });
+
+    it("retourne true pour un APPRENTI dont le CFA a déclaré la rupture", () => {
+      const effectif = {
+        ...baseEffectif,
+        current_status: { value: STATUT_APPRENANT.APPRENTI, date: new Date("2025-09-01") },
+        cfa_rupture_declaration: {
+          date_rupture: new Date("2026-05-04"),
+          declared_at: new Date("2026-05-04"),
+          declared_by: new ObjectId(),
+        },
+      } as IMissionLocaleEffectif;
+      assert.strictEqual(isEligibleForWhatsApp(effectif), true);
     });
 
     it("retourne false pour un jeune de 26 ans ou plus, même RQTH", () => {
@@ -1385,6 +1406,88 @@ describe("WhatsApp Service", () => {
         },
       } as IMissionLocaleEffectif;
       assert.strictEqual(isEligibleForPrequalif(effectif), false);
+    });
+
+    const ilYa = (jours: number) => new Date(Date.now() - jours * 24 * 60 * 60 * 1000);
+
+    it("retourne false pour un jeune reparti en contrat après la rupture", () => {
+      const effectif = {
+        ...baseEffectif,
+        date_rupture: ilYa(30),
+        current_status: { value: STATUT_APPRENANT.APPRENTI, date: ilYa(10) },
+      } as IMissionLocaleEffectif;
+      assert.strictEqual(isEligibleForPrequalif(effectif), false);
+    });
+
+    it("retourne true pour un APPRENTI dont le CFA a déclaré la rupture", () => {
+      const effectif = {
+        ...baseEffectif,
+        date_rupture: ilYa(30),
+        current_status: { value: STATUT_APPRENANT.APPRENTI, date: ilYa(200) },
+        cfa_rupture_declaration: { date_rupture: ilYa(30), declared_at: ilYa(30), declared_by: new ObjectId() },
+      } as IMissionLocaleEffectif;
+      assert.strictEqual(isEligibleForPrequalif(effectif), true);
+    });
+
+    it("retourne false pour un APPRENTI sans déclaration de rupture du CFA, même daté d'avant la rupture", () => {
+      const effectif = {
+        ...baseEffectif,
+        date_rupture: ilYa(30),
+        current_status: { value: STATUT_APPRENANT.APPRENTI, date: ilYa(200) },
+      } as IMissionLocaleEffectif;
+      assert.strictEqual(isEligibleForPrequalif(effectif), false);
+    });
+  });
+
+  describe("getEligibleEffectifs (job préqualif)", () => {
+    useMongo();
+
+    const ilYa = (jours: number) => new Date(Date.now() - jours * 24 * 60 * 60 * 1000);
+
+    const insererCandidat = async (currentStatus: IMissionLocaleEffectif["current_status"]) => {
+      const id = new ObjectId();
+      await missionLocaleEffectifsDb().insertOne(
+        testDoc<IMissionLocaleEffectif>({
+          _id: id,
+          mission_locale_id: new ObjectId(),
+          effectif_id: new ObjectId(),
+          created_at: new Date(),
+          date_rupture: ilYa(30),
+          current_status: currentStatus,
+          classification_reponse_appel: { score: 0.9, model: "test-model", scored_at: new Date() },
+          effectif_snapshot: {
+            _id: new ObjectId(),
+            organisme_id: new ObjectId(),
+            id_erp_apprenant: "123",
+            source: "test",
+            annee_scolaire: "2025-2026",
+            apprenant: {
+              nom: "X",
+              prenom: "Y",
+              telephone: "0612345678",
+              date_de_naissance: new Date(new Date().getFullYear() - 20, 0, 1),
+            },
+            formation: {},
+            is_lock: false,
+            created_at: new Date(),
+            updated_at: new Date(),
+          },
+        }),
+        { bypassDocumentValidation: true }
+      );
+      return id;
+    };
+
+    it("écarte les jeunes en contrat sans déclaration de rupture du CFA", async () => {
+      const enRupture = await insererCandidat({ value: STATUT_APPRENANT.RUPTURANT, date: ilYa(30) });
+      await insererCandidat({ value: STATUT_APPRENANT.APPRENTI, date: ilYa(10) });
+
+      const eligibles = await getEligibleEffectifs();
+
+      assert.deepStrictEqual(
+        eligibles.map(({ _id }) => _id.toHexString()),
+        [enRupture.toHexString()]
+      );
     });
   });
 

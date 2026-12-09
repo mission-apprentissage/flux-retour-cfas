@@ -1,10 +1,11 @@
-import type { ObjectId } from "bson";
+import { ObjectId } from "bson";
 import type { Document } from "mongodb";
 import { STATUT_PRESENCE_REFERENTIEL } from "shared/constants/organisme";
 import type {
   CfaEtablissementsSortBy,
   ICfaAdoptionStats,
   ICfaEtablissement,
+  ICfaEtablissementExport,
   StatsPeriod,
 } from "shared/models/data/nationalStats.model";
 import { normalizeToUTCDay } from "shared/utils/date";
@@ -27,13 +28,16 @@ export type CfaTerritoire = Territoire;
 
 /**
  * Établissements de formation retenus sur un territoire : présents dans le référentiel et non fermés.
- * Source provisoire de l'estimation du nombre de CFA, en attendant l'arbitrage métier (Carif-Oref, catalogue…).
  */
 export const buildCfaTerritoireMatch = ({ regions, departements }: CfaTerritoire = {}) => ({
   est_dans_le_referentiel: STATUT_PRESENCE_REFERENTIEL.PRESENT,
   ferme: { $ne: true },
   ...(regions?.length ? { "adresse.region": { $in: regions } } : {}),
   ...(departements?.length ? { "adresse.departement": { $in: departements } } : {}),
+});
+
+export const buildCfaActifMatch = () => ({
+  $or: [{ formations_count: { $gt: 0 } }, { effectifs_annees_actives_count: { $gt: 0 } }, { has_account: true }],
 });
 
 const countOrganismesWithCollaboration = async (organismeIds: ObjectId[], endExclusive: Date) =>
@@ -86,7 +90,10 @@ export async function getCfaAdoptionStats(
   const startDate = await calculateStartDateAsync(period, evaluationDate);
 
   const organismes = await organismesDb()
-    .find(buildCfaTerritoireMatch(territoire), { projection: { _id: 1, has_account: 1 } })
+    .find(
+      { $and: [buildCfaTerritoireMatch(territoire), buildCfaActifMatch()] },
+      { projection: { _id: 1, has_account: 1 } }
+    )
     .toArray();
   const organismeIds = organismes.map((organisme) => organisme._id);
 
@@ -197,7 +204,7 @@ export async function listCfaEtablissements({
   sortBy,
   sortOrder,
 }: CfaEtablissementsFilters): Promise<ICfaEtablissement[]> {
-  const filters: Document[] = [buildCfaTerritoireMatch({ regions, departements })];
+  const filters: Document[] = [buildCfaTerritoireMatch({ regions, departements }), buildCfaActifMatch()];
   if (natures?.length) filters.push(buildOrganismeNatureFilter(natures));
   if (utilisateur !== undefined) filters.push({ has_account: utilisateur ? true : { $ne: true } });
   if (qualiopi !== undefined) filters.push({ qualiopi: qualiopi ? true : { $ne: true } });
@@ -262,4 +269,11 @@ export async function listCfaEtablissements({
   return rows
     .filter((row) => collabActive === undefined || row.nb_collaborations > 0 === collabActive)
     .sort((a, b) => compare(a, b, direction) || ETABLISSEMENT_COMPARATORS.nom(a, b, 1));
+}
+
+export async function exportCfaEtablissements(filters: CfaEtablissementsFilters): Promise<ICfaEtablissementExport[]> {
+  const rows = await listCfaEtablissements(filters);
+  const eligibles = rows.length ? await findEligibleOrganismes(rows.map((row) => new ObjectId(row.id))) : [];
+  const compatibles = new Set(eligibles.map((organisme) => organisme._id.toString()));
+  return rows.map((row) => ({ ...row, compatible_collab: compatibles.has(row.id) }));
 }
