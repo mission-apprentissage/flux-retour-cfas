@@ -138,6 +138,8 @@ réplicas, soit 720 appels par heure.
 - **Le scheduler de crons** de `job-processor` émet un événement par minute quand il
   échoue, sans rien qui permette de le distinguer d'une erreur applicative. Il n'est pas
   filtré.
-- **Les erreurs du navigateur restent minifiées** : les source maps sont servies
-  publiquement mais jamais envoyées à Sentry. Tant que ce point n'est pas traité, les
-  erreurs `next-client` sont peu exploitables.
+- **Les source maps du navigateur ne sont pas envoyées à Sentry** : Sentry télécharge
+  lui-même les `.map` servis publiquement, à partir de l'adresse réelle des cadres
+  (`keepFrameUrl` dans `ui/common/sentryOptions.ts`). Cela suppose que l'instance joigne
+  le site : c'est le cas en production. Les noms de recette et de preprod ne sont pas
+  dans le DNS public, donc leurs piles y restent sans doute minifiées.

@@ -1,5 +1,5 @@
-import { extraErrorDataIntegration } from "@sentry/integrations";
-import type { Breadcrumb, Event } from "@sentry/nextjs";
+import { extraErrorDataIntegration, rewriteFramesIntegration } from "@sentry/integrations";
+import type { Breadcrumb, Event, StackFrame } from "@sentry/nextjs";
 import {
   BROWSER_DROP_REASONS,
   DENY_URLS,
@@ -32,6 +32,18 @@ const DROP_REASONS: Record<UiRuntime, readonly DropReason[]> = {
   "next-edge": RENDER_DROP_REASONS,
 };
 
+const NEXT_INTERNAL_CHUNK =
+  /\/_next\/static\/chunks\/(main-|main-app-|polyfills-|webpack-|framework-|framework\.)[0-9a-f]+\.js$/;
+
+/**
+ * Remplace la réécriture du SDK en `app:///`, qui suppose des source maps envoyées au build :
+ * Sentry télécharge ainsi les `.map` publics. Le filtre des extensions s'appuie sur le marquage des chunks de Next.
+ */
+export function keepFrameUrl(frame: StackFrame): StackFrame {
+  if (frame.filename && NEXT_INTERNAL_CHUNK.test(frame.filename)) frame.in_app = false;
+  return frame;
+}
+
 export function buildUiSentryOptions(runtime: UiRuntime) {
   const dropReasons = DROP_REASONS[runtime];
   const applyPolicy = buildBeforeSend<SentryEventLike>({ dropReasons });
@@ -54,6 +66,9 @@ export function buildUiSentryOptions(runtime: UiRuntime) {
     // Comme côté API : fils d'Ariane et transactions emportent les URL de l'UI, jetons et recherches compris.
     beforeBreadcrumb: (breadcrumb: Breadcrumb): Breadcrumb => scrubBreadcrumb(breadcrumb),
     beforeSendTransaction: (event: Event): Event => scrubTransaction(scrubPii(event as SentryEventLike)) as Event,
-    integrations: [extraErrorDataIntegration({ depth: 8 })],
+    integrations: [
+      extraErrorDataIntegration({ depth: 8 }),
+      ...(runtime === "next-client" ? [rewriteFramesIntegration({ iteratee: keepFrameUrl })] : []),
+    ],
   };
 }
