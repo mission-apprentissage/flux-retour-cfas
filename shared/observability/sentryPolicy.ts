@@ -25,12 +25,18 @@ export type SentryEventLike = {
   extra?: Record<string, unknown>;
   contexts?: Record<string, unknown>;
   user?: Record<string, unknown>;
-  request?: { headers?: Record<string, string>; cookies?: Record<string, string>; data?: unknown; url?: string };
+  request?: {
+    headers?: Record<string, string>;
+    cookies?: Record<string, string>;
+    data?: unknown;
+    url?: string;
+    query_string?: unknown;
+  };
   fingerprint?: string[];
-  spans?: Array<{ data?: Record<string, unknown> }>;
+  spans?: Array<{ data?: Record<string, unknown>; description?: string }>;
 };
 
-export type SentryBreadcrumbLike = { category?: string; data?: Record<string, unknown> };
+export type SentryBreadcrumbLike = { category?: string; message?: string; data?: Record<string, unknown> };
 
 export const ALERT_TIERS = ["oncall", "jour", "veille"] as const;
 export type AlertTier = (typeof ALERT_TIERS)[number];
@@ -92,6 +98,9 @@ const SENSITIVE_HEADERS = ["authorization", "cookie", "set-cookie", "x-api-key",
 const REDACTED = "[Filtered]";
 const ABSOLUTE_URL_PATTERN = /^([a-z][a-z\d+\-.]*:)?\/\//i;
 const OUTGOING_QUERY_KEYS = ["http.query", "http.fragment"];
+/** URL portée par un fil d'Ariane : appel réseau (`url`) ou navigation de l'UI (`from`, `to`). */
+const BREADCRUMB_URL_KEYS = ["url", "from", "to"];
+const HTTP_SPAN_DESCRIPTION = /^[A-Z]+ https?:\/\//;
 
 /** Neutralise les valeurs variables, sinon chaque identifiant fabrique son propre groupe. */
 export function normalizeForGrouping(text: string): string {
@@ -226,7 +235,13 @@ export function scrubPii<T extends SentryEventLike>(event: T): T {
     delete event.user.ip;
   }
 
-  if (event.request) delete event.request.cookies;
+  if (event.request) {
+    delete event.request.cookies;
+    // Les URL de l'UI portent des jetons (invitation, activation) et des recherches par nom de jeune.
+    delete event.request.query_string;
+    if (typeof event.request.url === "string") event.request.url = stripQueryAndFragment(event.request.url);
+  }
+  if (typeof event.tags?.url === "string") event.tags.url = stripQueryAndFragment(event.tags.url);
 
   if (event.request?.headers) {
     for (const header of Object.keys(event.request.headers)) {
@@ -256,17 +271,28 @@ function deleteOutgoingQuery(data: Record<string, unknown>): void {
 }
 
 export function scrubBreadcrumb<T extends SentryBreadcrumbLike>(breadcrumb: T): T {
+  if (breadcrumb.message) breadcrumb.message = maskEmailsInText(breadcrumb.message);
   const { data } = breadcrumb;
   if (!data) return breadcrumb;
 
   deleteOutgoingQuery(data);
-  if (typeof data.url === "string") data.url = stripQueryAndFragment(data.url);
+  for (const key of BREADCRUMB_URL_KEYS) {
+    const url = data[key];
+    if (typeof url === "string") data[key] = stripQueryAndFragment(url);
+  }
   return breadcrumb;
 }
 
 export function scrubTransaction<T extends SentryEventLike>(event: T): T {
   for (const span of event.spans ?? []) {
-    if (span.data) deleteOutgoingQuery(span.data);
+    if (span.data) {
+      deleteOutgoingQuery(span.data);
+      if (typeof span.data.url === "string") span.data.url = stripQueryAndFragment(span.data.url);
+    }
+    // Une span HTTP du navigateur porte l'URL complète dans sa description : « GET https://…?search=… ».
+    if (span.description && HTTP_SPAN_DESCRIPTION.test(span.description)) {
+      span.description = stripQueryAndFragment(span.description);
+    }
   }
   return event;
 }
