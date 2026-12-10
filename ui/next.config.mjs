@@ -80,11 +80,6 @@ const nextConfig = {
   },
   async redirects() {
     return [
-      // {
-      //   source: "/mission-locale",
-      //   destination: "/",
-      //   permanent: true,
-      // },
       {
         source: "/stats",
         destination: "/",
@@ -127,6 +122,16 @@ const nextConfig = {
         source: "/mon-compte",
         destination: "/compte",
         permanent: false,
+      },
+      {
+        source: "/organismes/a-completer",
+        destination: "/organismes",
+        permanent: true,
+      },
+      {
+        source: "/mission-locale/validation/:path*",
+        destination: "/mission-locale",
+        permanent: true,
       },
       {
         source: "/sondage",

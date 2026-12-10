@@ -6,7 +6,7 @@ const collectionName = "brevoSyncSettings";
 
 const indexes: [IndexSpecification, CreateIndexesOptions][] = [[{ key: 1 }, { unique: true }]];
 
-export const zBrevoSyncSettings = z.object({
+const zBrevoSyncSettings = z.object({
   _id: zObjectId,
   key: z.literal("brevo-contact-sync").describe("Discriminant du document singleton de configuration"),
   daily_full_sync_enabled: z.boolean().describe("Active le cron quotidien de synchro full vers Brevo"),

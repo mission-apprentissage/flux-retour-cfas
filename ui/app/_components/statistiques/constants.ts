@@ -34,18 +34,6 @@ export function getVariationColorFromString(variation: string): string {
   return COLOR_PALETTE.GREY_NEUTRAL;
 }
 
-export const DOSSIERS_TRAITES_COLORS = {
-  rdv_pris: COLOR_PALETTE.GREEN_DARK,
-  nouveau_projet: COLOR_PALETTE.GREEN_LIGHT,
-  contacte_sans_retour: COLOR_PALETTE.YELLOW,
-  injoignables: COLOR_PALETTE.RED_LIGHT,
-  coordonnees_incorrectes: COLOR_PALETTE.PINK_LIGHT,
-  autre_avec_contact: COLOR_PALETTE.GREY_LIGHT,
-  cherche_contrat: "#F4A261",
-  reorientation: "#2A9D8F",
-  ne_veut_pas_accompagnement: "#E76F51",
-} as const;
-
 export const DOSSIERS_TRAITES_LABELS = {
   rdv_pris: "Rendez-vous pris",
   nouveau_projet: "Nouveau projet",

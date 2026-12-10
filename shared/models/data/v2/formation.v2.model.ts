@@ -18,7 +18,7 @@ const indexes: [IndexSpecification, CreateIndexesOptions][] = [
 
 const collectionName = "formationV2";
 
-export const zFormationV2 = z.object({
+const zFormationV2 = z.object({
   _id: zObjectId,
   identifiant: z.object({
     cfd: z.string().nullable(),

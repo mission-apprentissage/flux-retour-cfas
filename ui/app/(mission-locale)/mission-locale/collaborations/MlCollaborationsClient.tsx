@@ -74,16 +74,7 @@ function MlCollaborationsListes() {
 
   return (
     <>
-      <MlListeFilters
-        recherche={filtres.recherche}
-        onRechercheChange={filtres.setRecherche}
-        villesOptions={villesOptions ?? []}
-        codesPostaux={filtres.codesPostaux}
-        onCodesPostauxChange={filtres.changerCodesPostaux}
-        criteres={filtres.criteres}
-        onCriteresChange={filtres.changerCriteres}
-        onReinitialiser={filtres.reinitialiserFiltres}
-      />
+      <MlListeFilters {...filtres.proprietesFiltres} villesOptions={villesOptions ?? []} />
 
       <Tabs
         className={tabsStyles.tabs}

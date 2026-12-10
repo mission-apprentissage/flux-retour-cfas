@@ -1,7 +1,7 @@
 "use client";
 
 import { Button } from "@codegouvfr/react-dsfr/Button";
-import { AUTRE_AMELIORATION_ELEMENT_LINK } from "shared";
+import { SUPPORT_PAGE_ACCUEIL } from "shared";
 
 import styles from "./dashboard.module.scss";
 
@@ -16,7 +16,7 @@ export function SuggestFeature() {
         </p>
         <Button
           iconId="fr-icon-mail-line"
-          linkProps={{ href: AUTRE_AMELIORATION_ELEMENT_LINK, target: "_blank", rel: "noopener noreferrer" }}
+          linkProps={{ href: SUPPORT_PAGE_ACCUEIL, target: "_blank", rel: "noopener noreferrer" }}
         >
           Nous écrire
         </Button>

@@ -9,6 +9,7 @@ import type {
   StatsPeriod,
 } from "shared/models/data/nationalStats.model";
 import { normalizeToUTCDay } from "shared/utils/date";
+import { compareText } from "shared/utils/stringUtils";
 
 import {
   buildDossierEnvoyeMatch,
@@ -176,8 +177,6 @@ const compareNullable = <T>(a: T | null, b: T | null, compare: (x: T, y: T) => n
   if (a === null || b === null) return a === b ? 0 : a === null ? 1 : -1;
   return compare(a, b) * direction;
 };
-
-const compareText = (a: string, b: string) => a.localeCompare(b, "fr", { sensitivity: "base" });
 
 const ETABLISSEMENT_COMPARATORS: Record<
   CfaEtablissementsSortBy,

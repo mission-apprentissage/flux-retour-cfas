@@ -5,6 +5,7 @@ import { Input } from "@codegouvfr/react-dsfr/Input";
 import { Tooltip } from "@codegouvfr/react-dsfr/Tooltip";
 import { useQuery } from "@tanstack/react-query";
 import { SortingState } from "@tanstack/react-table";
+import { format } from "date-fns/format";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { normalize, UAI_INCONNUE_TAG_FORMAT } from "shared";
@@ -25,7 +26,6 @@ import {
 import { convertPaginationInfosToQuery } from "@/common/filters/pagination";
 import { _get } from "@/common/httpClient";
 import { OrganismeNormalized } from "@/common/internal/Organisme";
-import { formatDate } from "@/common/utils/dateUtils";
 import { exportDataAsXlsx } from "@/common/utils/exportUtils";
 
 import { InfoTransmissionDonnees } from "./InfoTransmissionDonnees";
@@ -270,7 +270,7 @@ export function OrganismesTableClient(props: OrganismesTableClientProps) {
       }
     }
     exportDataAsXlsx(
-      `tdb-organismes-${formatDate(new Date(), "dd-MM-yy")}.xlsx`,
+      `tdb-organismes-${format(new Date(), "dd-MM-yy")}.xlsx`,
       rows.map((organisme) => convertOrganismeToExport(organisme)),
       organismesExportColumns
     );

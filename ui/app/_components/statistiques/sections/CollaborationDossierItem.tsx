@@ -3,7 +3,6 @@
 import { Badge } from "@codegouvfr/react-dsfr/Badge";
 import { Button } from "@codegouvfr/react-dsfr/Button";
 import { Tag } from "@codegouvfr/react-dsfr/Tag";
-import { format } from "date-fns/format";
 import Link from "next/link";
 import { useState } from "react";
 import { ORGANISATION_TYPE } from "shared/constants";
@@ -11,6 +10,7 @@ import { ML_SITUATION_DOSSIER_LABEL } from "shared/constants/missionLocale";
 import type { ICollaborationDossier, ICollaborationDossierStructure } from "shared/models/data/nationalStats.model";
 
 import { useAuth } from "@/app/_context/UserContext";
+import { formatDate } from "@/app/_utils/date.utils";
 import { _post } from "@/common/httpClient";
 import { getApiErrorMessage } from "@/common/rateLimit";
 
@@ -91,7 +91,7 @@ export function CollaborationDossierItem({
         </dd>
       </dl>
       <p className={styles.footer}>
-        <span>Date d&apos;envoi</span> <strong>{format(new Date(dossier.date_envoi), "dd/MM/yyyy")}</strong>
+        <span>Date d&apos;envoi</span> <strong>{dossier.date_envoi ? formatDate(dossier.date_envoi) : "-"}</strong>
         {" • "}
         <span>Délai de traitement ML</span>{" "}
         <strong>

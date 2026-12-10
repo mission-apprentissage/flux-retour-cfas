@@ -6,6 +6,7 @@ import {
   VueDemandeActivation,
 } from "shared/models/routes/admin/demandes-activation.api";
 
+import { getUserDisplayName } from "@/app/_utils/user.utils";
 import type { ExportColumn } from "@/common/utils/exportUtils";
 
 import {
@@ -150,7 +151,7 @@ const versLigneExport = (demande: IDemandeActivationLigne): Record<CleExport, un
   email: demande.email,
   email_saisi: demande.email_saisi,
   fonction: demande.fonction,
-  compte_nom: [demande.compte?.prenom, demande.compte?.nom].filter(Boolean).join(" ") || null,
+  compte_nom: getUserDisplayName(demande.compte) || null,
   domaine_inconnu: demande.domaine_inconnu ? "oui" : "non",
   commentaire: demande.commentaire,
   inscription: demande.horodatage,

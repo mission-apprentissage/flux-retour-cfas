@@ -4,7 +4,7 @@ import { IEffectifMissionLocale } from "shared";
 
 import { useAuth } from "@/app/_context/UserContext";
 import { formatDate } from "@/app/_utils/date.utils";
-import { isCurrentUserId } from "@/app/_utils/user.utils";
+import { getUserDisplayName, isCurrentUserId } from "@/app/_utils/user.utils";
 
 import { getCommentOnlyLogs } from "./collaboration.utils";
 
@@ -32,7 +32,7 @@ export function CommentBubbles({ effectif, showCurrentUser, styles, variant }: C
   return (
     <>
       {commentLogs.map((log) => {
-        const creatorName = [log.created_by_user?.prenom, log.created_by_user?.nom].filter(Boolean).join(" ");
+        const creatorName = getUserDisplayName(log.created_by_user);
         const isCurrent = showCurrentUser ? isCurrentUserId(log.created_by, user?._id) : false;
         return (
           <div key={String(log._id)}>

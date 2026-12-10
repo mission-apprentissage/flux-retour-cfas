@@ -4,11 +4,12 @@ import { Badge } from "@codegouvfr/react-dsfr/Badge";
 import { useSearchParams } from "next/navigation";
 import { useEffect } from "react";
 
+import { formatDate } from "@/app/_utils/date.utils";
+
 import { useMissionLocaleDetail, type IMissionLocaleDetailResponse } from "../hooks/useStatsQueries";
 import { ExportAllButton } from "../sections/ExportAllButton";
 import { StatsErrorHandler } from "../ui/StatsErrorHandler";
 import { StatsTabs, type StatsTab } from "../ui/StatsTabs";
-import { formatDateCourte } from "../utils";
 
 import styles from "./FicheDetailView.module.css";
 import { FicheEntete, IMPOSTURE_TERRITOIRE_URL } from "./FicheEntete";
@@ -93,7 +94,7 @@ function mlStatuts(data: IMissionLocaleDetailResponse) {
       {engagement}
     </Badge>,
     <span key="connexion">
-      {derniere_activite_at ? `Dernière activité le ${formatDateCourte(derniere_activite_at)}` : "Aucune activité"}
+      {derniere_activite_at ? `Dernière activité le ${formatDate(derniere_activite_at)}` : "Aucune activité"}
     </span>,
   ];
 }

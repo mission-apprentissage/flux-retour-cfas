@@ -24,18 +24,6 @@ const serializeSample = (contacts: BrevoContact[]) =>
     attributes: serializeBrevoAttributes(c.attributes),
   }));
 
-export const previewContactList = async (params: { slug: string }) => {
-  const contactList = getContactList(params.slug);
-
-  const contacts = await contactList.fetchContacts();
-
-  return {
-    count: contacts.length,
-    sample: serializeSample(contacts),
-    listName: contactList.buildListName(),
-  };
-};
-
 /**
  * Upsert pur côté Brevo : on N'APPELLE PAS `removeAllContactFromList` pour ne
  * pas dégager les contacts hors-périmètre TBA (imports manuels, autres sources)

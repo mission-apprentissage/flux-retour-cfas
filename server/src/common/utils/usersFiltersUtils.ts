@@ -1,4 +1,5 @@
 import { getDepartementCodesFromRegions } from "shared/constants/territoires";
+import { SIRET_REGEX } from "shared/constants/validations";
 
 import { UsersFiltersParams } from "../validation/usersFiltersSchema";
 
@@ -8,10 +9,6 @@ export const parseStringToArray = (value: string | undefined): string[] => {
     .split(",")
     .map((s) => s.trim())
     .filter((s) => s.length > 0);
-};
-
-export const escapeRegex = (str: string): string => {
-  return str.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 };
 
 export const analyzeSearchTerm = (
@@ -27,7 +24,7 @@ export const analyzeSearchTerm = (
   const isEmailDomain = emailDomainRegex.test(trimmed);
   if (isEmailDomain) return "email-domain";
 
-  const isSiret = /^\d{14}$/.test(trimmed);
+  const isSiret = SIRET_REGEX.test(trimmed);
   const isUAI = /^\d{7}[A-Za-z]$/.test(trimmed);
   if (isSiret || isUAI) return "org";
 

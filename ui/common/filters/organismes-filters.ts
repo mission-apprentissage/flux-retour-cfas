@@ -1,5 +1,6 @@
+import { stripEmptyFields } from "shared";
+
 import { OrganismeNormalized } from "@/common/internal/Organisme";
-import { stripEmptyFields } from "@/common/utils/misc";
 
 export interface OrganismesFiltersQuery {
   qualiopi: string;

@@ -2,7 +2,6 @@
 
 import { Button } from "@codegouvfr/react-dsfr/Button";
 import Image from "next/image";
-import { useParams, usePathname } from "next/navigation";
 import React, { useMemo, useState } from "react";
 import { API_EFFECTIF_LISTE, IMissionLocaleEffectifList } from "shared";
 
@@ -76,23 +75,20 @@ export function EffectifsPriorityTable({
   selectedPostalCodes = [],
 }: EffectifsPriorityTableProps) {
   const { user } = useAuth();
-  const params = useParams();
-  const pathname = usePathname();
-  const isCfaPage = pathname?.startsWith("/cfa");
-  const mlId = params?.id as string | undefined;
   const [infoOpen, setInfoOpen] = useState(false);
   const [isExpanded, setIsExpanded] = useState(false);
   const PRIORITY_LIST_NAME = `${listType}_${API_EFFECTIF_LISTE.PRIORITAIRE}`;
 
-  const columns = useMemo(() => {
-    return [
+  const columns = useMemo(
+    () => [
       { label: "", dataKey: "name", width: 250 },
       { label: "", dataKey: "formation", width: "auto" },
-      ...(isCfaPage ? [] : [{ label: "", dataKey: "commune", width: 120 }]),
+      { label: "", dataKey: "commune", width: 120 },
       { label: "", dataKey: "badge", width: 230 },
       { label: "", dataKey: "arrow", width: 40 },
-    ];
-  }, [isCfaPage]);
+    ],
+    []
+  );
 
   const isFiltering = !!searchTerm || selectedPostalCodes.length > 0;
 
@@ -206,9 +202,7 @@ export function EffectifsPriorityTable({
             getRowLink={(rowData) => {
               // Transmet le filtre villes à la fiche pour un précédent/suivant cohérent avec le filtre.
               const cpQuery = selectedPostalCodes.length > 0 ? `&cp=${selectedPostalCodes.join(",")}` : "";
-              return user?.organisation.type === "ADMINISTRATEUR" && mlId
-                ? `/admin/mission-locale/${mlId}/edit/${rowData.id}/?nom_liste=${PRIORITY_LIST_NAME}${cpQuery}`
-                : `/mission-locale/${rowData.id}?nom_liste=${PRIORITY_LIST_NAME}${cpQuery}`;
+              return `/mission-locale/${rowData.id}?nom_liste=${PRIORITY_LIST_NAME}${cpQuery}`;
             }}
           />
           {hasMoreItems && !isFiltering && (

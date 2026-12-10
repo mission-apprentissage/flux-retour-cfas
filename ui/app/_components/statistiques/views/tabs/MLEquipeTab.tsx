@@ -10,6 +10,7 @@ import { useState } from "react";
 import { DropdownMenu, DropdownMenuButton, DropdownMenuLink } from "@/app/_components/common/DropdownMenu";
 import { TableSkeleton } from "@/app/_components/common/Skeleton";
 import InvitationSidePanel from "@/app/_components/roles-habilitations/InvitationSidePanel";
+import { getUserDisplayName } from "@/app/_utils/user.utils";
 import { _delete } from "@/common/httpClient";
 
 import {
@@ -32,8 +33,7 @@ interface MLEquipeTabProps {
   isAdmin?: boolean;
 }
 
-const formatNomComplet = (membre: IMissionLocaleMemberResponse) =>
-  [membre.prenom, membre.nom].filter(Boolean).join(" ") || "cet utilisateur";
+const formatNomComplet = (membre: IMissionLocaleMemberResponse) => getUserDisplayName(membre) || "cet utilisateur";
 
 export function MLEquipeTab({ mlId, isAdmin = false }: MLEquipeTabProps) {
   const { data, isLoading, error } = useMissionLocaleMembres(mlId);

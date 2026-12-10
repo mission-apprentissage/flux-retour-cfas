@@ -1,3 +1,5 @@
+import { formatDate } from "@/app/_utils/date.utils";
+
 export const formatTraitementDate = (dateStr: string): string => {
   const date = new Date(dateStr);
   const today = new Date();
@@ -13,7 +15,7 @@ export const formatTraitementDate = (dateStr: string): string => {
   } else if (dateOnly.getTime() === yesterdayOnly.getTime()) {
     return "Hier";
   } else {
-    return date.toLocaleDateString("fr-FR");
+    return formatDate(date);
   }
 };
 

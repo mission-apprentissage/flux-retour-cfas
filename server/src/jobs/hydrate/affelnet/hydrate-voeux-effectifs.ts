@@ -1,11 +1,16 @@
 import { ObjectId } from "bson";
+import { Document } from "mongodb";
 import { getAcademieById } from "shared/constants";
 
 import logger from "@/common/logger";
 import { effectifsDb, effectifsDECADb, voeuxAffelnetDb } from "@/common/model/collections";
 import { createErrorAggregator } from "@/common/utils/errorAggregator";
 
-export const hydrateVoeuxEffectifsRelations = async (anneeScolaireRentree?: string) => {
+const lierVoeuxAuxEffectifs = async (
+  trouverEffectif: (filter: Document) => Promise<{ _id: ObjectId } | null>,
+  champ: "effectif_id" | "effectif_deca_id",
+  anneeScolaireRentree?: string
+) => {
   let foundCount = 0;
 
   const baseFilter = {
@@ -33,55 +38,22 @@ export const hydrateVoeuxEffectifsRelations = async (anneeScolaireRentree?: stri
         },
       };
 
-      const effectif = await effectifsDb().findOne(filter);
+      const effectif = await trouverEffectif(filter);
 
       if (effectif) {
         foundCount++;
-        await voeuxAffelnetDb().updateOne({ _id: voeux?._id }, { $set: { effectif_id: effectif._id } });
+        await voeuxAffelnetDb().updateOne({ _id: voeux?._id }, { $set: { [champ]: effectif._id } });
       }
     }
   }
   logger.info(` ${foundCount} voeux trouvés sur un total de ${totalFound} voeux`);
 };
 
-export const hydrateVoeuxEffectifsDECARelations = async (anneeScolaireRentree?: string) => {
-  let foundCount = 0;
+export const hydrateVoeuxEffectifsRelations = (anneeScolaireRentree?: string) =>
+  lierVoeuxAuxEffectifs((filter) => effectifsDb().findOne(filter), "effectif_id", anneeScolaireRentree);
 
-  const baseFilter = {
-    deleted_at: null,
-    ...(anneeScolaireRentree ? { annee_scolaire_rentree: anneeScolaireRentree } : {}),
-  };
-
-  const cursor = voeuxAffelnetDb().find(baseFilter);
-  const totalFound = await voeuxAffelnetDb().countDocuments(baseFilter);
-
-  while (await cursor.hasNext()) {
-    const voeux = await cursor.next();
-    const computedAnneeScolaire = [
-      `${voeux?.annee_scolaire_rentree}-${voeux?.annee_scolaire_rentree}`,
-      `${voeux?.annee_scolaire_rentree}-${Number(voeux?.annee_scolaire_rentree) + 1}`,
-    ];
-
-    if (voeux?.raw.nom && voeux?.raw.prenom_1 && voeux.organisme_formateur_id) {
-      const filter = {
-        "apprenant.nom": { $regex: `^${voeux?.raw.nom.toLowerCase()}$`, $options: "i" }, // case insensitive search
-        "apprenant.prenom": { $regex: `^${voeux?.raw.prenom_1.toLowerCase()}$`, $options: "i" }, // quid des autres prenoms ?
-        organisme_id: voeux.organisme_formateur_id,
-        annee_scolaire: {
-          $in: computedAnneeScolaire,
-        },
-      };
-
-      const effectif = await effectifsDECADb().findOne(filter);
-
-      if (effectif) {
-        foundCount++;
-        await voeuxAffelnetDb().updateOne({ _id: voeux?._id }, { $set: { effectif_deca_id: effectif._id } });
-      }
-    }
-  }
-  logger.info(` ${foundCount} voeux trouvés sur un total de ${totalFound} voeux`);
-};
+export const hydrateVoeuxEffectifsDECARelations = (anneeScolaireRentree?: string) =>
+  lierVoeuxAuxEffectifs((filter) => effectifsDECADb().findOne(filter), "effectif_deca_id", anneeScolaireRentree);
 
 export const hydrateAcademieInVoeux = async () => {
   const INSERT_BATCH_SIZE = 1_000;

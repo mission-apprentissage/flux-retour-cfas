@@ -9,7 +9,13 @@ import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { SortingState } from "@tanstack/react-table";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useMemo, useState } from "react";
-import { DuplicateEffectifGroupPagination, EFFECTIFS_GROUP, getAnneeScolaireFromDate, getStatut, Statut } from "shared";
+import {
+  DuplicateEffectifGroupPagination,
+  SUPPORT_PAGE_ACCUEIL,
+  getAnneeScolaireFromDate,
+  getStatut,
+  Statut,
+} from "shared";
 
 import { EffectifDetail } from "@/app/_components/effectifs/detail/EffectifDetail";
 import { FilterCheckboxMenu } from "@/app/_components/filters/FilterCheckboxMenu";
@@ -19,6 +25,7 @@ import { PageHeader } from "@/app/_components/page-header/PageHeader";
 import { TableSkeleton } from "@/app/_components/suspense/LoadingSkeletons";
 import { DataTable } from "@/app/_components/table/DataTable";
 import { usePlausibleAppTracking } from "@/app/_hooks/plausible";
+import { formatDate } from "@/app/_utils/date.utils";
 import { conserverParamsHote } from "@/app/_utils/params-conserves.utils";
 import { _get } from "@/common/httpClient";
 import { Organisme } from "@/common/internal/Organisme";
@@ -93,7 +100,7 @@ function StatutCell({ effectif }: { effectif: OrganismeEffectif }) {
   return (
     <>
       {getStatut(current.valeur)}
-      <span className={styles.cellSub}>depuis le {new Date(current.date).toLocaleDateString("fr-FR")}</span>
+      <span className={styles.cellSub}>depuis le {formatDate(current.date)}</span>
     </>
   );
 }
@@ -254,7 +261,7 @@ export function EffectifsListeClient({ organisme, modePublique }: { organisme: O
       />
 
       <p>
-        <DsfrLink href={EFFECTIFS_GROUP} arrow="none" external>
+        <DsfrLink href={SUPPORT_PAGE_ACCUEIL} arrow="none" external>
           Signaler une anomalie
         </DsfrLink>
       </p>

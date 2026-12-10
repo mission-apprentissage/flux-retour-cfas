@@ -5,6 +5,7 @@ import type { Document } from "mongodb";
 import { TOUS_LES_SECTEURS_CODE } from "shared/constants/franceTravail";
 import { API_EFFECTIF_LISTE, IEffectif, IPersonV2 } from "shared/models";
 import { FRANCE_TRAVAIL_SITUATION_ENUM } from "shared/models/data/franceTravailEffectif.model";
+import { escapeRegex } from "shared/utils";
 
 import logger from "@/common/logger";
 import { effectifsDb, franceTravailEffectifsDb, organisationsDb } from "@/common/model/collections";
@@ -13,8 +14,6 @@ import { getCurrentAndNextStatus } from "../effectifs.statut.actions";
 import { getPersonV2FromIdentifiant } from "../personV2/personV2.actions";
 import { getRomeByRncp, getSecteurActivitesByCodeRome } from "../rome/rome.actions";
 import { STATUTS_SORTIE_RUPTURE } from "../shared/rupture-pipeline.utils";
-
-const escapeRegex = (str: string) => str.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
 const isTousLesSecteurs = (codeSecteur?: number) => codeSecteur === TOUS_LES_SECTEURS_CODE;
 
@@ -335,6 +334,59 @@ export const getFranceTravailOrganisationByCodeRegion = async (codeRegion: strin
   return orga;
 };
 
+const paginerEffectifs = async (pipeline: Document[], page: number, limit: number) => {
+  const skip = (page - 1) * limit;
+  pipeline.push({
+    $facet: {
+      results: [
+        { $skip: skip },
+        { $limit: limit },
+        {
+          $project: {
+            _id: 1,
+            created_at: 1,
+            effectif_id: 1,
+            effectif_snapshot: 1,
+            code_region: 1,
+            date_inscription: 1,
+            ft_data: 1,
+            jours_sans_contrat: 1,
+            date_traitement: 1,
+            organisme: {
+              _id: "$organisme._id",
+              nom: "$organisme.nom",
+              raison_sociale: "$organisme.raison_sociale",
+              enseigne: "$organisme.enseigne",
+            },
+          },
+        },
+      ],
+      totalCount: [{ $count: "count" }],
+    },
+  });
+
+  pipeline.push({
+    $project: {
+      results: "$results",
+      total: { $arrayElemAt: ["$totalCount.count", 0] },
+    },
+  });
+
+  const [data] = await franceTravailEffectifsDb().aggregate(pipeline).toArray();
+
+  const total = data?.total || 0;
+
+  return {
+    effectifs: data?.results || [],
+    pagination: {
+      page,
+      limit,
+      total,
+      totalPages: Math.ceil(total / limit),
+    },
+  };
+};
+
 export const getFranceTravailEffectifsByCodeSecteur = async (
   codeRegion: string,
   type: API_EFFECTIF_LISTE,
@@ -370,7 +422,6 @@ export const getFranceTravailEffectifsByCodeSecteur = async (
 
     const page = options?.page ?? 1;
     const limit = options?.limit ?? 20;
-    const skip = (page - 1) * limit;
 
     const pipeline = buildEffectifsPipeline(query, codeRegion);
 
@@ -380,55 +431,7 @@ export const getFranceTravailEffectifsByCodeSecteur = async (
       pipeline.push(addDateTraitementField());
     }
     pipeline.push(...matchFilter(options));
-    pipeline.push({
-      $facet: {
-        results: [
-          { $skip: skip },
-          { $limit: limit },
-          {
-            $project: {
-              _id: 1,
-              created_at: 1,
-              effectif_id: 1,
-              effectif_snapshot: 1,
-              code_region: 1,
-              date_inscription: 1,
-              ft_data: 1,
-              jours_sans_contrat: 1,
-              date_traitement: 1,
-              organisme: {
-                _id: "$organisme._id",
-                nom: "$organisme.nom",
-                raison_sociale: "$organisme.raison_sociale",
-                enseigne: "$organisme.enseigne",
-              },
-            },
-          },
-        ],
-        totalCount: [{ $count: "count" }],
-      },
-    });
-
-    pipeline.push({
-      $project: {
-        results: "$results",
-        total: { $arrayElemAt: ["$totalCount.count", 0] },
-      },
-    });
-
-    const [data] = await franceTravailEffectifsDb().aggregate(pipeline).toArray();
-
-    const total = data?.total || 0;
-
-    return {
-      effectifs: data?.results || [],
-      pagination: {
-        page,
-        limit,
-        total,
-        totalPages: Math.ceil(total / limit),
-      },
-    };
+    return await paginerEffectifs(pipeline, page, limit);
   } catch (error) {
     logger.error("Error in getFranceTravailEffectifsByCodeSecteur", { codeSecteur, codeRegion, options, error });
     throw error;
@@ -1056,7 +1059,6 @@ export const getFranceTravailEffectifsTraitesParMois = async (
   try {
     const page = options?.page ?? 1;
     const limit = options?.limit ?? 20;
-    const skip = (page - 1) * limit;
 
     const sort = options?.sort ?? "date_traitement";
 
@@ -1077,56 +1079,7 @@ export const getFranceTravailEffectifsTraitesParMois = async (
     });
 
     pipeline.push(...matchFilter({ ...options, sort }));
-    pipeline.push({
-      $facet: {
-        results: [
-          { $skip: skip },
-          { $limit: limit },
-          {
-            $project: {
-              _id: 1,
-              created_at: 1,
-              effectif_id: 1,
-              effectif_snapshot: 1,
-              code_region: 1,
-              date_inscription: 1,
-              ft_data: 1,
-              jours_sans_contrat: 1,
-              date_traitement: 1,
-              organisme: {
-                _id: "$organisme._id",
-                nom: "$organisme.nom",
-                raison_sociale: "$organisme.raison_sociale",
-                enseigne: "$organisme.enseigne",
-              },
-            },
-          },
-        ],
-        totalCount: [{ $count: "count" }],
-      },
-    });
-
-    pipeline.push({
-      $project: {
-        results: "$results",
-        total: { $arrayElemAt: ["$totalCount.count", 0] },
-      },
-    });
-
-    const [data] = await franceTravailEffectifsDb().aggregate(pipeline).toArray();
-
-    const total = data?.total || 0;
-
-    return {
-      effectifs: data?.results || [],
-      pagination: {
-        page,
-        limit,
-        total,
-        totalPages: Math.ceil(total / limit),
-      },
-      mois,
-    };
+    return { ...(await paginerEffectifs(pipeline, page, limit)), mois };
   } catch (error) {
     logger.error("Error in getFranceTravailEffectifsTraitesParMois", { codeRegion, mois, options, error });
     throw error;

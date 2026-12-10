@@ -68,26 +68,12 @@ const config = {
     type: env.get("MNA_TDB_LOG_TYPE").default("json").asString(),
     level: env.get("MNA_TDB_LOG_LEVEL").default("info").asString(),
   },
-  users: {
-    defaultAdmin: {
-      name: env.get("MNA_TDB_USERS_DEFAULT_ADMIN_NAME").required().asString(),
-      password: env.get("MNA_TDB_USERS_DEFAULT_ADMIN_PASSWORD").required().asString(),
-      permissions: env.get("MNA_TDB_USERS_DEFAULT_ADMIN_PERMISSIONS").default([]).asArray(),
-    },
-  },
   smtp: {
     host: env.get("MNA_TDB_SMTP_HOST").asString(),
     port: env.get("MNA_TDB_SMTP_PORT").asString(),
     auth: {
       user: env.get("MNA_TDB_SMTP_AUTH_USER").asString(),
       pass: env.get("MNA_TDB_SMTP_AUTH_PASS").asString(),
-    },
-  },
-  ovh: {
-    storage: {
-      encryptionKey: env.get("MNA_TDB_OVH_STORAGE_ENCRYPTION_KEY").asString(),
-      uri: env.get("MNA_TDB_OVH_STORAGE_URI").asString(),
-      storageName: env.get("MNA_TDB_OVH_STORAGE_CONTAINER_NAME").asString(),
     },
   },
   organismesConsultationApiKey: env.get("MNA_TDB_ORGANISMES_CONSULTATION_API_KEY").asString(),

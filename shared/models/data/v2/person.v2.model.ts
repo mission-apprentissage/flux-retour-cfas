@@ -8,7 +8,7 @@ const indexes: [IndexSpecification, CreateIndexesOptions][] = [
 
 const collectionName = "personV2";
 
-export const zPersonV2 = z.object({
+const zPersonV2 = z.object({
   _id: zObjectId,
   identifiant: z.object({
     nom: z.string(),

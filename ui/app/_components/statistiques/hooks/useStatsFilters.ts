@@ -11,7 +11,7 @@ import { getRegionLabel } from "../utils";
 
 import { useUserRegions } from "./useUserRegions";
 
-export const TERRITOIRE_FRANCE = "france";
+const TERRITOIRE_FRANCE = "france";
 export const STATS_FILTER_PARAMS = ["periode", "territoire", "departement"] as const;
 
 const DEFAULT_PERIOD: StatsPeriod = "30days";

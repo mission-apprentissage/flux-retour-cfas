@@ -247,7 +247,7 @@ export const organismeCibleId = organismesByLabel["OF cible"]._id.toString();
 
 export const organismes: WithId<IOrganisme>[] = Object.values(organismesByLabel);
 
-export const userOrganisme = organismesByLabel["OF cible"];
+const userOrganisme = organismesByLabel["OF cible"];
 
 export const commonEffectifsAttributes = async () => ({
   organisme_id: userOrganisme._id,

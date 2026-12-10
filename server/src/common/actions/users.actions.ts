@@ -3,6 +3,7 @@ import { Document, ObjectId, WithId } from "mongodb";
 import { organisationAvecAdministrateurs } from "shared";
 import { getOrganisationLabel } from "shared/models/data/organisations.model";
 import { IUsersMigration } from "shared/models/data/usersMigration.model";
+import { escapeRegex } from "shared/utils";
 
 import { organisationsDb, usersMigrationDb } from "@/common/model/collections";
 import { AuthContext } from "@/common/model/internal/AuthContext";
@@ -10,7 +11,6 @@ import { sendEmail } from "@/common/services/mailer/mailer";
 import { createActivationToken } from "@/common/utils/jwtUtils";
 import { hash, compareWithTimingSafety, isTooWeak } from "@/common/utils/passwordUtils";
 import { getCurrentTime } from "@/common/utils/timeUtils";
-import { escapeRegex } from "@/common/utils/usersFiltersUtils";
 import config from "@/config";
 
 interface UserRegistration {

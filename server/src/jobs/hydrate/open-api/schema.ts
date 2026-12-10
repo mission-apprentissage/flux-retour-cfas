@@ -1,5 +1,5 @@
 import { OpenAPIRegistry, OpenApiGeneratorV3 } from "@asteasolutions/zod-to-openapi";
-import { SourceApprenantEnum, TD_API_ELEMENT_LINK } from "shared/constants";
+import { SourceApprenantEnum, SUPPORT_PAGE_ACCUEIL } from "shared/constants";
 import { dossierApprenantSchemaV3Base } from "shared/models/parts/dossierApprenantSchemaV3";
 import { z } from "zod";
 
@@ -290,7 +290,7 @@ export default generator.generateDocument({
       "L'API mission apprentissage est à disposition des ERPs et organismes de formation qui souhaitent envoyer leurs données effectifs au tableau de bord de l'apprentissage (v3), " +
       "ainsi que des partenaires institutionnels qui consomment les données du tableau de bord, comme SIPA — Éducation Nationale (v2).",
     contact: {
-      url: TD_API_ELEMENT_LINK,
+      url: SUPPORT_PAGE_ACCUEIL,
       name: "API Support",
     },
   },

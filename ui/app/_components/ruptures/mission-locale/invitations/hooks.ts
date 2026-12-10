@@ -5,7 +5,7 @@ import { ICfaToInvite, IInviteCfaMissionLocaleApi } from "shared/models/routes/m
 
 import { _get, _post } from "@/common/httpClient";
 
-export const cfaInvitationQueryKeys = {
+const cfaInvitationQueryKeys = {
   all: ["cfa-invitations"] as const,
 };
 

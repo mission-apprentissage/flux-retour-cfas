@@ -35,7 +35,7 @@ const _zCertification = z.unknown().superRefine((val, ctx) => {
 
 export type IContratV2 = z.output<typeof zContrat>;
 
-export const zEffectifV2 = z.object({
+const zEffectifV2 = z.object({
   _id: zObjectId,
 
   identifiant: z.object({

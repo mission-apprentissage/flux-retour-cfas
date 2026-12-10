@@ -58,7 +58,7 @@ import {
   type SegmentStatsParams,
 } from "./statsRoutes";
 
-export type { CollaborationStatsParams, SegmentStatsParams };
+export type { SegmentStatsParams };
 
 interface IDeploymentStatsResponse {
   summary: {
@@ -108,7 +108,7 @@ export const STATS_QUERY_CONFIG = {
   refetchOnWindowFocus: false,
 } as const;
 
-export const STATS_QUERY_CONFIG_WITH_PREVIOUS_DATA = {
+const STATS_QUERY_CONFIG_WITH_PREVIOUS_DATA = {
   ...STATS_QUERY_CONFIG,
   placeholderData: keepPreviousData,
 } as const;

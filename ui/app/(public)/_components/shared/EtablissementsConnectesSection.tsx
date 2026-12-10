@@ -21,12 +21,6 @@ const LOGOS = [
   { src: "/images/home/etablissements/btp-cfa-picardie.png", alt: "BTP-CFA Picardie" },
   { src: "/images/home/etablissements/ccca-btp.png", alt: "CCCA BTP" },
   { src: "/images/home/etablissements/groupe-institut-de-genech.png", alt: "Groupe Institut de Genech" },
-  // { src: "/images/home/etablissements/greta-cfa-alpes-provence.png", alt: "Greta-CFA Alpes Provence" },
-  // { src: "/images/home/etablissements/apprentis-auteuil.png", alt: "Apprentis d’Auteuil" },
-  // { src: "/images/home/etablissements/creps-hauts-de-france-btp.png", alt: "Creps - Hauts-de-France" },
-  // { src: "/images/home/etablissements/groupe-institut-de-genech.png", alt: "Groupe Institut de Genech" },
-  // { src: "/images/home/etablissements/mission-locale-3-vallees.png", alt: "Mission Locale 3 Vallées" },
-  // { src: "/images/home/etablissements/mission-locale-antipolis.png", alt: "Mission Locale Antipolis" },
 ];
 
 // Track dupliqué pour donner l'illusion d'un défilement infini :

@@ -2,12 +2,12 @@
 
 import { Badge } from "@codegouvfr/react-dsfr/Badge";
 import { Table } from "@codegouvfr/react-dsfr/Table";
-import { format } from "date-fns/format";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import type { CfaEtablissementsSortBy, ICfaEtablissement } from "shared/models/data/nationalStats.model";
 
 import { TableSkeleton } from "@/app/_components/common/Skeleton";
+import { formatDate } from "@/app/_utils/date.utils";
 
 import { usePageForParams } from "../hooks/usePageForParams";
 import { type CfaEtablissementsParams, useCfaEtablissements } from "../hooks/useStatsQueries";
@@ -122,7 +122,7 @@ export function CfaEtablissementsTable({
                     key={`activite-${row.id}`}
                     className={`${styles.centeredCell} ${row.derniere_activite ? "" : styles.emptyValue}`}
                   >
-                    {row.derniere_activite ? `le ${format(new Date(row.derniere_activite), "dd/MM/yyyy")}` : "-"}
+                    {row.derniere_activite ? `le ${formatDate(row.derniere_activite)}` : "-"}
                   </div>,
                 ])}
               />

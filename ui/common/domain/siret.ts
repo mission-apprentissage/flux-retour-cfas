@@ -1,3 +1,3 @@
-export const siretRegex = /^[0-9]{14}$/;
+import { SIRET_REGEX } from "shared";
 
-export const validateSiret = (siret: string | null | undefined) => Boolean(siret) && siretRegex.test(siret ?? "");
+export const validateSiret = (siret: string | null | undefined) => Boolean(siret) && SIRET_REGEX.test(siret ?? "");

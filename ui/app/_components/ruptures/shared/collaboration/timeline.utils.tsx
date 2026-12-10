@@ -4,7 +4,7 @@ import Image from "next/image";
 import { SITUATION_ENUM } from "shared";
 
 import { formatDate, formatRelativeDate } from "@/app/_utils/date.utils";
-import { isCurrentUserId } from "@/app/_utils/user.utils";
+import { getUserDisplayName, isCurrentUserId } from "@/app/_utils/user.utils";
 
 import { MlLog } from "./collaboration.utils";
 import { WHATSAPP_EVENT_COPY, WHATSAPP_EVENT_ICON, WhatsAppEventKey } from "./whatsapp-event-copy";
@@ -73,11 +73,11 @@ export function toDate(value: Date | string): Date {
   return value instanceof Date ? value : new Date(value);
 }
 
-export function buildLogCreatorSubtext(
+function buildLogCreatorSubtext(
   log: MlLog,
   options?: { userId?: string; showCurrentUser?: boolean }
 ): string | undefined {
-  const creatorName = [log.created_by_user?.prenom, log.created_by_user?.nom].filter(Boolean).join(" ");
+  const creatorName = getUserDisplayName(log.created_by_user);
   if (!creatorName) return undefined;
 
   const showYou = options?.showCurrentUser && options.userId && isCurrentUserId(log.created_by, options.userId);

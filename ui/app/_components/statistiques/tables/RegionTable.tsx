@@ -2,11 +2,11 @@
 
 import { Table } from "@codegouvfr/react-dsfr/Table";
 import Link from "next/link";
-import { useState } from "react";
 
 import { Skeleton } from "@/app/_components/common/Skeleton";
 
 import { ML_ENGAGEES_DEFINITION } from "../constants";
+import { useSortableTable } from "../hooks/useSortableTable";
 
 import styles from "./RegionTable.module.css";
 import { SortableTableHeader } from "./SortableTableHeader";
@@ -30,8 +30,7 @@ interface RegionTableProps {
 
 export function RegionTable({ regions, loadingDeltas = false, detailRegions = [] }: RegionTableProps) {
   const showDetailColumn = detailRegions.length > 0;
-  const [sortColumn, setSortColumn] = useState<keyof RegionStats>("ml_total");
-  const [sortDirection, setSortDirection] = useState<"asc" | "desc">("desc");
+  const { sortColumn, sortDirection, handleSort } = useSortableTable<keyof RegionStats>("ml_total", "desc");
 
   const sortedDisplayedRegions = [...regions].sort((a, b) => {
     const aVal = a[sortColumn];
@@ -43,15 +42,6 @@ export function RegionTable({ regions, loadingDeltas = false, detailRegions = []
     if (a.ml_activees !== b.ml_activees) return b.ml_activees - a.ml_activees;
     return b.ml_engagees - a.ml_engagees;
   });
-
-  const handleSort = (column: keyof RegionStats) => {
-    if (sortColumn === column) {
-      setSortDirection(sortDirection === "asc" ? "desc" : "asc");
-    } else {
-      setSortColumn(column);
-      setSortDirection("desc");
-    }
-  };
 
   const formatDelta = (delta: number) => {
     if (delta === 0) return <span className={styles.deltaZero}>=</span>;

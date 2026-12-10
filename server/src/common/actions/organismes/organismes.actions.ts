@@ -13,6 +13,7 @@ import {
   IUsersMigration,
 } from "shared";
 import { IOrganisme, hasRecentTransmissions, withOrganismeListSummary } from "shared/models/data/organismes.model";
+import { escapeRegex } from "shared/utils";
 
 import {
   findOrganismesAccessiblesByOrganisationOF,
@@ -23,14 +24,7 @@ import {
 import { listContactsOrganisation } from "@/common/actions/organisations.actions";
 import { apiAlternanceClient } from "@/common/apis/apiAlternance/client";
 import logger from "@/common/logger";
-import {
-  organismesDb,
-  effectifsDb,
-  organisationsDb,
-  usersMigrationDb,
-  effectifsDECADb,
-  auditLogsDb,
-} from "@/common/model/collections";
+import { organismesDb, effectifsDb, organisationsDb, effectifsDECADb, auditLogsDb } from "@/common/model/collections";
 import { AuthContext } from "@/common/model/internal/AuthContext";
 import { cleanProjection } from "@/common/utils/mongoUtils";
 import { IReqPostVerifyUser } from "@/common/validation/ApiERPSchema";
@@ -145,33 +139,6 @@ export const updateOrganismeTransmission = async (
   if (!modifyResult) {
     throw new Error(`Could not set organisme transmission infos on organisme ${organisme._id.toString()}`);
   }
-};
-
-/**
- * Méthode de récupération de la liste des organismes en base
- */
-export const getAllOrganismes = async (
-  query = {},
-  { page, limit, sort } = { page: 1, limit: 10, sort: { created_at: -1 } as { [key: string]: number } }
-) => {
-  const result = await organismesDb()
-    .aggregate([
-      { $match: query },
-      { $sort: sort },
-      {
-        $facet: {
-          pagination: [{ $count: "total" }, { $addFields: { page, limit } }],
-          data: [{ $skip: (page - 1) * limit }, { $limit: limit }],
-        },
-      },
-      { $unwind: { path: "$pagination" } },
-    ])
-    .next();
-
-  if (result?.pagination) {
-    result.pagination.lastPage = Math.ceil(result.pagination.total / limit);
-  }
-  return result;
 };
 
 /**
@@ -342,47 +309,6 @@ export const revokeStaleApiKeys = async ({
   }
 
   return { revoked, dryRun, months, cutoff };
-};
-
-/**
- * Méthode de récupération des stats sur la table organisme
- */
-export const getStatOrganismes = async () => {
-  const stats = await organismesDb()
-    .aggregate([
-      {
-        $group: {
-          _id: {
-            statut_fiabilisation: "$fiabilisation_statut",
-          },
-          count: {
-            $addToSet: "$_id",
-          },
-        },
-      },
-      {
-        $sort: {
-          _id: 1,
-        },
-      },
-      {
-        $project: {
-          _id: false,
-          statut_fiabilisation: "$_id.statut_fiabilisation",
-          count: {
-            $size: "$count",
-          },
-        },
-      },
-      {
-        $sort: {
-          statut_fiabilisation: 1,
-        },
-      },
-    ])
-    .toArray();
-
-  return stats;
 };
 
 /**
@@ -630,21 +556,6 @@ export async function resetConfigurationERP(organismeId: ObjectId): Promise<void
       },
     }
   );
-
-  // reset reminder states
-  await usersMigrationDb().updateMany(
-    {
-      _id: {
-        $in: await getMemberIdsOfOrganisme(organismeId),
-      },
-    },
-    {
-      $unset: {
-        reminder_missing_data_sent_date: 1,
-        reminder_missing_configuration_and_data_sent_date: 1,
-      },
-    }
-  );
 }
 
 export async function verifyOrganismeAPIKeyToUser(organismeId: ObjectId, verif: IReqPostVerifyUser): Promise<void> {
@@ -710,7 +621,7 @@ export function buildAccentInsensitiveRegex(token: string): string {
         ([plain, variants]) => plain === lower || variants.includes(lower)
       );
       if (base) return `[${base[1]}]`;
-      return char.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+      return escapeRegex(char);
     })
     .join("");
 }
@@ -736,7 +647,7 @@ export function buildOrganismeSearchFilter(search: string): Document {
         ],
       };
     });
-  const escapedFull = searchValue.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  const escapedFull = escapeRegex(searchValue);
   return {
     $or: [
       ...(tokenClauses.length > 0 ? [{ $and: tokenClauses }] : []),
@@ -1028,77 +939,6 @@ function getOrganismeListProjection(
       },
     },
   });
-}
-
-async function getMemberIdsOfOrganisme(organismeId: ObjectId): Promise<ObjectId[]> {
-  const res = await organismesDb()
-    .aggregate<{ _id: ObjectId }>([
-      {
-        $match: {
-          _id: organismeId,
-        },
-      },
-      {
-        $project: {
-          siret: 1,
-          uai: 1,
-        },
-      },
-      {
-        $lookup: {
-          from: "organisations",
-          as: "organisation",
-          let: {
-            uai: { $ifNull: ["$uai", null] }, // on force par défaut à null plutôt que undefined pour correspondre avec l'organisation
-            siret: "$siret",
-          },
-          pipeline: [
-            {
-              $match: {
-                $expr: {
-                  $and: [{ $eq: ["$siret", "$$siret"] }, { $eq: ["$uai", "$$uai"] }],
-                },
-              },
-            },
-          ],
-        },
-      },
-      { $unwind: { path: "$organisation" } },
-      {
-        $lookup: {
-          from: "usersMigration",
-          as: "users",
-          let: {
-            organisation_id: "$organisation._id",
-          },
-          pipeline: [
-            {
-              $match: {
-                $expr: {
-                  $eq: ["$organisation_id", "$$organisation_id"],
-                },
-              },
-            },
-            {
-              $project: {
-                _id: 1,
-              },
-            },
-          ],
-        },
-      },
-      {
-        $unwind: "$users",
-      },
-      {
-        $replaceRoot: {
-          newRoot: "$users",
-        },
-      },
-    ])
-    .toArray();
-
-  return res.map((doc) => doc._id);
 }
 
 export const generateOrganismeComputed = (

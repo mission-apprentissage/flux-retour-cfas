@@ -7,9 +7,9 @@ import {
 } from "shared/models/data/missionLocaleEffectif.model";
 import { USER_RESPONSE_TYPE } from "shared/models/data/whatsappContact.model";
 import { CFA_COLLAB_STATUS } from "shared/models/routes/organismes/cfa";
-import { getAnneeScolaireListFromDateRange, getBornesNaissanceMissionLocale } from "shared/utils";
+import { escapeRegex, getAnneeScolaireListFromDateRange, getBornesNaissanceMissionLocale } from "shared/utils";
 
-import { escapeRegex, parseStringToArray } from "@/common/utils/usersFiltersUtils";
+import { parseStringToArray } from "@/common/utils/usersFiltersUtils";
 
 export const DATE_START_RUPTURES = new Date("2025-01-01");
 

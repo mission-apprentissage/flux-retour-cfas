@@ -1,7 +1,6 @@
 "use client";
 
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import { ML_SITUATION_DOSSIER_LABEL, ML_TRI_COLONNE } from "shared/constants";
 
 import type { MlListeEffectif } from "@/common/types/ruptures";
@@ -11,6 +10,7 @@ import { EffectifPriorityBadgeMultiple } from "../../shared/ui/EffectifStatusBad
 import { SituationCell } from "../../shared/ui/SituationCell";
 import { ML_SITUATION_TOOLTIPS } from "../../shared/ui/situationTooltips";
 import sharedStyles from "../../shared/ui/SortableTable.module.css";
+import { FormationCell, useLigneCliquable } from "../../shared/ui/SortableTableParts";
 import { StatutDateCell } from "../../shared/ui/StatutDateCell";
 
 import styles from "./MlEffectifsTable.module.css";
@@ -39,7 +39,7 @@ export function MlEffectifsTable({
   tri,
   onTri,
 }: MlEffectifsTableProps) {
-  const router = useRouter();
+  const ligneCliquable = useLigneCliquable();
 
   if (effectifs.length === 0) {
     return <p className={styles.emptyMessage}>{emptyMessage}</p>;
@@ -88,19 +88,7 @@ export function MlEffectifsTable({
           {effectifs.map((effectif) => {
             const href = getRowLink(effectif);
             return (
-              <tr
-                key={effectif.id}
-                className={sharedStyles.clickableRow}
-                onClick={() => router.push(href)}
-                onKeyDown={(event) => {
-                  // n'agir que lorsque la ligne elle-même a le focus (pas un contrôle interne)
-                  if (event.target !== event.currentTarget) return;
-                  if (event.key === "Enter") router.push(href);
-                }}
-                tabIndex={0}
-                role="link"
-                aria-label={`Voir le dossier de ${effectif.prenom} ${effectif.nom}`}
-              >
+              <tr key={effectif.id} {...ligneCliquable(href, effectif.prenom, effectif.nom)}>
                 <td>
                   <div className={styles.nameCell}>
                     <EffectifPriorityBadgeMultiple effectif={effectif} isHeader />
@@ -119,12 +107,7 @@ export function MlEffectifsTable({
                   />
                 </td>
                 <td>
-                  <div className={sharedStyles.formationCell}>
-                    <span>{effectif.libelle_formation}</span>
-                    {effectif.organisme_nom && (
-                      <span className={sharedStyles.formationNiveau}>{effectif.organisme_nom}</span>
-                    )}
-                  </div>
+                  <FormationCell libelle={effectif.libelle_formation} precision={effectif.organisme_nom} />
                 </td>
                 <td>
                   <CommuneCell commune={effectif.commune} code_postal={effectif.code_postal} />

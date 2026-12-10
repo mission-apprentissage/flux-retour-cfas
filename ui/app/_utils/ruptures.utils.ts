@@ -5,6 +5,8 @@ import { ML_DELAI_RELANCE_JOURS } from "shared/constants";
 
 import { EffectifData, MonthItem } from "../../common/types/ruptures";
 
+import { formatDate } from "./date.utils";
+
 export const DEFAULT_ITEMS_TO_SHOW = 10;
 
 export const formatMonthAndYear = (dateString: string): string => {
@@ -117,7 +119,7 @@ export const formatDateSuivi = (
   const reference = new Date(date);
   if (Number.isNaN(reference.getTime())) return "";
   if (relatif && reference.toDateString() === now.toDateString()) return "aujourd'hui";
-  return `le ${reference.toLocaleDateString("fr-FR")}`;
+  return `le ${formatDate(reference)}`;
 };
 
 /**

@@ -15,11 +15,6 @@ import {
 } from "../hydrate/effectifs/hydrate-effectifs-computed-types";
 import { hydrateEffectifsFormationsNiveaux } from "../hydrate/effectifs/hydrate-effectifs-formations-niveaux";
 import { hydrateWeeklyEffectifStatut } from "../hydrate/effectifs/hydrate-effectifs-statut";
-import {
-  hydrateEffectifsLieuDeFormation,
-  hydrateEffectifsLieuDeFormationVersOrganismeFormateur,
-} from "../hydrate/effectifs/update-effectifs-lieu-de-formation";
-import { hydrateInscritSansContrat } from "../hydrate/france-travail/hydrate-france-travail";
 import { updateMissionLocaleEffectifCurrentStatus } from "../hydrate/mission-locale/hydrate-mission-locale";
 
 import { payloadBoolean, payloadNumber } from "./payload";
@@ -57,16 +52,6 @@ export const effectifsJobs = {
       return hydrateEffectifsFormationsNiveaux();
     },
   },
-  "hydrate:update-effectifs-lieu-de-formation": {
-    handler: async () => {
-      return hydrateEffectifsLieuDeFormation();
-    },
-  },
-  "hydrate:update-effectifs-organisme-lieu-vers-formateur": {
-    handler: async () => {
-      return hydrateEffectifsLieuDeFormationVersOrganismeFormateur();
-    },
-  },
   "computed:update": {
     handler: updateComputedFields,
   },
@@ -74,11 +59,6 @@ export const effectifsJobs = {
     handler: async (job) => {
       const payload = job.payload as { dryRun?: boolean; limit?: number } | undefined;
       return scoreExistingEffectifs({ dryRun: payload?.dryRun ?? false, limit: payload?.limit });
-    },
-  },
-  "tmp:hydrate:inscrit-sans-contrat": {
-    handler: async () => {
-      return hydrateInscritSansContrat();
     },
   },
   "effectifs:doublons-obsoletes": {

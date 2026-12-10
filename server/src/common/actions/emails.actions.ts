@@ -8,6 +8,7 @@ import { usersMigrationDb } from "@/common/model/collections";
 import {
   EmailTemplate,
   getEmailInfos,
+  isTemplateName,
   SendEmailOptions,
   TemplateName,
   TemplatePayloads,
@@ -86,14 +87,10 @@ export async function unsubscribeUser(id: string) {
 export async function renderEmail(token: string) {
   const user = await usersMigrationDb().findOne({ "emails.token": token });
   const email = user?.emails?.find((e) => e.token === token);
-  if (!user || !email) {
+  if (!user || !email || !isTemplateName(email.templateName)) {
     throw Boom.notFound("Email introuvable");
   }
-  const { templateName, payload } = email;
-  return generateHtml(
-    user.email,
-    getEmailInfos(templateName as TemplateName, payload as TemplatePayloads[TemplateName])
-  );
+  return generateHtml(user.email, getEmailInfos(email.templateName, email.payload as TemplatePayloads[TemplateName]));
 }
 
 export async function checkIfEmailExists(token: string) {
