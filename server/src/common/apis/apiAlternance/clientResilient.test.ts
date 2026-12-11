@@ -373,6 +373,85 @@ describe("ApiAlternanceClient", () => {
     });
   });
 
+  describe("attente du retour d'api-alternance (processus de traitement)", () => {
+    const SIX_HEURES = 6 * 3_600_000;
+    const echec = async (client: ApiAlternanceClient, code: string) =>
+      client.get(CERTIFICATION, cfd(code)).catch((e) => e);
+
+    it("confirme la panne, attend la reprise au lieu d'échouer, puis rend la réponse", async () => {
+      const { client, attentes } = creerClient();
+      client.attendreLesPannes(SIX_HEURES);
+      for (let i = 0; i < 6; i++) fetchSimule.mockRejectedValueOnce(erreurReseau("UND_ERR_CONNECT_TIMEOUT"));
+      fetchSimule.mockImplementation(async () => json(["ok"]));
+
+      await expect(client.get(CERTIFICATION, cfd("A"))).resolves.toEqual(["ok"]);
+      expect(fetchSimule).toHaveBeenCalledTimes(5 + 1 + 1);
+      expect(attentes).toEqual([15_000, 15_000]);
+      expect(client.disjoncteurOuvert).toBe(false);
+    });
+
+    it("rend la réponse d'une défaillance passagère sans attendre la coupure", async () => {
+      const { client, attentes } = creerClient();
+      client.attendreLesPannes(SIX_HEURES);
+      fetchSimule.mockRejectedValueOnce(erreurReseau("UND_ERR_CONNECT_TIMEOUT"));
+      fetchSimule.mockImplementation(async () => json(["ok"]));
+
+      await expect(client.get(CERTIFICATION, cfd("A"))).resolves.toEqual(["ok"]);
+      expect(attentes).toEqual([]);
+    });
+
+    it("abandonne une défaillance isolée après cinq séries quand le reste répond", async () => {
+      const { client } = creerClient();
+      client.attendreLesPannes(SIX_HEURES);
+      fetchSimule.mockImplementation(async (url) =>
+        String(url).includes("identifiant.cfd=A") ? Promise.reject(erreurReseau("ECONNRESET")) : json(["ok"])
+      );
+
+      let fini = false;
+      const isole = client.get(CERTIFICATION, cfd("A")).finally(() => (fini = true));
+      for (let i = 0; !fini; i++) await client.get(CERTIFICATION, cfd(`B${i}`)).catch(() => {});
+
+      await expect(isole).rejects.toBeInstanceOf(ApiAlternanceIndisponibleError);
+      expect(fetchSimule.mock.calls.filter(([url]) => String(url).includes("identifiant.cfd=A"))).toHaveLength(5 * 3);
+      expect(client.disjoncteurOuvert).toBe(false);
+    });
+
+    it("n'attend plus passé le plafond, compté depuis le début de la panne", async () => {
+      const { client, avancer } = creerClient();
+      client.attendreLesPannes(60_000);
+      fetchSimule.mockRejectedValue(erreurReseau("UND_ERR_CONNECT_TIMEOUT"));
+
+      expect(await echec(client, "A")).toBeInstanceOf(ApiAlternanceIndisponibleError);
+      expect(fetchSimule).toHaveBeenCalledTimes(5 + 4);
+
+      avancer(1);
+      const refus = await echec(client, "B");
+      expect(refus.message).toContain("appel non tenté");
+      expect(fetchSimule).toHaveBeenCalledTimes(5 + 4);
+    });
+
+    it("ne laisse partir que l'appel d'essai, et reprend les appels en attente quand il réussit", async () => {
+      const { client, avancer } = creerClient({ attendre: () => new Promise(() => {}) });
+      fetchSimule.mockRejectedValue(erreurReseau("UND_ERR_CONNECT_TIMEOUT"));
+      for (const code of ["A", "B", "C", "D", "E"]) await echec(client, code);
+      expect(client.disjoncteurOuvert).toBe(true);
+      client.attendreLesPannes(SIX_HEURES);
+
+      const enAttente = ["F", "G", "H"].map((code) => client.get(CERTIFICATION, cfd(code)));
+      avancer(15_000);
+      let repondre: (reponse: Response) => void = () => {};
+      fetchSimule.mockImplementationOnce(() => new Promise<Response>((resolve) => (repondre = resolve)));
+      fetchSimule.mockImplementation(async () => json(["ok"]));
+      const essai = client.get(CERTIFICATION, cfd("ESSAI"));
+      await vi.waitFor(() => expect(fetchSimule).toHaveBeenCalledTimes(5 + 1));
+
+      repondre(json(["ok"]));
+      await expect(essai).resolves.toEqual(["ok"]);
+      await expect(Promise.all(enAttente)).resolves.toEqual([["ok"], ["ok"], ["ok"]]);
+      expect(fetchSimule).toHaveBeenCalledTimes(5 + 1 + 3);
+    });
+  });
+
   describe("débit", () => {
     it("ne fait attendre aucun appel tant qu'api-alternance ne refuse rien pour limite de débit", async () => {
       let passagesAuLimiteur = 0;

@@ -184,6 +184,14 @@ type Disjoncteur =
   | { etat: "ouvert"; jusqua: number; statut: number | null }
   | { etat: "essai"; depuis: number; statut: number | null };
 
+type Signal = { promesse: Promise<void>; emettre: () => void };
+
+function creerSignal(): Signal {
+  let emettre: () => void = () => {};
+  const promesse = new Promise<void>((resolve) => (emettre = resolve));
+  return { promesse, emettre };
+}
+
 export type ApiAlternanceClientOptions = {
   endpoint: string;
   key: string;
@@ -210,6 +218,9 @@ export class ApiAlternanceClient extends ApiClient {
   private readonly aleatoire: () => number;
   private disjoncteur: Disjoncteur = { etat: "ferme", echecs: 0 };
   private ralentiJusqua: number | null = null;
+  private attenteMaxMs = 0;
+  private panneDepuis: number | null = null;
+  private changementDEtat = creerSignal();
 
   constructor({ endpoint, key, debit, limiteur, attendre, maintenant, aleatoire }: ApiAlternanceClientOptions) {
     super({ endpoint, key });
@@ -230,11 +241,22 @@ export class ApiAlternanceClient extends ApiClient {
     return this.disjoncteur.etat !== "ferme";
   }
 
+  /**
+   * Pour les processus de traitement (file d'ingestion, jobs) : pendant une panne, un appel attend le retour
+   * d'api-alternance au lieu d'échouer, pour ne pas écrire de donnée incomplète. Passé `ms` depuis le début
+   * de la panne, les appels échouent de nouveau sans attendre. 0, la valeur par défaut, n'attend jamais.
+   */
+  attendreLesPannes(ms: number): void {
+    this.attenteMaxMs = ms;
+  }
+
   reinitialiser(): void {
     this.enCours.clear();
     this.memoire.vider();
     this.disjoncteur = { etat: "ferme", echecs: 0 };
     this.ralentiJusqua = null;
+    this.panneDepuis = null;
+    this.signalerChangementDEtat();
   }
 
   override async get<P extends keyof IApiGetRoutes, S extends IApiGetRoutes[P] = IApiGetRoutes[P]>(
@@ -276,7 +298,8 @@ export class ApiAlternanceClient extends ApiClient {
   }
 
   private async executer<T>(requete: () => Promise<T>, chemin: string): Promise<T> {
-    const estEssai = this.autoriserAppel(chemin);
+    let estEssai = await this.autoriserAppel(chemin);
+    let series = 1;
 
     for (let essai = 1; ; essai++) {
       await this.attendreSonTour();
@@ -291,6 +314,19 @@ export class ApiAlternanceClient extends ApiClient {
         if (qualification.statut === 429) this.ralentir(error);
         if (estEssai || essai >= qualification.essaisMax) {
           this.enregistrerIndisponibilite(error, qualification.statut, estEssai);
+          if (this.peutAttendre()) {
+            estEssai = await this.autoriserAppel(chemin);
+            essai = 0;
+            series = 1;
+            continue;
+          }
+          // Quand l'attente est permise, un échec isolé ne suffit pas à abandonner : de nouvelles séries
+          // d'essais confirment la panne, qui ouvre alors le disjoncteur et met l'appel en attente.
+          if (this.attenteMaxMs > 0 && !this.disjoncteurOuvert && series < ECHECS_AVANT_OUVERTURE) {
+            series++;
+            essai = 0;
+            continue;
+          }
           throw new ApiAlternanceIndisponibleError(`api-alternance indisponible (${chemin})`, {
             cause: error,
             statut: qualification.statut,
@@ -336,22 +372,40 @@ export class ApiAlternanceClient extends ApiClient {
     });
   }
 
-  /** @returns true si cet appel est l'essai qui décide de refermer le disjoncteur. */
-  private autoriserAppel(chemin: string): boolean {
-    const disjoncteur = this.disjoncteur;
-    if (disjoncteur.etat === "ferme") return false;
-    const maintenant = this.maintenant();
-    const essaiPossible =
-      disjoncteur.etat === "ouvert"
-        ? maintenant >= disjoncteur.jusqua
-        : maintenant - disjoncteur.depuis >= ESSAI_SANS_REPONSE_MS;
-    if (essaiPossible) {
-      this.disjoncteur = { etat: "essai", depuis: maintenant, statut: disjoncteur.statut };
-      return true;
+  private peutAttendre(): boolean {
+    return this.panneDepuis !== null && this.maintenant() - this.panneDepuis < this.attenteMaxMs;
+  }
+
+  /**
+   * Disjoncteur ouvert : l'appel devient l'essai si son heure est venue ; sinon il attend la reprise quand
+   * l'attente est permise, ou échoue sans être tenté.
+   * @returns true si cet appel est l'essai qui décide de refermer le disjoncteur.
+   */
+  private async autoriserAppel(chemin: string): Promise<boolean> {
+    for (;;) {
+      const disjoncteur = this.disjoncteur;
+      if (disjoncteur.etat === "ferme") return false;
+      const maintenant = this.maintenant();
+      const avantEssai =
+        disjoncteur.etat === "ouvert"
+          ? disjoncteur.jusqua - maintenant
+          : disjoncteur.depuis + ESSAI_SANS_REPONSE_MS - maintenant;
+      if (avantEssai <= 0) {
+        this.disjoncteur = { etat: "essai", depuis: maintenant, statut: disjoncteur.statut };
+        return true;
+      }
+      if (!this.peutAttendre()) {
+        throw new ApiAlternanceIndisponibleError(`api-alternance indisponible, appel non tenté (${chemin})`, {
+          statut: disjoncteur.statut,
+        });
+      }
+      await Promise.race([this.attendre(avantEssai), this.changementDEtat.promesse]);
     }
-    throw new ApiAlternanceIndisponibleError(`api-alternance indisponible, appel non tenté (${chemin})`, {
-      statut: disjoncteur.statut,
-    });
+  }
+
+  private signalerChangementDEtat(): void {
+    this.changementDEtat.emettre();
+    this.changementDEtat = creerSignal();
   }
 
   private enregistrerReponse(): void {
@@ -361,6 +415,8 @@ export class ApiAlternanceClient extends ApiClient {
     }
     logger.info("api-alternance répond de nouveau : disjoncteur refermé");
     this.disjoncteur = { etat: "ferme", echecs: 0 };
+    this.panneDepuis = null;
+    this.signalerChangementDEtat();
     reportDependencyHealth(CLE_SANTE, true);
   }
 
@@ -372,8 +428,10 @@ export class ApiAlternanceClient extends ApiClient {
       disjoncteur.echecs++;
       if (disjoncteur.echecs < ECHECS_AVANT_OUVERTURE) return;
       logger.error({ err: error }, "api-alternance indisponible : disjoncteur ouvert");
+      this.panneDepuis = this.maintenant();
     }
     this.disjoncteur = { etat: "ouvert", jusqua: this.maintenant() + OUVERTURE_MS, statut };
+    this.signalerChangementDEtat();
     reportDependencyHealth(CLE_SANTE, false, error, {
       tier: "jour",
       errorKind: statut === 429 ? "rate-limit" : "upstream",
