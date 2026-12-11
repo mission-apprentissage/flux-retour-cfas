@@ -94,6 +94,8 @@ const config = {
   },
   apiAlternance: {
     key: env.get("API_ALTERNANCE_KEY").required().asString(),
+    // Par processus, et seulement après un 429 : api-alternance coupe au-delà de 40 requêtes par seconde et par IP de sortie.
+    debit: env.get("MNA_TDB_API_ALTERNANCE_DEBIT").default("15").asIntPositive(),
   },
   disable_processors: env.get("FLUX_RETOUR_CFAS_DISABLE_PROCESSORS").default("false").asBool(),
   bal: {
