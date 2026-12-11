@@ -250,6 +250,17 @@ export class ApiAlternanceClient extends ApiClient {
     this.attenteMaxMs = ms;
   }
 
+  /** Appel direct, sans mémoire, nouvel essai ni disjoncteur : api-alternance répond-elle en ce moment ? */
+  async repond(): Promise<boolean> {
+    try {
+      await super.get("/healthcheck", {}, { signal: AbortSignal.timeout(10_000) });
+      return true;
+    } catch (error) {
+      // Même lecture que la file : seule une erreur qui la ferait attendre signifie « ne répond pas ».
+      return qualifier(error, this.maintenant()).nature !== "indisponible";
+    }
+  }
+
   reinitialiser(): void {
     this.enCours.clear();
     this.memoire.vider();

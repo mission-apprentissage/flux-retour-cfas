@@ -450,6 +450,26 @@ describe("ApiAlternanceClient", () => {
       await expect(Promise.all(enAttente)).resolves.toEqual([["ok"], ["ok"], ["ok"]]);
       expect(fetchSimule).toHaveBeenCalledTimes(5 + 1 + 3);
     });
+
+    it("répond à la sonde sans passer par le disjoncteur, ni le modifier", async () => {
+      const { client } = creerClient();
+      fetchSimule.mockRejectedValue(erreurReseau("UND_ERR_CONNECT_TIMEOUT"));
+      for (const code of ["A", "B", "C", "D", "E"]) await echec(client, code);
+
+      await expect(client.repond()).resolves.toBe(false);
+      fetchSimule.mockResolvedValueOnce(json({}, 503));
+      await expect(client.repond()).resolves.toBe(false);
+      fetchSimule.mockResolvedValueOnce(limiteNginx());
+      await expect(client.repond()).resolves.toBe(false);
+      fetchSimule.mockResolvedValueOnce(json({}, 500));
+      await expect(client.repond()).resolves.toBe(true);
+      fetchSimule.mockResolvedValueOnce(json({}, 403));
+      await expect(client.repond()).resolves.toBe(true);
+      fetchSimule.mockImplementation(async () => json({ name: "api", version: "1", env: "test" }));
+      await expect(client.repond()).resolves.toBe(true);
+      expect(String(fetchSimule.mock.lastCall?.[0])).toBe("https://api.test/api/healthcheck");
+      expect(client.disjoncteurOuvert).toBe(true);
+    });
   });
 
   describe("débit", () => {
