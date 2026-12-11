@@ -4,6 +4,7 @@ import { generateOrganismeFixture } from "shared/models/fixtures/organisme.fixtu
 import { describe, it, vi, beforeEach, expect } from "vitest";
 
 import { apiAlternanceClient } from "@/common/apis/apiAlternance/client";
+import { ApiAlternanceIndisponibleError } from "@/common/apis/apiAlternance/clientResilient";
 import { viderRequetesRefuseesSignalees } from "@/common/apis/apiAlternance/requeteRefusee";
 import { organismesDb } from "@/common/model/collections";
 import { captureTiered } from "@/common/services/sentry/alertContract";
@@ -316,6 +317,22 @@ describe("fiabilisationUaiSiret", () => {
         false,
         expect.anything(),
         expect.objectContaining({ upstream: "api-alternance" })
+      );
+    });
+  });
+
+  describe("when api-alternance limits our rate", () => {
+    it("classe l'indisponibilité en limite de débit", async () => {
+      vi.mocked(apiAlternanceClient.organisme.recherche).mockRejectedValueOnce(
+        new ApiAlternanceIndisponibleError("api-alternance indisponible", { statut: 429 })
+      );
+
+      await expect(fiabilisationUaiSiret({ uai, siret })).resolves.toMatchObject({ mode: "indisponible" });
+      expect(reportDependencyHealth).toHaveBeenCalledWith(
+        "api-alternance:rechercheOrganisme",
+        false,
+        expect.anything(),
+        expect.objectContaining({ errorKind: "rate-limit", upstream: "api-alternance" })
       );
     });
   });
