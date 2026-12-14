@@ -16,6 +16,14 @@ function createTransporter(smtp: SMTPTransport.Options & { auth?: { user?: strin
   return transporter;
 }
 
+const CODES_ECHEC_CONNEXION = new Set(["ETIMEDOUT", "ESOCKET", "ECONNECTION"]);
+
+/** Échec pendant la connexion, avant tout échange du message : le renvoyer ne crée pas de doublon. */
+function estEchecDeConnexion(err: unknown): boolean {
+  const { code, command } = (err ?? {}) as { code?: string; command?: string };
+  return command === "CONN" && code !== undefined && CODES_ECHEC_CONNEXION.has(code);
+}
+
 export interface SendEmailOptions {
   noreply?: boolean;
 }
@@ -32,6 +40,10 @@ export function createMailerService(
     port: config.smtp.port ? Number(config.smtp.port) : undefined,
     secure: false,
     requireTLS: config.env === "production",
+    // Par défaut 2 min pour la connexion et 10 min d'inactivité : un serveur muet bloquait le job.
+    connectionTimeout: 30_000,
+    greetingTimeout: 30_000,
+    socketTimeout: 30_000,
   })
 ) {
   async function sendEmailMessage(to: string, template: EmailTemplate, options?: SendEmailOptions) {
@@ -41,7 +53,7 @@ export function createMailerService(
       ? { name: config.email_noreply_from, address: config.email_noreply }
       : { name: config.email_from, address: config.email };
 
-    const { messageId } = await transporter.sendMail({
+    const message = {
       from,
       to,
       subject,
@@ -50,9 +62,16 @@ export function createMailerService(
         help: "https://mission-apprentissage.gitbook.io/general/les-services-en-devenir/accompagner-les-futurs-apprentis", // TODO [metier/tech]
         unsubscribe: getPublicUrl(`/api/emails/${data.token}/unsubscribe`),
       },
-    });
+    };
 
-    return messageId;
+    try {
+      const { messageId } = await transporter.sendMail(message);
+      return messageId;
+    } catch (err) {
+      if (!estEchecDeConnexion(err)) throw err;
+      const { messageId } = await transporter.sendMail(message);
+      return messageId;
+    }
   }
 
   return {
@@ -88,6 +107,10 @@ export function getEmailInfos<T extends TemplateName>(template: T, payload: Temp
   };
 }
 
+export function isTemplateName(name: string): name is TemplateName {
+  return Object.hasOwn(templatesTitleFuncs, name);
+}
+
 const templatesTitleFuncs: TemplateTitleFuncs = {
   activation_user: () => "Activation de votre compte",
   invitation_organisation: (payload) =>
@@ -98,11 +121,7 @@ const templatesTitleFuncs: TemplateTitleFuncs = {
   notify_access_granted_ofa: () => "Votre demande d’accès a été acceptée",
   notify_access_rejected: () => "Votre demande d'accès a été refusée",
   notify_invitation_rejected: () => "Votre invitation à rejoindre le tableau de bord de l'apprentissage n'a pas abouti",
-  reminder_missing_configuration_and_data: () => "Finalisez votre configuration de votre moyen de transmission",
-  reminder_missing_data: () => "Nous n'avons pas reçu vos effectifs",
   reset_password: () => "Réinitialisation du mot de passe",
-  validation_user_by_orga_gestionnaire: (payload) =>
-    `Demande d'accès à votre organisation ${payload.organisationLabel}`,
   validation_user_by_tdb_team: (payload) => `[ADMIN] Demande d'accès à l'organisation ${payload.organisationLabel}`,
   register_unknown_network: () => `[ADMIN] Demande d'accès au tableau de bord : nouveau réseau signalé`,
   mission_locale_weekly_recap: (payload) => {
@@ -184,23 +203,6 @@ export type TemplatePayloads = {
       email: string;
     };
   };
-  reminder_missing_configuration_and_data: {
-    recipient: {
-      civility?: string;
-      nom: string;
-      prenom: string;
-    };
-  };
-  reminder_missing_data: {
-    recipient: {
-      civility?: string;
-      nom: string;
-      prenom: string;
-    };
-    mode_de_transmission: string;
-    erp: string;
-    erp_unsupported: string;
-  };
   reset_password: {
     recipient: {
       civility?: string;
@@ -210,21 +212,6 @@ export type TemplatePayloads = {
     };
     resetPasswordToken: string;
     role: string;
-  };
-  validation_user_by_orga_gestionnaire: {
-    recipient: {
-      civility?: string;
-      nom: string;
-      prenom: string;
-    };
-    user: {
-      _id: string;
-      civility?: string;
-      nom: string;
-      prenom: string;
-      email: string;
-    };
-    organisationLabel: string;
   };
   validation_user_by_tdb_team: {
     user: {

@@ -2,7 +2,7 @@ import { captureException } from "@sentry/node";
 import { ObjectId } from "bson";
 import escapeStringRegexp from "escape-string-regexp";
 import { addJob } from "job-processor";
-import { STATUT_PRESENCE_REFERENTIEL } from "shared/constants";
+import { SIRET_REGEX, STATUT_PRESENCE_REFERENTIEL } from "shared/constants";
 import { OrganismeSupportInfo } from "shared/models";
 import { OffreFormation } from "shared/models/data/@types/OffreFormation";
 import { IFormationCatalogue } from "shared/models/data/formationsCatalogue.model";
@@ -345,7 +345,7 @@ async function findOrganismesSupportInfoBySiret(siret: string): Promise<Organism
 }
 
 export async function searchOrganismesSupportInfoBySiret(search: string): Promise<OrganismeSupportInfo[]> {
-  if (/^[0-9]{14}$/.test(search)) {
+  if (SIRET_REGEX.test(search)) {
     return findOrganismesSupportInfoBySiret(search);
   }
 

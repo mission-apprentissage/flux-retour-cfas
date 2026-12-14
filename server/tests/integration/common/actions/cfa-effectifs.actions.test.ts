@@ -1,5 +1,5 @@
 import { ObjectId } from "mongodb";
-import { SOURCE_APPRENANT } from "shared/constants";
+import { SOURCE_APPRENANT, STATUT_APPRENANT } from "shared/constants";
 import { IMissionLocaleEffectif, IOrganisationOrganismeFormation, SITUATION_ENUM } from "shared/models";
 import type { IEffectif } from "shared/models/data/effectifs.model";
 import type { IEffectifDECA } from "shared/models/data/effectifsDECA.model";
@@ -640,6 +640,36 @@ describe("CFA Effectifs Actions", () => {
       expect(result.effectif.prenom).toBe("Jean");
       expect(result.currentIndex).toBe(0);
       expect(result.total).toBe(1);
+    });
+
+    it("signale le nouveau contrat du jeune et sa date de début", async () => {
+      const debutContrat = new Date("2026-09-01T00:00:00.000Z");
+      const enContrat = await insertEffectif({ apprenant: { nom: "ENCONTRAT", prenom: "Jeune" } });
+      const declare = await insertEffectif({ apprenant: { nom: "DECLARE", prenom: "Jeune" } });
+      await missionLocaleEffectifsDb().insertMany(
+        testDocs<IMissionLocaleEffectif>([
+          createMlEffectifDoc(enContrat, {
+            current_status: { value: STATUT_APPRENANT.APPRENTI, date: debutContrat },
+            organisme_data: { acc_conjoint: true },
+          }),
+          createMlEffectifDoc(declare, {
+            current_status: { value: STATUT_APPRENANT.APPRENTI, date: debutContrat },
+            cfa_rupture_declaration: {
+              date_rupture: new Date("2026-09-10T00:00:00.000Z"),
+              declared_at: new Date(),
+              declared_by: new ObjectId(),
+            },
+          }),
+        ])
+      );
+
+      const fiche = async (effectif: IEffectif) =>
+        (await getCfaEffectifDetail(organismeId, effectif._id.toString())).effectif;
+      expect(await fiche(enContrat)).toMatchObject({
+        nouveau_contrat: true,
+        current_status: { value: STATUT_APPRENANT.APPRENTI, date: debutContrat },
+      });
+      expect(await fiche(declare)).toMatchObject({ nouveau_contrat: false });
     });
 
     it("retourne les données depuis effectifs si pas de missionLocaleEffectif", async () => {

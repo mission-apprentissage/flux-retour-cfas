@@ -1,6 +1,6 @@
 import { IEffectifMissionLocale, SITUATION_ENUM } from "shared";
 
-export const CONTACTED_SITUATIONS = new Set([
+const CONTACTED_SITUATIONS = new Set([
   SITUATION_ENUM.RDV_PRIS,
   SITUATION_ENUM.NOUVEAU_CONTRAT,
   SITUATION_ENUM.NOUVEAU_PROJET,

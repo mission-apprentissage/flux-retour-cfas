@@ -1,94 +1,20 @@
-"use client";
-
-import Button from "@codegouvfr/react-dsfr/Button";
-import Image from "next/image";
-
-import { PauseButton } from "../../_components/shared/PauseButton";
-import { useVideoPause } from "../../_hooks/useVideoPause";
-
-import styles from "./hero-section.module.scss";
+import { BaseHeroSection, Surligne } from "../../_components/shared/BaseHeroSection";
 
 export function HeroSection() {
-  const { isPaused, togglePause, videoRef } = useVideoPause();
-
   return (
-    <section className={styles.section}>
-      <div className={styles.titleBlock}>
-        <h1 className={styles.title}>
-          L’outil de <span className={styles.titleHighlight}>collaboration avec les Missions Locales</span> pour{" "}
-          <span className={styles.titleHighlight}>l’accompagnement</span> des{" "}
-          <span className={styles.titleHighlight}>jeunes en difficulté</span> pendant un{" "}
-          <span className={styles.titleHighlight}>apprentissage</span>.
-        </h1>
-        <p className={styles.subtitle}>Pour les CFA</p>
-      </div>
-      <div className={styles.heroBlock}>
-        <div className={styles.figuresBand} aria-hidden="true">
-          <Image
-            unoptimized
-            src="/images/home/hero-cfa-figure.png"
-            alt=""
-            width={177}
-            height={150}
-            priority
-            className={styles.cfaFigure}
-          />
-          <Image unoptimized src="/images/home/hero-cafe.png" alt="" width={33} height={66} className={styles.cafe} />
-          <Image
-            unoptimized
-            src="/images/home/hero-plante.png"
-            alt=""
-            width={73}
-            height={100}
-            className={styles.plante}
-          />
-          <Image
-            unoptimized
-            src="/images/home/hero-ml-figure.png"
-            alt=""
-            width={184}
-            height={146}
-            priority
-            className={styles.mlFigure}
-          />
-        </div>
-        <div className={styles.cta}>
-          <Button
-            iconId="fr-icon-arrow-right-line"
-            iconPosition="right"
-            linkProps={{ href: "/auth/inscription/organisme_formation" }}
-          >
-            Commencer à collaborer
-          </Button>
-        </div>
-        <div className={styles.dashboardPreviewContainer}>
-          <div className={styles.dashboardPreviewMedia}>
-            <video
-              ref={videoRef}
-              className={styles.dashboardPreview}
-              width={996}
-              height={560}
-              poster="/videos/hero-v2-poster.webp"
-              autoPlay
-              muted
-              loop
-              playsInline
-              preload="metadata"
-              aria-label="Aperçu animé du Tableau de bord pour les CFA et les Missions Locales"
-              aria-describedby="hero-cfa-video-description"
-            >
-              <source src="/videos/hero-v2.webm" type="video/webm" />
-              <source src="/videos/hero-v2.mp4" type="video/mp4" />
-            </video>
-            <p id="hero-cfa-video-description" className={styles.srOnly}>
-              Démonstration sans son : interface du Tableau de bord, d’abord côté CFA avec la liste des effectifs et le
-              démarrage d’une collaboration, puis côté Mission Locale avec la liste des dossiers prioritaires et la
-              fiche navette partagée.
-            </p>
-            <PauseButton isPaused={isPaused} togglePause={togglePause} className={styles.pauseButtonFlottant} />
-          </div>
-        </div>
-      </div>
-    </section>
+    <BaseHeroSection
+      variante="cfa"
+      titre={
+        <>
+          L’outil de <Surligne>collaboration avec les Missions Locales</Surligne> pour{" "}
+          <Surligne>l’accompagnement</Surligne> des <Surligne>jeunes en difficulté</Surligne> pendant un{" "}
+          <Surligne>apprentissage</Surligne>.
+        </>
+      }
+      sousTitre="Pour les CFA"
+      lienInscription="/auth/inscription/organisme_formation"
+      libelleInscription="Commencer à collaborer"
+      idDescriptionVideo="hero-cfa-video-description"
+    />
   );
 }

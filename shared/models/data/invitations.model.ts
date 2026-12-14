@@ -12,7 +12,7 @@ const indexes: [IndexSpecification, CreateIndexesOptions][] = [
   [{ expires_at: 1 }, { name: "ttl_expires_at", expireAfterSeconds: DOUZE_MOIS_EN_SECONDES }],
 ];
 
-const zInvitation = z.object({
+export const zInvitation = z.object({
   _id: zObjectId,
   token: z.string({ description: "Jeton d'invitation" }),
   email: z.string({ description: "Email destinataire" }),

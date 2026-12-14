@@ -3,7 +3,6 @@
 import { ToggleSwitch } from "@codegouvfr/react-dsfr/ToggleSwitch";
 import { Tooltip } from "@codegouvfr/react-dsfr/Tooltip";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import { useState } from "react";
 
 import { usePlausibleAppTracking } from "@/app/_hooks/plausible";
@@ -12,7 +11,7 @@ import { CFA_COLLAB_STATUS } from "@/common/types/cfaRuptures";
 
 import notificationStyles from "../shared/ui/NotificationBadge.module.css";
 import sharedStyles from "../shared/ui/SortableTable.module.css";
-import { DateRuptureCell, SortableHeader } from "../shared/ui/SortableTableParts";
+import { DateRuptureCell, FormationCell, SortableHeader, useLigneCliquable } from "../shared/ui/SortableTableParts";
 
 import { CfaCollaborationBadge } from "./CfaCollaborationBadge";
 import styles from "./CfaRuptureSegment.module.css";
@@ -65,7 +64,7 @@ function TransmisAutoBanner() {
 }
 
 export function CfaRuptureTable({ effectifs, sort, order, onSort }: CfaRuptureTableProps) {
-  const router = useRouter();
+  const ligneCliquable = useLigneCliquable();
   const { trackPlausibleEvent } = usePlausibleAppTracking();
 
   const currentSort = sort as SortKey;
@@ -133,18 +132,7 @@ export function CfaRuptureTable({ effectifs, sort, order, onSort }: CfaRuptureTa
   );
 
   const renderRow = (e: ICfaRuptureEffectif) => (
-    <tr
-      key={e.id}
-      className={sharedStyles.clickableRow}
-      onClick={() => router.push(`/cfa/${e.id}`)}
-      onKeyDown={(event) => {
-        if (event.target !== event.currentTarget) return;
-        if (event.key === "Enter") router.push(`/cfa/${e.id}`);
-      }}
-      tabIndex={0}
-      role="link"
-      aria-label={`Voir le dossier de ${e.prenom} ${e.nom}`}
-    >
+    <tr key={e.id} {...ligneCliquable(`/cfa/${e.id}`, e.prenom, e.nom)}>
       <td>
         <div className={`${notificationStyles.badgeContainer} ${sharedStyles.nameCell}`}>
           {e.has_unread_notification && (
@@ -178,12 +166,7 @@ export function CfaRuptureTable({ effectifs, sort, order, onSort }: CfaRuptureTa
         </div>
       </td>
       <td>
-        <div className={sharedStyles.formationCell}>
-          <span>{e.libelle_formation}</span>
-          {e.formation_niveau_libelle && (
-            <span className={sharedStyles.formationNiveau}>{e.formation_niveau_libelle}</span>
-          )}
-        </div>
+        <FormationCell libelle={e.libelle_formation} precision={e.formation_niveau_libelle} />
       </td>
       <td>
         <div className={sharedStyles.dateCell}>

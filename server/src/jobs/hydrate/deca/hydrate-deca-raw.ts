@@ -1,6 +1,5 @@
 import { normalize } from "path";
 
-import { captureException } from "@sentry/node";
 import * as Sentry from "@sentry/node";
 import { addJob } from "job-processor";
 import { MongoError, ObjectId, WithoutId } from "mongodb";
@@ -395,39 +394,6 @@ function publierMesures({
   }
 }
 
-export async function hydrateDecaFromExistingEffectifs() {
-  let mlUpserted = 0;
-  let totalProcessed = 0;
-
-  const DECA_RUPTURE_DATE_DEBUT = new Date("2025-11-01");
-  const DECA_RUPTURE_DATE_FIN = new Date("2026-02-28");
-
-  logger.info(
-    `DECA→ML one-shot: période ${DECA_RUPTURE_DATE_DEBUT.toISOString().split("T")[0]} - ${DECA_RUPTURE_DATE_FIN.toISOString().split("T")[0]}`
-  );
-
-  try {
-    const cursor = effectifsDECADb().find({
-      "contrats.date_rupture": { $gte: DECA_RUPTURE_DATE_DEBUT, $lte: DECA_RUPTURE_DATE_FIN },
-    });
-
-    for await (const effectif of cursor) {
-      const mlResult = await createMissionLocaleSnapshot(effectif);
-      if (mlResult?.upserted) mlUpserted++;
-      totalProcessed++;
-
-      if (totalProcessed % 1000 === 0) {
-        logger.info(`DECA→ML: ${totalProcessed} traités, ${mlUpserted} ajoutés`);
-      }
-    }
-  } catch (err) {
-    logger.error(`Échec du traitement: ${err}`);
-    captureException(err);
-  } finally {
-    logger.info(`DECA→ML terminé: ${totalProcessed} analysés, ${mlUpserted} ajoutés`);
-  }
-}
-
 async function upsertEffectifDecaChezCible(
   effectif: WithoutId<IEffectifDECA>,
   retry: boolean
@@ -470,7 +436,7 @@ async function upsertEffectifDecaChezCible(
     }
     throw err;
   }
-  await updateVoeuxAffelnetEffectifDeca(nouveau._id, nouveau, cible._id);
+  await updateVoeuxAffelnetEffectifDeca(nouveau._id, nouveau);
   await createMissionLocaleSnapshot(nouveau);
   return { created: true };
 }
@@ -493,7 +459,7 @@ export async function upsertEffectifDeca(
     try {
       const id = new ObjectId();
       await effectifsDECADb().insertOne({ ...effectif, _id: id });
-      await updateVoeuxAffelnetEffectifDeca(id, effectif, effectif.organisme_formateur_id);
+      await updateVoeuxAffelnetEffectifDeca(id, effectif);
       await createMissionLocaleSnapshot({ ...effectif, _id: id });
       return { created: true };
     } catch (err) {

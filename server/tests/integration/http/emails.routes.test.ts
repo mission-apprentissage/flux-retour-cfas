@@ -1,48 +1,66 @@
 import { AxiosInstance } from "axiosist";
 import { ObjectId } from "mongodb";
+import type { IUsersMigration } from "shared/models/data/usersMigration.model";
 import { beforeEach, describe, expect, it } from "vitest";
 
 import { usersMigrationDb } from "@/common/model/collections";
 import { useMongo } from "@tests/jest/setupMongo";
-import { initTestApp, testPasswordHash } from "@tests/utils/testUtils";
+import { initTestApp, testDoc } from "@tests/utils/testUtils";
 
 let httpClient: AxiosInstance;
 
-const PAYLOAD = {
-  recipient: { nom: "Dupont", prenom: "Jean", email: "jean.dupont@cfa.fr" },
-  resetPasswordToken: "jeton-reinitialisation",
-  role: "ORGANISME_FORMATION",
+const insertUserWithEmail = async (token: string, templateName: string, payload?: unknown) => {
+  await usersMigrationDb().insertOne(
+    testDoc<IUsersMigration>({
+      _id: new ObjectId(),
+      email: "cfa@example.fr",
+      emails: [{ token, templateName, ...(payload === undefined ? {} : { payload }), sendDates: [new Date()] }],
+    }),
+    { bypassDocumentValidation: true }
+  );
 };
 
-describe("Aperçu des courriels", () => {
+describe("Route GET /api/emails/:token/preview", () => {
   useMongo();
 
   beforeEach(async () => {
-    httpClient = (await initTestApp()).httpClient;
-    await usersMigrationDb().insertOne({
-      _id: new ObjectId(),
-      email: "jean.dupont@cfa.fr",
-      password: testPasswordHash,
-      nom: "Dupont",
-      prenom: "Jean",
-      organisation_id: new ObjectId(),
-      account_status: "CONFIRMED",
-      emails: [
-        { token: "avec-charge", templateName: "reset_password", payload: PAYLOAD, sendDates: [new Date()] },
-        { token: "sans-charge", templateName: "reset_password", sendDates: [new Date()] },
-      ],
-    });
+    const app = await initTestApp();
+    httpClient = app.httpClient;
   });
 
-  it("affiche un courriel qui garde sa charge utile", async () => {
-    const response = await httpClient.get("/api/emails/avec-charge/preview");
+  it("affiche un email dont le gabarit existe", async () => {
+    await insertUserWithEmail("token-actif", "activation_user", {
+      recipient: { nom: "Martin", prenom: "Alex" },
+      tdbEmail: "tdb@example.fr",
+      activationToken: "jeton",
+    });
+
+    const response = await httpClient.get("/api/emails/token-actif/preview");
 
     expect(response.status).toBe(200);
-    expect(response.data).toContain("Jean");
+    expect(response.headers["content-type"]).toContain("text/html");
+  });
+
+  it("répond 404 pour un email dont le gabarit a été retiré", async () => {
+    await insertUserWithEmail("token-retire", "reminder_missing_data", {
+      recipient: { nom: "Martin", prenom: "Alex" },
+    });
+
+    const response = await httpClient.get("/api/emails/token-retire/preview");
+
+    expect(response.status).toBe(404);
   });
 
   it("répond 404 quand la charge utile a été purgée", async () => {
+    await insertUserWithEmail("sans-charge", "activation_user");
+
     const response = await httpClient.get("/api/emails/sans-charge/preview");
+
+    expect(response.status).toBe(404);
+  });
+
+  it("répond 404 pour un jeton inconnu", async () => {
+    const response = await httpClient.get("/api/emails/inconnu/preview");
 
     expect(response.status).toBe(404);
   });

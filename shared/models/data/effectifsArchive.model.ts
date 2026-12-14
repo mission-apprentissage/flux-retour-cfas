@@ -12,7 +12,7 @@ const indexes: [IndexSpecification, CreateIndexesOptions][] = [
   [{ "suppression.date": 1 }, { expireAfterSeconds: 60 * 60 * 24 * 30 * 24, name: "ttl_suppression_date" }],
 ];
 
-export const zEffectifArchive = zEffectif.extend({
+const zEffectifArchive = zEffectif.extend({
   suppression: z.object({
     user_id: zObjectId.describe("Identifiant MongoDB de l'utilisateur responsable de la suppression").nullish(),
     motif: z.nativeEnum(MOTIF_SUPPRESSION),

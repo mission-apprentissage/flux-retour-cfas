@@ -76,7 +76,7 @@ describe("updateVoeuxAffelnetEffectifDeca", () => {
     const ailleurs = new ObjectId();
     await voeuxAffelnetDb().insertMany([voeuChez(chezFormateur, formateurId), voeuChez(ailleurs, new ObjectId())]);
 
-    await updateVoeuxAffelnetEffectifDeca(effectifDecaId, contrat, formateurId);
+    await updateVoeuxAffelnetEffectifDeca(effectifDecaId, { ...contrat, organisme_formateur_id: formateurId });
 
     expect((await voeu(chezFormateur))?.effectif_deca_id).toEqual(effectifDecaId);
     expect(await voeu(ailleurs)).not.toHaveProperty("effectif_deca_id");
@@ -89,7 +89,7 @@ describe("updateVoeuxAffelnetEffectifDeca", () => {
       raw: { ine: "x", nom: "Dupont", prenom_1: "Jean" },
     });
 
-    await updateVoeuxAffelnetEffectifDeca(effectifDecaId, contrat, null);
+    await updateVoeuxAffelnetEffectifDeca(effectifDecaId, { ...contrat, organisme_formateur_id: null });
 
     expect(await voeu(_id)).not.toHaveProperty("effectif_deca_id");
   });

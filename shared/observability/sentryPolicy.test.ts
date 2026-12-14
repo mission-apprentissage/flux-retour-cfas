@@ -155,6 +155,19 @@ describe("scrubPii", () => {
     expect(event.exception?.values?.[0].value).toBe("contact inconnu : a.b*******t@cfa.fr");
   });
 
+  it("coupe les paramètres de l'URL de la page, qui portent jetons et recherches", () => {
+    const event = scrubPii({
+      request: {
+        url: "https://cfas.example/auth/connexion?invitationToken=jeton-factice",
+        query_string: "invitationToken=jeton-factice",
+      },
+      tags: { url: "https://cfas.example/cfa/effectifs?search=Dupont" },
+    });
+
+    expect(event.request).toEqual({ url: "https://cfas.example/auth/connexion" });
+    expect(event.tags?.url).toBe("https://cfas.example/cfa/effectifs");
+  });
+
   it("retire les en-têtes porteurs de secrets", () => {
     const event = scrubPii({
       request: { headers: { Authorization: "Bearer xyz", Cookie: "a=b", "Content-Type": "application/json" } },
@@ -391,6 +404,21 @@ describe("scrubBreadcrumb", () => {
     expect(breadcrumb.data).toEqual({ method: "GET", url: "https://api.example/v1/communes", status_code: 200 });
   });
 
+  it("coupe la query des deux URL d'une navigation de l'UI", () => {
+    const breadcrumb = scrubBreadcrumb({
+      category: "navigation",
+      data: { from: "/auth/inscription/profil?invitationToken=jeton-factice", to: "/cfa/effectifs?search=Dupont" },
+    });
+
+    expect(breadcrumb.data).toEqual({ from: "/auth/inscription/profil", to: "/cfa/effectifs" });
+  });
+
+  it("masque les e-mails d'un message de console", () => {
+    expect(scrubBreadcrumb({ category: "console", message: "échec pour jean.dupont@example.com" }).message).toBe(
+      "échec pour jea*******t@example.com"
+    );
+  });
+
   it("laisse intact un breadcrumb sans données", () => {
     expect(scrubBreadcrumb({ category: "console", message: "démarrage" })).toEqual({
       category: "console",
@@ -414,6 +442,24 @@ describe("scrubTransaction", () => {
 
     expect(event.spans?.[0]).toBe(span);
     expect(span.data).toEqual({ url: "https://entreprise.api.gouv.fr/v3/insee/sirene" });
+  });
+
+  it("coupe la query d'une span HTTP du navigateur, dans ses données et sa description", () => {
+    const event = scrubTransaction({
+      spans: [
+        {
+          description: "GET https://cfas.example/api/v1/organismes/x/effectifs?search=Dupont",
+          data: { url: "https://cfas.example/api/v1/organismes/x/effectifs?search=Dupont" },
+        },
+        { description: 'db.find { nom: "a?b" }' },
+      ],
+    });
+
+    expect(event.spans?.[0]).toEqual({
+      description: "GET https://cfas.example/api/v1/organismes/x/effectifs",
+      data: { url: "https://cfas.example/api/v1/organismes/x/effectifs" },
+    });
+    expect(event.spans?.[1].description).toBe('db.find { nom: "a?b" }');
   });
 });
 

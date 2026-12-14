@@ -1,14 +1,13 @@
 import { Checkbox } from "@codegouvfr/react-dsfr/Checkbox";
 import { ErrorMessage, useField, useFormikContext } from "formik";
 import { useState } from "react";
-import { ACC_CONJOINT_MOTIF_ENUM } from "shared";
+import { ACC_CONJOINT_MOTIF_ENUM, FREINS_MOTIFS } from "shared";
 
 import { MOTIF_EMOJIS, MOTIF_LABELS } from "@/app/_components/ruptures/shared/constants";
 import { usePlausibleAppTracking } from "@/app/_hooks/plausible";
 import { dePrenom } from "@/app/_utils/ruptures.utils";
 
 import styles from "../CollaborationForm.module.css";
-import { FREINS_MOTIFS } from "../constants";
 import { FormValues } from "../types";
 
 interface ObjectifsSectionProps {

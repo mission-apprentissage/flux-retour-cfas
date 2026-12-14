@@ -9,7 +9,7 @@ const indexes: [IndexSpecification, CreateIndexesOptions][] = [
   [{ computed_day: -1, mission_locale_id: 1 }, { name: "computed_day_ml_id_desc" }],
   [{ mission_locale_id: 1, computed_day: -1 }, { name: "ml_id_computed_day_desc" }],
 ];
-export const zSegmentStats = z.object({
+const zSegmentStats = z.object({
   total: z.number().int(),
   a_traiter: z.number().int(),
   traite: z.number().int(),
@@ -25,7 +25,7 @@ export const zSegmentStats = z.object({
   deja_connu_accompagne: z.number().int(),
 });
 
-export const zCollabSegmentStats = zSegmentStats.extend({
+const zCollabSegmentStats = zSegmentStats.extend({
   situation_rupture: z.number().int(),
   situation_abandon: z.number().int(),
   situation_prevention_inevitable: z.number().int(),

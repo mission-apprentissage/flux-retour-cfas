@@ -4,7 +4,7 @@ import { z } from "zod";
 export const zPublicStatsPeriod = z.enum(["30days", "3months", "all"]);
 
 /** Première année proposée en « Depuis janvier <année> » ; une option s'ajoute à chaque nouvelle année. */
-export const STATS_PREMIERE_ANNEE = 2026;
+const STATS_PREMIERE_ANNEE = 2026;
 
 export type StatsPeriodDepuis = `since-${number}`;
 
@@ -156,7 +156,7 @@ const zMissionLocaleTraitementStats = z.object({
   departement_code: z.string().nullish(),
 });
 
-export const TRAITEMENT_ML_SORT_FIELDS = [
+const TRAITEMENT_ML_SORT_FIELDS = [
   "nom",
   "total_jeunes",
   "a_traiter",
@@ -414,7 +414,7 @@ const zCfaAdoptionStats = z.object({
 
 export type ICfaAdoptionStats = z.output<typeof zCfaAdoptionStats>;
 
-export const CFA_ETABLISSEMENTS_SORT_FIELDS = ["nom", "localisation", "compte", "collaborations", "activite"] as const;
+const CFA_ETABLISSEMENTS_SORT_FIELDS = ["nom", "localisation", "compte", "collaborations", "activite"] as const;
 export const zCfaEtablissementsSortBy = z.enum(CFA_ETABLISSEMENTS_SORT_FIELDS);
 export type CfaEtablissementsSortBy = z.output<typeof zCfaEtablissementsSortBy>;
 
@@ -467,7 +467,7 @@ export interface ICfaNpsStats {
   cfa: number;
 }
 
-export const CFA_INJOIGNABLES_SORT_FIELDS = ["nom", "localisation", "taux"] as const;
+const CFA_INJOIGNABLES_SORT_FIELDS = ["nom", "localisation", "taux"] as const;
 export const zCfaInjoignablesSortBy = z.enum(CFA_INJOIGNABLES_SORT_FIELDS);
 export type CfaInjoignablesSortBy = z.output<typeof zCfaInjoignablesSortBy>;
 
@@ -518,7 +518,7 @@ export interface ICollaborationDossier {
   situation: string | null;
   motifs: string[];
   resultat: CollabDossierResultat | null;
-  date_envoi: Date;
+  date_envoi: Date | null;
   delai_jours: number;
   traite_par_ml: boolean;
 }
@@ -571,13 +571,7 @@ export const ML_ALERTE_SEUILS = {
   inactivite_jours: 14,
 } as const;
 
-export const ML_ALERTE_TYPES = [
-  "delai_collab",
-  "a_recontacter",
-  "collab_sans_compte",
-  "non_engagee",
-  "inactive",
-] as const;
+const ML_ALERTE_TYPES = ["delai_collab", "a_recontacter", "collab_sans_compte", "non_engagee", "inactive"] as const;
 export type IMlAlerteType = (typeof ML_ALERTE_TYPES)[number];
 
 export interface IMlAlerte {

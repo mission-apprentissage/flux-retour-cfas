@@ -31,6 +31,7 @@ import {
 } from "shared/models/data/nationalStats.model";
 import { normalizeToUTCDay } from "shared/utils/date";
 import { getBornesNaissanceMissionLocale } from "shared/utils/missionLocaleAge";
+import { escapeRegex } from "shared/utils/stringUtils";
 
 import {
   missionLocaleEffectifsDb,
@@ -38,7 +39,6 @@ import {
   organisationsDb,
   organismesDb,
 } from "@/common/model/collections";
-import { escapeRegex } from "@/common/utils/usersFiltersUtils";
 
 import { getOrganisationById } from "../organisations.actions";
 

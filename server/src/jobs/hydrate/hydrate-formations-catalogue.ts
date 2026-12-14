@@ -4,6 +4,7 @@ import { pipeline } from "node:stream/promises";
 import { setTimeout as sleep } from "node:timers/promises";
 
 import axios from "axios";
+import { addJob } from "job-processor";
 import type { AnyBulkWriteOperation } from "mongodb";
 import { IFormationCatalogue, zFormationCatalogue } from "shared/models/data/formationsCatalogue.model";
 import { chain } from "stream-chain";
@@ -25,6 +26,12 @@ const MARGE_LIMITE = 1_000;
 const ECART_TOLERE = 0.005;
 const PAUSES_ENTRE_TENTATIVES_MS = [30_000, 120_000];
 const DELAI_INACTIVITE_MS = 60_000;
+// Le catalogue répond 503 plusieurs lundis de suite vers 2h30 : on retente une heure plus tard
+// plutôt que de bloquer le worker, partagé par tout le batch de la nuit.
+const DELAI_REPRISE_MS = 60 * 60_000;
+
+const estIndisponibiliteCatalogue = (err: unknown): boolean =>
+  axios.isAxiosError(err) && (!err.response || err.response.status >= 500);
 
 const champsDuSchema = (schema: z.AnyZodObject, prefixe = ""): string[] =>
   Object.entries(schema.shape).flatMap(([champ, type]) => {
@@ -49,6 +56,7 @@ type IResultatImport = {
 export type IOptionsImportCatalogue = {
   pausesEntreTentativesMs?: number[];
   delaiInactiviteMs?: number;
+  reprise?: boolean;
 };
 
 const urlCatalogue = (chemin: string) => `${config.mnaCatalogApi.endpoint}/v1/entity/${chemin}`;
@@ -176,6 +184,7 @@ const depublierFormationsAbsentes = async (clesRecues: Set<string>): Promise<num
 export const hydrateFormationsCatalogue = async ({
   pausesEntreTentativesMs = PAUSES_ENTRE_TENTATIVES_MS,
   delaiInactiviteMs = DELAI_INACTIVITE_MS,
+  reprise = false,
 }: IOptionsImportCatalogue = {}) => {
   logger.info("récupération des formations depuis le catalogue");
 
@@ -198,6 +207,16 @@ export const hydrateFormationsCatalogue = async ({
     }
   }
   if (!importReussi) {
+    if (!reprise && estIndisponibiliteCatalogue(derniereErreur)) {
+      logger.warn({ err: derniereErreur }, "catalogue indisponible, nouvelle tentative dans une heure");
+      await addJob({
+        name: "hydrate:formations-catalogue",
+        payload: { reprise: true },
+        scheduled_for: new Date(Date.now() + DELAI_REPRISE_MS),
+        queued: true,
+      });
+      return { reporte: true };
+    }
     throw new Error(`Import du catalogue interrompu après ${pausesEntreTentativesMs.length + 1} tentatives`, {
       cause: derniereErreur,
     });

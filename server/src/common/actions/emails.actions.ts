@@ -8,6 +8,7 @@ import { usersMigrationDb } from "@/common/model/collections";
 import {
   EmailTemplate,
   getEmailInfos,
+  isTemplateName,
   SendEmailOptions,
   TemplateName,
   TemplatePayloads,
@@ -52,38 +53,8 @@ function addEmailError(token: string, e: unknown) {
   return usersMigrationDb().findOneAndUpdate(
     { "emails.token": token },
     {
-      $set: {
-        "emails.$.error": {
-          type: "fatal",
-          message: getErrorMessage(e),
-        },
-      },
-    },
-    { returnDocument: "after" }
-  );
-}
-
-export async function markEmailAsDelivered(messageId: string) {
-  return usersMigrationDb().findOneAndUpdate(
-    { "emails.messageIds": messageId },
-    {
-      $unset: {
-        "emails.$.error": 1,
-      },
-    },
-    { returnDocument: "after" }
-  );
-}
-
-export async function markEmailAsFailed(messageId: string, type: string) {
-  return usersMigrationDb().findOneAndUpdate(
-    { "emails.messageIds": messageId },
-    {
-      $set: {
-        "emails.$.error": {
-          type,
-        },
-      },
+      // Le schéma attend un tableau : un objet est refusé par le validateur de la collection.
+      $set: { "emails.$.error": [{ type: "fatal", message: getErrorMessage(e) }] },
     },
     { returnDocument: "after" }
   );
@@ -116,14 +87,10 @@ export async function unsubscribeUser(id: string) {
 export async function renderEmail(token: string) {
   const user = await usersMigrationDb().findOne({ "emails.token": token });
   const email = user?.emails?.find((e) => e.token === token);
-  if (!user || !email || email.payload === undefined) {
+  if (!user || !email || email.payload === undefined || !isTemplateName(email.templateName)) {
     throw Boom.notFound("Email introuvable");
   }
-  const { templateName, payload } = email;
-  return generateHtml(
-    user.email,
-    getEmailInfos(templateName as TemplateName, payload as TemplatePayloads[TemplateName])
-  );
+  return generateHtml(user.email, getEmailInfos(email.templateName, email.payload as TemplatePayloads[TemplateName]));
 }
 
 export async function checkIfEmailExists(token: string) {
@@ -148,6 +115,8 @@ export async function sendStoredEmail<T extends TemplateName>(
   } catch (err) {
     logger.error({ err, template: templateName }, "error sending email");
     captureException(err);
-    await addEmailError(emailToken, err);
+    await addEmailError(emailToken, err).catch((errTrace) => {
+      logger.error({ err: errTrace, template: templateName }, "échec de l'enregistrement de l'erreur d'envoi");
+    });
   }
 }

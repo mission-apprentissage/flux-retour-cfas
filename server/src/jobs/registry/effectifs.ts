@@ -1,7 +1,9 @@
+import { captureException } from "@sentry/node";
 import { addJob, type CronDef, type JobDef } from "job-processor";
 import { ObjectId } from "mongodb";
 import { getAnneesScolaireListFromDate, subtractDaysUTC } from "shared/utils";
 
+import { updateFranceTravailEffectifCurrentStatus } from "@/common/actions/franceTravail/franceTravailEffectif.actions";
 import logger from "@/common/logger";
 import config from "@/config";
 
@@ -16,11 +18,6 @@ import {
 } from "../hydrate/effectifs/hydrate-effectifs-computed-types";
 import { hydrateEffectifsFormationsNiveaux } from "../hydrate/effectifs/hydrate-effectifs-formations-niveaux";
 import { hydrateWeeklyEffectifStatut } from "../hydrate/effectifs/hydrate-effectifs-statut";
-import {
-  hydrateEffectifsLieuDeFormation,
-  hydrateEffectifsLieuDeFormationVersOrganismeFormateur,
-} from "../hydrate/effectifs/update-effectifs-lieu-de-formation";
-import { hydrateInscritSansContrat } from "../hydrate/france-travail/hydrate-france-travail";
 import { updateMissionLocaleEffectifCurrentStatus } from "../hydrate/mission-locale/hydrate-mission-locale";
 
 import { payloadBoolean, payloadNumber } from "./payload";
@@ -58,16 +55,6 @@ export const effectifsJobs = {
       return hydrateEffectifsFormationsNiveaux();
     },
   },
-  "hydrate:update-effectifs-lieu-de-formation": {
-    handler: async () => {
-      return hydrateEffectifsLieuDeFormation();
-    },
-  },
-  "hydrate:update-effectifs-organisme-lieu-vers-formateur": {
-    handler: async () => {
-      return hydrateEffectifsLieuDeFormationVersOrganismeFormateur();
-    },
-  },
   "computed:update": {
     handler: updateComputedFields,
   },
@@ -75,11 +62,6 @@ export const effectifsJobs = {
     handler: async (job) => {
       const payload = job.payload as { dryRun?: boolean; limit?: number } | undefined;
       return scoreExistingEffectifs({ dryRun: payload?.dryRun ?? false, limit: payload?.limit });
-    },
-  },
-  "tmp:hydrate:inscrit-sans-contrat": {
-    handler: async () => {
-      return hydrateInscritSansContrat();
     },
   },
   "effectifs:doublons-obsoletes": {
@@ -116,7 +98,13 @@ export const effectifsCrons = {
       await hydratePreviousYearMissionLocaleEffectifStatut(evaluationDate, signal);
       // Sans ce rafraîchissement, `current_status` reste figé pour les dossiers dont le
       // CFA ne transmet plus : les sortants requalifiés ne seraient jamais masqués.
-      await updateMissionLocaleEffectifCurrentStatus(signal);
+      try {
+        await updateMissionLocaleEffectifCurrentStatus(signal);
+      } catch (error) {
+        logger.error({ error }, "Statuts des dossiers ML non rafraîchis");
+        captureException(error);
+      }
+      await updateFranceTravailEffectifCurrentStatus(signal);
     },
     resumable: true,
   },

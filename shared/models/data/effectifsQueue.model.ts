@@ -29,7 +29,7 @@ const organismeProps = organismesModel.zod.shape;
 const contratProps = zContrat.shape;
 const apprenantProps = effectifsProps.apprenant.shape;
 
-export const ATTRIBUTION_ORGANISME_MODES = [
+const ATTRIBUTION_ORGANISME_MODES = [
   "exact",
   "uai",
   "siret",
@@ -40,7 +40,7 @@ export const ATTRIBUTION_ORGANISME_MODES = [
   "indisponible",
 ] as const;
 
-export const zAttributionOrganisme = z.object({
+const zAttributionOrganisme = z.object({
   mode: z
     .enum(ATTRIBUTION_ORGANISME_MODES)
     .describe("Comment l'organisme retenu a été rapproché du couple UAI/SIRET envoyé"),

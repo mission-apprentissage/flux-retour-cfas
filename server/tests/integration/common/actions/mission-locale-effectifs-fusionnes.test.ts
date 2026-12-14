@@ -506,6 +506,29 @@ describe("getEffectifsFusionnesByMissionLocaleId", () => {
     });
   });
 
+  describe("jeunes repartis en contrat", () => {
+    const enContrat = { current_status: { value: STATUT_APPRENANT.APPRENTI, date: daysAgo(5) } };
+
+    it("sort des prioritaires le mineur et le jeune RQTH repartis en contrat, garde la collaboration CFA", async () => {
+      await insertMlRecord("MINEURCONTRAT", enContrat, { date_de_naissance: yearsAgo(17) });
+      await insertMlRecord("RQTHCONTRAT", enContrat, { rqth: true });
+      await insertMlRecord("COLLABCONTRAT", { ...enContrat, organisme_data: collabData() });
+      await insertMlRecord("MINEUR", {}, { date_de_naissance: yearsAgo(17) });
+
+      const prioritaires = await getEffectifsFusionnesByMissionLocaleId(
+        missionLocale,
+        API_EFFECTIF_LISTE.A_TRAITER_OU_RECONTACTER_PRIORITAIRE
+      );
+
+      expect(noms(prioritaires).sort()).toEqual(["COLLABCONTRAT", "MINEUR"]);
+      expect(await getCompteursOngletsMissionLocale(missionLocale)).toEqual({
+        prioritaires: 2,
+        collaborations: 1,
+        tous: 4,
+      });
+    });
+  });
+
   describe("compteurs des onglets", () => {
     it("renvoie zéro partout sans dossier à traiter", async () => {
       expect(await getCompteursOngletsMissionLocale(missionLocale)).toEqual({

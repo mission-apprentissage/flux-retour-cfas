@@ -25,61 +25,57 @@ export type OrganismeWithPermissions = IOrganisme & { permissions: PermissionsOr
 } & {
   missionLocale?: IMissionLocale & { contactsTDB?: IUsersMigration[] };
 };
+
+function aucunAcces(): Acl {
+  return {
+    viewContacts: false,
+    infoTransmissionEffectifs: false,
+    indicateursEffectifs: false,
+    effectifsNominatifs: {
+      apprenant: false,
+      apprenti: false,
+      inscritSansContrat: false,
+      rupturant: false,
+      abandon: false,
+      inconnu: false,
+    },
+    manageEffectifs: false,
+    configurerModeTransmission: false,
+  };
+}
+
+function accesTerritorial(perimetre: PermissionScope): Acl {
+  return {
+    viewContacts: perimetre,
+    infoTransmissionEffectifs: true,
+    indicateursEffectifs: perimetre,
+    effectifsNominatifs: {
+      apprenant: false,
+      apprenti: false,
+      inscritSansContrat: perimetre,
+      rupturant: perimetre,
+      abandon: perimetre,
+      inconnu: false,
+    },
+    manageEffectifs: false,
+    configurerModeTransmission: false,
+  };
+}
+
 export async function getAcl(organisation: IOrganisation): Promise<Acl> {
   switch (organisation.type) {
     // Tout a false pour les missions locales
     // Cela assure aucun accès potentiels aux autres apis
-    case "FRANCE_TRAVAIL": {
-      return {
-        viewContacts: false,
-        infoTransmissionEffectifs: false,
-        indicateursEffectifs: false,
-        effectifsNominatifs: {
-          apprenant: false,
-          apprenti: false,
-          inscritSansContrat: false,
-          rupturant: false,
-          abandon: false,
-          inconnu: false,
-        },
-        manageEffectifs: false,
-        configurerModeTransmission: false,
-      };
-    }
-    case "MISSION_LOCALE": {
-      return {
-        viewContacts: false,
-        infoTransmissionEffectifs: false,
-        indicateursEffectifs: false,
-        effectifsNominatifs: {
-          apprenant: false,
-          apprenti: false,
-          inscritSansContrat: false,
-          rupturant: false,
-          abandon: false,
-          inconnu: false,
-        },
-        manageEffectifs: false,
-        configurerModeTransmission: false,
-      };
-    }
-    case "ARML": {
-      return {
-        viewContacts: false,
-        infoTransmissionEffectifs: false,
-        indicateursEffectifs: false,
-        effectifsNominatifs: {
-          apprenant: false,
-          apprenti: false,
-          inscritSansContrat: false,
-          rupturant: false,
-          abandon: false,
-          inconnu: false,
-        },
-        manageEffectifs: false,
-        configurerModeTransmission: false,
-      };
-    }
+    case "FRANCE_TRAVAIL":
+    case "MISSION_LOCALE":
+    case "ARML":
+    case "CARIF_OREF_NATIONAL":
+    case "CARIF_OREF_REGIONAL":
+    case "OPERATEUR_PUBLIC_NATIONAL":
+    case "DRAAF":
+    case "DRAFPIC":
+    case "CONSEIL_REGIONAL":
+      return aucunAcces();
     case "ORGANISME_FORMATION": {
       const userOrganisme = await organismesDb().findOne({
         siret: organisation.siret,
@@ -146,81 +142,12 @@ export async function getAcl(organisation: IOrganisation): Promise<Acl> {
         configurerModeTransmission: false,
       };
     }
-    case "DREETS": {
-      const sameRegion = { region: { $in: [organisation.code_region] } };
-      return {
-        viewContacts: sameRegion,
-        infoTransmissionEffectifs: true,
-        indicateursEffectifs: sameRegion,
-        effectifsNominatifs: {
-          apprenant: false,
-          apprenti: false,
-          inscritSansContrat: sameRegion,
-          rupturant: sameRegion,
-          abandon: sameRegion,
-          inconnu: false,
-        },
-        manageEffectifs: false,
-        configurerModeTransmission: false,
-      };
-    }
-    case "DDETS": {
-      const sameDepartement = { departement: { $in: [organisation.code_departement] } };
-      return {
-        viewContacts: sameDepartement,
-        infoTransmissionEffectifs: true,
-        indicateursEffectifs: sameDepartement,
-        effectifsNominatifs: {
-          apprenant: false,
-          apprenti: false,
-          inscritSansContrat: sameDepartement,
-          rupturant: sameDepartement,
-          abandon: sameDepartement,
-          inconnu: false,
-        },
-        manageEffectifs: false,
-        configurerModeTransmission: false,
-      };
-    }
-    case "ACADEMIE": {
-      const sameAcademie = { academie: { $in: [organisation.code_academie] } };
-      return {
-        viewContacts: sameAcademie,
-        infoTransmissionEffectifs: true,
-        indicateursEffectifs: sameAcademie,
-        effectifsNominatifs: {
-          apprenant: false,
-          apprenti: false,
-          inscritSansContrat: sameAcademie,
-          rupturant: sameAcademie,
-          abandon: sameAcademie,
-          inconnu: false,
-        },
-        manageEffectifs: false,
-        configurerModeTransmission: false,
-      };
-    }
-    case "CARIF_OREF_NATIONAL":
-    case "CARIF_OREF_REGIONAL":
-    case "OPERATEUR_PUBLIC_NATIONAL":
-    case "DRAAF":
-    case "DRAFPIC":
-    case "CONSEIL_REGIONAL":
-      return {
-        viewContacts: false,
-        infoTransmissionEffectifs: false,
-        indicateursEffectifs: false,
-        effectifsNominatifs: {
-          apprenant: false,
-          apprenti: false,
-          inscritSansContrat: false,
-          rupturant: false,
-          abandon: false,
-          inconnu: false,
-        },
-        manageEffectifs: false,
-        configurerModeTransmission: false,
-      };
+    case "DREETS":
+      return accesTerritorial({ region: { $in: [organisation.code_region] } });
+    case "DDETS":
+      return accesTerritorial({ departement: { $in: [organisation.code_departement] } });
+    case "ACADEMIE":
+      return accesTerritorial({ academie: { $in: [organisation.code_academie] } });
     case "ADMINISTRATEUR":
       return {
         viewContacts: true,

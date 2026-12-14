@@ -57,7 +57,6 @@ import {
   getOrganismeById,
   getPublicOrganismeByUAIAndSIRET,
   getOrganismeDetails,
-  getStatOrganismes,
   listContactsOrganisme,
   listOrganisationOrganismes,
   listOrganisationOrganismesPaginated,
@@ -69,7 +68,6 @@ import {
   getDuplicatesOrganismes,
   mergeOrganismeSansUaiDansOrganismeFiable,
 } from "@/common/actions/organismes/organismes.duplicates.actions";
-import { searchOrganismesFormations } from "@/common/actions/organismes/organismes.formations.actions";
 import { createSession, removeSession } from "@/common/actions/sessions.actions";
 import { loginSipaVnext } from "@/common/actions/sipa-vnext-comptes.actions";
 import { getSuiviSipaVnextEffectifs, parseSuiviVnextQuery } from "@/common/actions/sipa-vnext.actions";
@@ -88,7 +86,6 @@ import {
   resendConfirmationEmail,
   updateUserProfile,
 } from "@/common/actions/users.actions";
-import { getCfdInfo, getRncpInfo } from "@/common/apis/apiAlternance/apiAlternance";
 import { COOKIE_NAME } from "@/common/constants/cookieName";
 import logger from "@/common/logger";
 import { organisationsDb, organismesDb, usersMigrationDb } from "@/common/model/collections";
@@ -155,7 +152,6 @@ import affelnetRoutesAdmin from "./routes/admin.routes/affelnet.routes";
 import brevoContactsRoutesAdmin from "./routes/admin.routes/brevo-contacts.routes";
 import collaborationsAdmin from "./routes/admin.routes/collaborations.routes";
 import demandesActivationAdmin from "./routes/admin.routes/demandes-activation.routes";
-import effectifsAdmin from "./routes/admin.routes/effectifs.routes";
 import erpsRoutesAdmin from "./routes/admin.routes/erps.routes";
 import invitationsAdmin from "./routes/admin.routes/invitations.routes";
 import missionLocaleRoutesAdmin from "./routes/admin.routes/mission-locale.routes";
@@ -827,30 +823,6 @@ function setupRoutes(app: Application) {
       .use("/mission-locale", requireOrganismePermission("manageEffectifs"), missionLocaleOrganismeRoutes())
   );
 
-  authRouter.post(
-    "/api/v1/formations/search",
-    returnResult(async (req) => {
-      const { searchTerm } = await validateFullZodObjectSchema(req.body, {
-        searchTerm: z.string().min(3),
-      });
-      return await searchOrganismesFormations(searchTerm);
-    })
-  );
-
-  authRouter.get(
-    "/api/v1/rncp/:code_rncp",
-    returnResult(async (req) => {
-      return await getRncpInfo(req.params.code_rncp);
-    })
-  );
-
-  authRouter.get(
-    "/api/v1/cfd/:cfd_code",
-    returnResult(async (req) => {
-      return await getCfdInfo(req.params.cfd_code);
-    })
-  );
-
   authRouter
     .get(
       "/api/v1/effectif/:id",
@@ -1035,7 +1007,6 @@ function setupRoutes(app: Application) {
       .use("/invitations", invitationsAdmin())
       .use("/organismes", organismesAdmin())
       .use("/reseaux", reseauxAdmin())
-      .use("/effectifs", effectifsAdmin())
       .use("/transmissions", transmissionRoutesAdmin())
       .use("/affelnet", affelnetRoutesAdmin())
       .use("/opcos", opcosRoutesAdmin())
@@ -1044,12 +1015,6 @@ function setupRoutes(app: Application) {
       .use("/collaborations", collaborationsAdmin())
       .use("/brevo-contacts", brevoContactsRoutesAdmin())
       .use("/demandes-activation", demandesActivationAdmin())
-      .get(
-        "/stats",
-        returnResult(async () => {
-          return await getStatOrganismes();
-        })
-      )
       .post(
         "/impersonate",
         returnResult(async (req, res) => {

@@ -4,7 +4,7 @@ import { zObjectId } from "zod-mongodb-schema";
 
 const collectionName = "reseaux";
 
-export const zReseau = z.object({
+const zReseau = z.object({
   _id: zObjectId.optional(),
   key: z
     .string({
@@ -40,7 +40,7 @@ export const zReseau = z.object({
 
 export type IReseau = z.infer<typeof zReseau>;
 
-export const reseauxIndexes: [IndexSpecification, CreateIndexesOptions][] = [
+const reseauxIndexes: [IndexSpecification, CreateIndexesOptions][] = [
   [{ key: 1 }, { name: "key", unique: true }],
   [{ nom: 1 }, { name: "nom", unique: true }],
   [{ organismes_ids: 1 }, { name: "organismes_ids" }],

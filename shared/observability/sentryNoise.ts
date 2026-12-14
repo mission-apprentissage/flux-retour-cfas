@@ -6,13 +6,16 @@
  * `classifyDrop`, qui sert de filet pour ce que les motifs seuls n'expriment pas.
  */
 
+import { escapeRegex } from "../utils/stringUtils";
+
 export type DropReason =
   | "expected-auth"
   | "chunk-load"
   | "network"
   | "next-control-flow"
   | "browser-extension"
-  | "browser-noise";
+  | "browser-noise"
+  | "forged-request";
 
 export const DROP_PATTERNS: ReadonlyArray<{ reason: DropReason; patterns: ReadonlyArray<string | RegExp> }> = [
   {
@@ -66,6 +69,15 @@ export const DROP_PATTERNS: ReadonlyArray<{ reason: DropReason; patterns: Readon
       /^Unexpected token '?[?.]'?$/,
     ],
   },
+  {
+    // En-têtes RSC que le client Next envoie toujours valides : seule une sonde les forge.
+    reason: "forged-request",
+    patterns: [
+      /^The router state header was sent but could not be parsed\.$/,
+      /^The router state header was too large\.$/,
+      /^Multiple router state headers were sent\./,
+    ],
+  },
 ];
 
 /**
@@ -105,7 +117,7 @@ export function ignoreErrorsFor(reasons: readonly DropReason[]): Array<string | 
 }
 
 export const DENY_URLS: ReadonlyArray<string | RegExp> = [
-  ...EXTENSION_PROTOCOLS.map((protocol) => new RegExp(protocol.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"))),
+  ...EXTENSION_PROTOCOLS.map((protocol) => new RegExp(escapeRegex(protocol))),
   /\/crisp\.chat\//,
   /plausible\.io/,
   /googletagmanager\.com/,

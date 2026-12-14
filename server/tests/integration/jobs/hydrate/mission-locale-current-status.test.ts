@@ -1,11 +1,12 @@
 import { ObjectId } from "bson";
+import { Collection } from "mongodb";
 import { STATUT_APPRENANT } from "shared/constants";
 import type { StatutApprenant } from "shared/constants";
 import type { IEffectif } from "shared/models/data/effectifs.model";
 import type { IEffectifDECA } from "shared/models/data/effectifsDECA.model";
 import type { IMissionLocaleEffectif } from "shared/models/data/missionLocaleEffectif.model";
 import type { IOrganisation } from "shared/models/data/organisations.model";
-import { it, expect, describe, beforeEach } from "vitest";
+import { it, expect, describe, beforeEach, vi } from "vitest";
 
 import { effectifsDb, effectifsDECADb, missionLocaleEffectifsDb, organisationsDb } from "@/common/model/collections";
 import { getDatabase } from "@/common/mongodb";
@@ -134,6 +135,80 @@ describe("updateMissionLocaleEffectifCurrentStatus", () => {
 
     const doc = await missionLocaleEffectifsDb().findOne({ effectif_id: effectifId });
     expect(doc?.current_status?.value).toBe(STATUT_APPRENANT.RUPTURANT);
+  });
+
+  it("lève la déclaration de rupture du CFA quand un contrat a commencé depuis", async () => {
+    const effectifId = new ObjectId();
+    const declaration = { date_rupture: dayOffset(-60), declared_at: dayOffset(-60), declared_by: new ObjectId() };
+    const debutContrat = dayOffset(-5);
+    await effectifsDb().insertOne(
+      testDoc<IEffectif>(createEffectifDoc([{ valeur: STATUT_APPRENANT.APPRENTI, date: debutContrat }], effectifId))
+    );
+    await missionLocaleEffectifsDb().insertOne(
+      testDoc<IMissionLocaleEffectif>({
+        ...createMlEffectifDoc(effectifId, { value: STATUT_APPRENANT.APPRENTI, date: debutContrat }),
+        cfa_rupture_declaration: declaration,
+      })
+    );
+
+    const result = await updateMissionLocaleEffectifCurrentStatus();
+
+    expect(result.nbEffectifsMisAJour).toBe(1);
+    const doc = await missionLocaleEffectifsDb().findOne({ effectif_id: effectifId });
+    expect(doc?.cfa_rupture_declaration).toBeUndefined();
+  });
+
+  it("garde la déclaration de rupture que le CFA a posée pendant le passage", async () => {
+    const effectifId = new ObjectId();
+    const ancienne = { date_rupture: dayOffset(-60), declared_at: dayOffset(-60), declared_by: new ObjectId() };
+    const nouvelle = { date_rupture: dayOffset(-1), declared_at: new Date(), declared_by: new ObjectId() };
+    const debutContrat = dayOffset(-5);
+    await effectifsDb().insertOne(
+      testDoc<IEffectif>(createEffectifDoc([{ valeur: STATUT_APPRENANT.APPRENTI, date: debutContrat }], effectifId))
+    );
+    const dossier = testDoc<IMissionLocaleEffectif>({
+      ...createMlEffectifDoc(effectifId, { value: STATUT_APPRENANT.APPRENTI, date: debutContrat }),
+      cfa_rupture_declaration: ancienne,
+    });
+    await missionLocaleEffectifsDb().insertOne(dossier);
+    const bulkWrite = Collection.prototype.bulkWrite;
+    const espion = vi.spyOn(Collection.prototype, "bulkWrite").mockImplementationOnce(async function (
+      this: Collection,
+      ...args: Parameters<Collection["bulkWrite"]>
+    ) {
+      await missionLocaleEffectifsDb().updateOne({ _id: dossier._id }, { $set: { cfa_rupture_declaration: nouvelle } });
+      return bulkWrite.apply(this, args);
+    });
+
+    try {
+      await updateMissionLocaleEffectifCurrentStatus();
+    } finally {
+      espion.mockRestore();
+    }
+
+    const doc = await missionLocaleEffectifsDb().findOne({ effectif_id: effectifId });
+    expect(doc?.cfa_rupture_declaration).toEqual(nouvelle);
+  });
+
+  it("garde la déclaration de rupture du CFA tant qu'aucun contrat n'a commencé depuis", async () => {
+    const effectifId = new ObjectId();
+    const declaration = { date_rupture: dayOffset(-60), declared_at: dayOffset(-60), declared_by: new ObjectId() };
+    const debutContrat = dayOffset(-200);
+    await effectifsDb().insertOne(
+      testDoc<IEffectif>(createEffectifDoc([{ valeur: STATUT_APPRENANT.APPRENTI, date: debutContrat }], effectifId))
+    );
+    await missionLocaleEffectifsDb().insertOne(
+      testDoc<IMissionLocaleEffectif>({
+        ...createMlEffectifDoc(effectifId, { value: STATUT_APPRENANT.APPRENTI, date: debutContrat }),
+        cfa_rupture_declaration: declaration,
+      })
+    );
+
+    const result = await updateMissionLocaleEffectifCurrentStatus();
+
+    expect(result.nbEffectifsMisAJour).toBe(0);
+    const doc = await missionLocaleEffectifsDb().findOne({ effectif_id: effectifId });
+    expect(doc?.cfa_rupture_declaration).toEqual(declaration);
   });
 
   it("traite les dossiers au-delà d'un batch", async () => {

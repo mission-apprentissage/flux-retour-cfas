@@ -1,6 +1,7 @@
 import { ObjectId } from "bson";
 
 import { getAllErrorsTransmissionStatusGroupedByOrganismeForAGivenDay } from "@/common/actions/indicateurs/transmissions/transmission.action";
+import logger from "@/common/logger";
 import { transmissionDailyReportDb } from "@/common/model/collections";
 import { formatDateYYYYMMDD } from "@/common/utils/dateUtils";
 
@@ -13,6 +14,7 @@ const upsertTransmissions = async (date: Date) => {
 
   const data = await getAllErrorsTransmissionStatusGroupedByOrganismeForAGivenDay(date);
   if (data.length === 0) {
+    logger.info({ current_day: formattedDay }, "aucune transmission traitée ce jour-là, rien à enregistrer");
     return;
   }
 

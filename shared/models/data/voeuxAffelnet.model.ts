@@ -2,8 +2,9 @@ import type { CreateIndexesOptions, IndexSpecification } from "mongodb";
 import { z } from "zod";
 import { zObjectId } from "zod-mongodb-schema";
 
-import { SIRET_REGEX, UAI_REGEX, YEAR_REGEX } from "../../constants";
-import { zAdresse } from "../parts/adresseSchema";
+import { YEAR_REGEX } from "../../constants";
+
+import { zEffectifComputedOrganisme } from "./effectifs.model";
 
 const collectionName = "voeuxAffelnet";
 
@@ -12,6 +13,7 @@ const indexes: [IndexSpecification, CreateIndexesOptions][] = [
   [{ annee_scolaire_rentree: 1, "raw.nom": 1, "raw.prenom_1": 1 }, {}],
   [{ deleted_at: 1 }, {}],
   [{ effectif_id: 1 }, {}],
+  [{ organisme_formateur_id: 1, annee_scolaire_rentree: 1 }, {}],
 ];
 
 const zVoeuAffelnetRaw = z.object({
@@ -69,35 +71,7 @@ const zVoeuAffelnet = z.object({
       rncp: z.string().nullish(),
       cfd: z.string().nullish(),
     }),
-    organisme: z
-      .object({
-        region: zAdresse.shape.region.nullish(),
-        departement: zAdresse.shape.departement.nullish(),
-        academie: zAdresse.shape.academie.nullish(),
-        reseaux: z.array(z.string()).describe("Réseaux du CFA, s'ils existent").nullish(),
-        bassinEmploi: z.string({}).nullish(),
-
-        // 2 champs utiles seulement pour les indicateurs v1
-        // à supprimer avec les prochains dashboards indicateurs/effectifs pour utiliser organisme_id
-        uai: z
-          .string({
-            description: "Code UAI de l'établissement",
-          })
-          .regex(UAI_REGEX)
-          .nullish(),
-        siret: z
-          .string({
-            description: "N° SIRET de l'établissement",
-          })
-          .regex(SIRET_REGEX)
-          .nullish(),
-        fiable: z
-          .boolean({
-            description: `organismes.fiabilisation_statut == "FIABLE" && ferme != false`,
-          })
-          .nullish(),
-      })
-      .nullish(),
+    organisme: zEffectifComputedOrganisme.nullish(),
   }),
 });
 

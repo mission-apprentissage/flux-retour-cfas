@@ -35,10 +35,6 @@
   gap: 8px;
 }
 
-.periodSelectorContainer {
-  max-width: 320px;
-}
-
 .noDataBox {
   display: flex;
   flex-direction: column;

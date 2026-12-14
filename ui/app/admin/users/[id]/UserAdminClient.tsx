@@ -11,6 +11,10 @@ import { useCallback, useState } from "react";
 import { organisationAvecAdministrateurs } from "shared";
 
 import UserForm from "@/app/_components/admin/UserForm";
+import {
+  messageSuccesChangementRole,
+  ModaleChangementRole,
+} from "@/app/_components/roles-habilitations/ModaleChangementRole";
 import { PageWithSidebarSkeleton } from "@/app/_components/suspense/LoadingSkeletons";
 import { SuspenseWrapper } from "@/app/_components/suspense/SuspenseWrapper";
 import { _get, _put } from "@/common/httpClient";
@@ -62,9 +66,7 @@ export default function UserAdminClient({ id }: UserAdminClientProps) {
       await _put(`/api/v1/admin/users/${id}/role`, { role: newRole });
       adminRoleChangeModal.close();
       await refetchUser();
-      setRoleChangeSuccess(
-        newRole === "admin" ? "L'utilisateur a été promu administrateur" : "L'utilisateur n'est plus administrateur"
-      );
+      setRoleChangeSuccess(messageSuccesChangementRole(newRole));
     } catch (err) {
       setRoleChangeError(getServerErrorMessage(err, "Une erreur est survenue"));
     }
@@ -72,34 +74,15 @@ export default function UserAdminClient({ id }: UserAdminClientProps) {
 
   return (
     <SuspenseWrapper fallback={<PageWithSidebarSkeleton />}>
-      <adminRoleChangeModal.Component
-        title={pendingRole === "admin" ? "Promouvoir administrateur" : "Retirer le rôle administrateur"}
-        buttons={[
-          { children: "Annuler", doClosesModal: true, priority: "secondary" },
-          {
-            children: "Confirmer",
-            priority: "primary",
-            doClosesModal: false,
-            nativeButtonProps: { type: "button" },
-            onClick: confirmRoleChange,
-          },
-        ]}
-      >
-        {roleChangeError && (
-          <Alert
-            severity="error"
-            title={roleChangeError}
-            description=""
-            small
-            closable
-            onClose={() => setRoleChangeError(null)}
-            className="fr-mb-2w"
-          />
-        )}
-        {pendingRole === "admin"
-          ? `Voulez-vous vraiment promouvoir ${user?.email} en administrateur ? Cette personne pourra gérer les utilisateurs de ${libelleStructure}.`
-          : `Voulez-vous vraiment retirer le rôle administrateur à ${user?.email} ? Cette personne ne pourra plus gérer les utilisateurs.`}
-      </adminRoleChangeModal.Component>
+      <ModaleChangementRole
+        modale={adminRoleChangeModal}
+        nouveauRole={pendingRole}
+        email={user?.email}
+        libelleStructure={libelleStructure}
+        erreur={roleChangeError}
+        onEffacerErreur={() => setRoleChangeError(null)}
+        onConfirmer={confirmRoleChange}
+      />
       <div className={styles.page}>
         <Breadcrumb
           currentPageLabel="Fiche utilisateur"

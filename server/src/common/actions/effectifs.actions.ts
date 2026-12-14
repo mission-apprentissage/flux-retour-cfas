@@ -107,16 +107,12 @@ export async function getEffectifByIdWithCollection(effectifId: ObjectId): Promi
 }
 
 export async function getEffectifForm(effectifId: ObjectId) {
-  let effectif: IEffectif | IEffectifDECA | null = await effectifsDb().findOne({ _id: effectifId });
-
-  if (!effectif) {
-    effectif = await effectifsDECADb().findOne({ _id: effectifId });
-  }
-  if (!effectif) {
+  const resultat = await getEffectifByIdWithCollection(effectifId);
+  if (!resultat) {
     throw Boom.notFound(`Unable to find effectif ${effectifId.toString()}`);
   }
 
-  return buildEffectifResult(effectif);
+  return buildEffectifResult(resultat.effectif);
 }
 
 export async function softDeleteEffectif(
@@ -154,8 +150,7 @@ function buildEffectifResult(effectif: (IEffectif | IEffectifDECA) & { lieu_de_f
     if (objValue !== undefined) {
       return {
         ...objValue,
-        value:
-          srcValue || srcValue === false || srcValue === 0 ? srcValue : typeof objValue.type === "object" ? null : "",
+        value: srcValue || srcValue === false || srcValue === 0 ? srcValue : "",
       };
     }
   }

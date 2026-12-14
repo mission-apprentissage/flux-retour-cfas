@@ -6,7 +6,7 @@ import { activerDecaOrganisme, retirerGardeActivationDeca } from "@/common/actio
 import logger from "@/common/logger";
 import config from "@/config";
 
-import { hydrateDecaRaw, hydrateDecaFromExistingEffectifs } from "../hydrate/deca/hydrate-deca-raw";
+import { hydrateDecaRaw } from "../hydrate/deca/hydrate-deca-raw";
 import { restaurerDecaFichier, retablirDecaFichier } from "../tmp/retablir-deca-fichier";
 
 import { payloadBoolean, payloadNumber, payloadString, payloadStringArray, requirePayloadString } from "./payload";
@@ -31,11 +31,6 @@ export const decaJobs = {
         return restaurerDecaFichier(restaurer);
       }
       return retablirDecaFichier({ appliquer: payloadBoolean(job.payload, "appliquer") ?? false });
-    },
-  },
-  "hydrate:mission-locale-from-deca": {
-    handler: async () => {
-      return hydrateDecaFromExistingEffectifs();
     },
   },
   "deca:activer": {

@@ -1,42 +1,22 @@
 "use client";
 
-import { fr } from "@codegouvfr/react-dsfr";
 import { Alert } from "@codegouvfr/react-dsfr/Alert";
-import { Button } from "@codegouvfr/react-dsfr/Button";
 import { useQuery } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 
 import { PageHeader } from "@/app/_components/page-header/PageHeader";
 import { TableSkeleton } from "@/app/_components/suspense/LoadingSkeletons";
 import { DataTable } from "@/app/_components/table/DataTable";
-import { formatDate } from "@/app/_utils/date.utils";
 import { PAGES } from "@/app/_utils/routes.utils";
 import { _get, _put, HTTPError } from "@/common/httpClient";
 import { useOrganisationOrganisme, useOrganisme } from "@/hooks/organismes";
 
-import styles from "./transmissions.module.scss";
-
-interface TransmissionDay {
-  day: string;
-  success: number;
-  error: number;
-  pending?: number;
-  total: number;
-}
-
-interface TransmissionsByDayResponse {
-  data: TransmissionDay[];
-  pagination: { total: number; page: number; limit: number; lastPage: number };
-}
-
-const TRANSMISSIONS_COLUMNS = [
-  { label: "Date de transmission", dataKey: "day", sortable: false },
-  { label: "Transmission", dataKey: "status", sortable: false },
-  { label: "Effectifs transmis", dataKey: "success", sortable: false },
-  { label: "Effectifs en échec", dataKey: "error", sortable: false },
-  { label: "Total effectifs", dataKey: "total", sortable: false },
-  { label: "", dataKey: "actions", sortable: false },
-];
+import {
+  ligneTransmissionParJour,
+  TRANSMISSIONS_COLUMNS,
+  TransmissionDay,
+  TransmissionsByDayResponse,
+} from "./transmissionsParJour";
 
 interface TransmissionsClientProps {
   modePublique?: boolean;
@@ -76,49 +56,8 @@ export default function TransmissionsClient({ modePublique = false, organismeId 
       ? PAGES.dynamic.organismeTransmissionsJour({ organismeId: organisme._id, date: day }).getPath()
       : PAGES.dynamic.transmissionsJour({ date: day }).getPath();
 
-  const toTableRow = (transmission: TransmissionDay) => {
-    const formattedDay = formatDate(transmission.day);
-    const hasError = Number(transmission.error) > 0;
-
-    return {
-      _id: transmission.day,
-      rawData: transmission,
-      element: {
-        day: formattedDay,
-        status: hasError ? (
-          <span className={`${styles.status} ${styles.statusIncomplete}`}>
-            <i className={fr.cx("fr-icon-close-circle-fill", "fr-icon--sm")} aria-hidden="true" />
-            Incomplète
-          </span>
-        ) : Number(transmission.pending) > 0 ? (
-          <span className={`${styles.status} ${styles.statusPending}`}>
-            <i className={fr.cx("fr-icon-time-fill", "fr-icon--sm")} aria-hidden="true" />
-            En cours de traitement
-          </span>
-        ) : (
-          <span className={`${styles.status} ${styles.statusComplete}`}>
-            <i className={fr.cx("fr-icon-checkbox-circle-fill", "fr-icon--sm")} aria-hidden="true" />
-            Complète
-          </span>
-        ),
-        success: transmission.success,
-        error: <span className={hasError ? styles.errorCount : undefined}>{transmission.error}</span>,
-        total: transmission.total,
-        actions: (
-          <Button
-            linkProps={{ href: detailHref(transmission.day) }}
-            priority="tertiary no outline"
-            size="small"
-            iconId="fr-icon-arrow-right-line"
-            iconPosition="right"
-            title={`Voir le rapport du ${formattedDay}`}
-          >
-            Voir le rapport
-          </Button>
-        ),
-      },
-    };
-  };
+  const toTableRow = (transmission: TransmissionDay) =>
+    ligneTransmissionParJour(transmission, detailHref(transmission.day));
 
   if (organismeLoadError) {
     return (

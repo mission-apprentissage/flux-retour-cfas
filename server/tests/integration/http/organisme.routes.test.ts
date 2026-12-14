@@ -643,4 +643,65 @@ describe("Routes /organismes/:id", () => {
       );
     });
   });
+
+  describe("DELETE /organismes/:id/configure-erp - réinitialisation du mode de transmission d'un organisme", () => {
+    beforeEach(async () => {
+      await organismesDb().updateOne(
+        { _id: new ObjectId(organismeCibleId) },
+        {
+          $set: {
+            mode_de_transmission: "API",
+            mode_de_transmission_configuration_date: new Date(),
+            mode_de_transmission_configuration_author_fullname: "Alex Martin",
+            erps: ["ymag"],
+            erp_unsupported: "autre",
+            api_configuration_date: new Date(),
+            api_siret: "00000000000018",
+            api_uai: "0000000A",
+            api_key: "cle-api",
+          },
+        }
+      );
+    });
+
+    it("Erreur si non authentifié", async () => {
+      const response = await httpClient.delete(`/api/v1/organismes/${organismeCibleId}/configure-erp`);
+
+      expectUnauthorizedError(response);
+    });
+
+    it("Interdit à un OF non lié", async () => {
+      const response = await requestAsOrganisation(
+        profilsPermissionByLabel["OF non lié"],
+        "delete",
+        `/api/v1/organismes/${organismeCibleId}/configure-erp`
+      );
+
+      expectForbiddenError(response);
+    });
+
+    it("Retire la configuration de transmission et garde la clé d'API", async () => {
+      const response = await requestAsOrganisation(
+        profilsPermissionByLabel["OF cible"],
+        "delete",
+        `/api/v1/organismes/${organismeCibleId}/configure-erp`
+      );
+
+      expect(response.status).toBe(200);
+      const organisme = await organismesDb().findOne({ _id: new ObjectId(organismeCibleId) });
+      expect(organisme?.erps).toStrictEqual([]);
+      expect(organisme?.api_key).toBe("cle-api");
+      for (const champ of [
+        "mode_de_transmission",
+        "mode_de_transmission_configuration_date",
+        "mode_de_transmission_configuration_author_fullname",
+        "erp_unsupported",
+        "api_configuration_date",
+        "api_siret",
+        "api_uai",
+      ]) {
+        expect(organisme, champ).not.toHaveProperty(champ);
+      }
+    });
+  });
 });

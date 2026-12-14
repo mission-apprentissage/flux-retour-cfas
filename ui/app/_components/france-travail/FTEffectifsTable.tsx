@@ -17,6 +17,7 @@ import badges from "./FTBadges.module.css";
 import styles from "./FTEffectifsTable.module.css";
 import { IEffectifFranceTravail } from "./types";
 import { getDureeBadgeProps } from "./utils";
+import { telechargerExport } from "./utils/telechargerExport";
 
 interface FTEffectifsTableProps {
   effectifs: IEffectifFranceTravail[];
@@ -116,34 +117,7 @@ export function FTEffectifsTable({
       const queryString = params.toString();
       const exportUrl = `${publicConfig.baseUrl}/api/v1/organisation/france-travail/export/effectifs/${codeSecteur}${queryString ? `?${queryString}` : ""}`;
 
-      const response = await fetch(exportUrl, {
-        method: "GET",
-        credentials: "include",
-      });
-
-      if (!response.ok) {
-        throw new Error("Erreur lors du téléchargement");
-      }
-
-      const blob = await response.blob();
-      const downloadUrl = window.URL.createObjectURL(blob);
-      const a = document.createElement("a");
-      a.href = downloadUrl;
-
-      const contentDisposition = response.headers.get("content-disposition");
-      let filename = `inscrit-sans-contrats-TBA-${new Date().toISOString().split("T")[0]}.xlsx`;
-      if (contentDisposition) {
-        const filenameMatch = contentDisposition.match(/filename="?([^"]+)"?/);
-        if (filenameMatch) {
-          filename = filenameMatch[1];
-        }
-      }
-      a.download = filename;
-
-      document.body.appendChild(a);
-      a.click();
-      window.URL.revokeObjectURL(downloadUrl);
-      document.body.removeChild(a);
+      await telechargerExport(exportUrl, "inscrit-sans-contrats-TBA");
 
       trackPlausibleEvent("isc_liste_telechargement");
     } catch (error) {

@@ -268,13 +268,6 @@ export const PAGES = {
         title: `Travaux en cours | ${SITE_NAME}`,
       }),
     },
-    parametres: {
-      getPath: () => "/parametres",
-      title: "Paramétrage de votre moyen de transmission",
-      getMetadata: () => ({
-        title: `Paramétrage de votre moyen de transmission | ${SITE_NAME}`,
-      }),
-    },
     organisationMembres: {
       getPath: () => "/organisation/membres",
       title: "Gestion des rôles et habilitations",
@@ -312,13 +305,6 @@ export const PAGES = {
     },
     organismes: {
       getPath: () => "/organismes",
-      title: "Mes organismes",
-      getMetadata: () => ({
-        title: `Mes organismes | ${SITE_NAME}`,
-      }),
-    },
-    organismesACompleter: {
-      getPath: () => "/organismes/a-completer",
       title: "Mes organismes",
       getMetadata: () => ({
         title: `Mes organismes | ${SITE_NAME}`,

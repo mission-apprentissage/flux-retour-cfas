@@ -41,7 +41,7 @@ const zPastDate = (maxYearsAgo: number) =>
       message: `La date ne peut pas être antérieure à plus de ${maxYearsAgo} an(s)`,
     });
 
-export const updateMissionLocaleEffectifOrganismeApi = {
+const updateMissionLocaleEffectifOrganismeApi = {
   rupture: z.boolean(),
   acc_conjoint: z.boolean().optional(),
   motif: z.array(zAccConjointMotifEnum).optional(),
