@@ -1,10 +1,6 @@
 import type { JobDef } from "job-processor";
 
-import {
-  computeDailyTransmissions,
-  forceHydrateAllTransmissions,
-  hydrateAllTransmissions,
-} from "../hydrate/transmissions/hydrate-transmissions";
+import { computeDailyTransmissions, hydrateAllTransmissions } from "../hydrate/transmissions/hydrate-transmissions";
 
 export const transmissionsJobs = {
   "hydrate:transmission-daily": {
@@ -12,10 +8,5 @@ export const transmissionsJobs = {
   },
   "hydrate:transmissions-all": {
     handler: hydrateAllTransmissions,
-  },
-  "tmp:force-hydrate-transmissions": {
-    handler: async () => {
-      return forceHydrateAllTransmissions();
-    },
   },
 } satisfies Record<string, JobDef>;

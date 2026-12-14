@@ -539,7 +539,7 @@ async function dossiersRendusInvisibles(
           .aggregate([
             { $match: { _id: { $in: dossierIds } } },
             ...stages,
-            ...matchFromJointOrganisme("MISSION_LOCALE"),
+            ...matchFromJointOrganisme(),
             { $project: { _id: 1 } },
           ])
           .toArray()

@@ -8,6 +8,7 @@ import {
   effectifFranceTravailQuerySchema,
   franceTravailEffectifsQuerySchema,
 } from "shared/models/routes/france-travail/franceTravail.api";
+import { calculerAge } from "shared/utils";
 import { z } from "zod";
 
 import {
@@ -22,9 +23,8 @@ import {
   updateFranceTravailData,
 } from "@/common/actions/franceTravail/franceTravailEffectif.actions";
 import { getSecteurActivitesByCode } from "@/common/actions/rome/rome.actions";
-import { createTelechargementListeNomLog } from "@/common/actions/telechargementListeNomLogs.actions";
-import { getAgeFromDate } from "@/common/utils/miscUtils";
-import { addSheetToXlscFile, XlsxColumn } from "@/common/utils/xlsxUtils";
+import { XlsxColumn } from "@/common/utils/xlsxUtils";
+import { exporterListeNominativeXlsx } from "@/http/helpers/telechargement-liste-nominative";
 import {
   DefaultParams,
   DefaultQuery,
@@ -53,6 +53,29 @@ const updateEffectifBody = z.object({
   code_secteur: z.number(),
 });
 type EffectifsQuery = z.infer<typeof franceTravailEffectifsQuerySchema>;
+
+const colonnesInscritsSansContrat: XlsxColumn[] = [
+  { name: "Prénom", id: "prenom" },
+  { name: "Nom", id: "nom" },
+  { name: "RQTH", id: "rqth", transform: (d) => (d ? "OUI" : "NON") },
+  { name: "Ville de résidence", id: "commune" },
+  { name: "Age", id: "date_de_naissance", transform: (d) => calculerAge(d as Date) },
+  { name: "Téléphone", id: "telephone" },
+  { name: "Email", id: "email" },
+  { name: "Téléphone responsable légal 1", id: "telephone_responsable_1" },
+  { name: "Email responsable légal 1", id: "email_responsable_1" },
+  { name: "Téléphone responsable légal 2", id: "telephone_responsable_2" },
+  { name: "Email responsable légal 2", id: "email_responsable_2" },
+  { name: "Nom du CFA", id: "organisme_nom" },
+  { name: "Commune du CFA", id: "organisme_commune" },
+  { name: "Code postal du CFA", id: "organisme_code_postal" },
+  { name: "Téléphone du CFA (utilisateur Tableau de Bord)", array: "tdb_organisme_contacts", id: "telephone" },
+  { name: "Email du CFA (utilisateur Tableau de Bord)", array: "tdb_organisme_contacts", id: "email" },
+  { name: "Email du CFA (données publique)", array: "organisme_contacts", id: "email" },
+  { name: "Intitulé de la formation", id: "libelle_formation" },
+  { name: "Niveau de la formation", id: "niveau_formation" },
+  { name: "Date d'inscription", id: "date_inscription", transform: (d) => new Date(d as string) },
+];
 
 export default () => {
   const router = express.Router();
@@ -186,26 +209,7 @@ const exportEffectifByCodeSecteur: RouteHandler<
   const fileName = `inscrit-sans-contrats-TBA-${new Date().toISOString().split("T")[0]}.xlsx`;
 
   const columns: XlsxColumn[] = [
-    { name: "Prénom", id: "prenom" },
-    { name: "Nom", id: "nom" },
-    { name: "RQTH", id: "rqth", transform: (d) => (d ? "OUI" : "NON") },
-    { name: "Ville de résidence", id: "commune" },
-    { name: "Age", id: "date_de_naissance", transform: (d) => getAgeFromDate(d as Date) },
-    { name: "Téléphone", id: "telephone" },
-    { name: "Email", id: "email" },
-    { name: "Téléphone responsable légal 1", id: "telephone_responsable_1" },
-    { name: "Email responsable légal 1", id: "email_responsable_1" },
-    { name: "Téléphone responsable légal 2", id: "telephone_responsable_2" },
-    { name: "Email responsable légal 2", id: "email_responsable_2" },
-    { name: "Nom du CFA", id: "organisme_nom" },
-    { name: "Commune du CFA", id: "organisme_commune" },
-    { name: "Code postal du CFA", id: "organisme_code_postal" },
-    { name: "Téléphone du CFA (utilisateur Tableau de Bord)", array: "tdb_organisme_contacts", id: "telephone" },
-    { name: "Email du CFA (utilisateur Tableau de Bord)", array: "tdb_organisme_contacts", id: "email" },
-    { name: "Email du CFA (données publique)", array: "organisme_contacts", id: "email" },
-    { name: "Intitulé de la formation", id: "libelle_formation" },
-    { name: "Niveau de la formation", id: "niveau_formation" },
-    { name: "Date d'inscription", id: "date_inscription", transform: (d) => new Date(d as string) },
+    ...colonnesInscritsSansContrat,
     {
       name: "Durée sans contrat /90j",
       id: "date_inscription",
@@ -222,29 +226,14 @@ const exportEffectifByCodeSecteur: RouteHandler<
       data: await getAllFranceTravailEffectifsByCodeSecteur(ftOrga.code_region, code_secteur, { departements }),
     },
   ];
-  const templateFile = await addSheetToXlscFile(
-    "mission-locale/modele-inscrit-sans-contrat-ft.xlsx",
+  return exporterListeNominativeXlsx(res, {
+    modele: "mission-locale/modele-inscrit-sans-contrat-ft.xlsx",
+    fileName,
     worksheetsInfo,
-    columns
-  );
-  res.attachment(fileName);
-  res.contentType("xlsx");
-
-  const date = new Date();
-  await Promise.all(
-    worksheetsInfo.map(async ({ logsTag, data }) => {
-      return createTelechargementListeNomLog(
-        logsTag,
-        data.map(({ _id }) => _id.toString()),
-        date,
-        req.user?._id,
-        undefined,
-        ftOrga._id
-      );
-    })
-  );
-
-  return templateFile?.xlsx.writeBuffer();
+    columns,
+    userId: req.user?._id,
+    organisationId: ftOrga._id,
+  });
 };
 
 const exportEffectifsTraites: RouteHandler<
@@ -260,26 +249,7 @@ const exportEffectifsTraites: RouteHandler<
     : `dossiers-traites-${new Date().toISOString().split("T")[0]}.xlsx`;
 
   const columns: XlsxColumn[] = [
-    { name: "Prénom", id: "prenom" },
-    { name: "Nom", id: "nom" },
-    { name: "RQTH", id: "rqth", transform: (d) => (d ? "OUI" : "NON") },
-    { name: "Ville de résidence", id: "commune" },
-    { name: "Age", id: "date_de_naissance", transform: (d) => getAgeFromDate(d as Date) },
-    { name: "Téléphone", id: "telephone" },
-    { name: "Email", id: "email" },
-    { name: "Téléphone responsable légal 1", id: "telephone_responsable_1" },
-    { name: "Email responsable légal 1", id: "email_responsable_1" },
-    { name: "Téléphone responsable légal 2", id: "telephone_responsable_2" },
-    { name: "Email responsable légal 2", id: "email_responsable_2" },
-    { name: "Nom du CFA", id: "organisme_nom" },
-    { name: "Commune du CFA", id: "organisme_commune" },
-    { name: "Code postal du CFA", id: "organisme_code_postal" },
-    { name: "Téléphone du CFA (utilisateur Tableau de Bord)", array: "tdb_organisme_contacts", id: "telephone" },
-    { name: "Email du CFA (utilisateur Tableau de Bord)", array: "tdb_organisme_contacts", id: "email" },
-    { name: "Email du CFA (données publique)", array: "organisme_contacts", id: "email" },
-    { name: "Intitulé de la formation", id: "libelle_formation" },
-    { name: "Niveau de la formation", id: "niveau_formation" },
-    { name: "Date d'inscription", id: "date_inscription", transform: (d) => new Date(d as string) },
+    ...colonnesInscritsSansContrat,
     { name: "Date de traitement", id: "date_traitement", transform: (d) => new Date(d as string) },
     {
       name: "Situation",
@@ -299,29 +269,14 @@ const exportEffectifsTraites: RouteHandler<
     },
   ];
 
-  const templateFile = await addSheetToXlscFile(
-    "mission-locale/modele-inscrit-sans-contrat-ft.xlsx",
+  return exporterListeNominativeXlsx(res, {
+    modele: "mission-locale/modele-inscrit-sans-contrat-ft.xlsx",
+    fileName,
     worksheetsInfo,
-    columns
-  );
-  res.attachment(fileName);
-  res.contentType("xlsx");
-
-  const date = new Date();
-  await Promise.all(
-    worksheetsInfo.map(async ({ logsTag, data }) => {
-      return createTelechargementListeNomLog(
-        logsTag,
-        data.map(({ _id }) => _id.toString()),
-        date,
-        req.user?._id,
-        undefined,
-        ftOrga._id
-      );
-    })
-  );
-
-  return templateFile?.xlsx.writeBuffer();
+    columns,
+    userId: req.user?._id,
+    organisationId: ftOrga._id,
+  });
 };
 
 const getEffectifsTraitesMois: RouteHandler<FranceTravailLocals> = async (_req, { locals }) => {

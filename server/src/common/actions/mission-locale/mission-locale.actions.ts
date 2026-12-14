@@ -215,12 +215,21 @@ const buildCriteresPrioritairesMatchOr = () => ({
   ],
 });
 
-const matchTraitementEffectifPipelineMl = (
-  nom_liste: API_EFFECTIF_LISTE,
-  type: "MISSION_LOCALE" | "ORGANISME_FORMATION"
-) => {
-  // Cases identical between ML and OF
+const matchTraitementEffectifPipelineMl = (nom_liste: API_EFFECTIF_LISTE) => {
+  const WHATSAPP_CALLBACK_INJOIGNABLE = { whatsapp_callback_requested: true, injoignable: true };
+
   switch (nom_liste) {
+    case API_EFFECTIF_LISTE.A_TRAITER:
+      return [{ $match: { $or: [{ a_traiter: true }, WHATSAPP_CALLBACK_INJOIGNABLE] } }];
+    case API_EFFECTIF_LISTE.A_TRAITER_PRIORITAIRE:
+    case API_EFFECTIF_LISTE.PRIORITAIRE:
+      return [
+        {
+          $match: {
+            $and: [{ $or: [{ a_traiter: true }, WHATSAPP_CALLBACK_INJOIGNABLE] }, buildPrioritaireMatchOr()],
+          },
+        },
+      ];
     case API_EFFECTIF_LISTE.INJOIGNABLE:
       return [{ $match: { a_traiter: false, injoignable: true } }];
     case API_EFFECTIF_LISTE.TRAITE:
@@ -261,42 +270,6 @@ const matchTraitementEffectifPipelineMl = (
       ];
     case API_EFFECTIF_LISTE.COLLAB_TRAITE:
       return [{ $match: { a_traiter: false, injoignable: false, "organisme_data.acc_conjoint": true } }];
-  }
-
-  const WHATSAPP_CALLBACK_INJOIGNABLE = { whatsapp_callback_requested: true, injoignable: true };
-
-  if (type === "MISSION_LOCALE") {
-    switch (nom_liste) {
-      case API_EFFECTIF_LISTE.A_TRAITER:
-        return [{ $match: { $or: [{ a_traiter: true }, WHATSAPP_CALLBACK_INJOIGNABLE] } }];
-      case API_EFFECTIF_LISTE.A_TRAITER_PRIORITAIRE:
-      case API_EFFECTIF_LISTE.PRIORITAIRE:
-        return [
-          {
-            $match: {
-              $and: [{ $or: [{ a_traiter: true }, WHATSAPP_CALLBACK_INJOIGNABLE] }, buildPrioritaireMatchOr()],
-            },
-          },
-        ];
-    }
-  } else {
-    switch (nom_liste) {
-      case API_EFFECTIF_LISTE.A_TRAITER:
-        return [{ $match: { a_traiter: true, nouveau_contrat: false } }];
-      case API_EFFECTIF_LISTE.A_TRAITER_PRIORITAIRE:
-      case API_EFFECTIF_LISTE.PRIORITAIRE:
-        return [
-          {
-            $match: {
-              $and: [
-                { a_traiter: true },
-                { nouveau_contrat: false },
-                { $or: [{ a_contacter: true }, { a_risque: true }] },
-              ],
-            },
-          },
-        ];
-    }
   }
 };
 
@@ -362,49 +335,17 @@ const matchDernierStatutPipelineMl = (): Document => {
  * @param missionLocaleId Id de la mission locale
  * @returns Objet match
  */
-const generateOrganisationMatchStage = async (
-  organisation: IOrganisationMissionLocale | IOrganisationOrganismeFormation
-) => {
-  const matchStage = [
-    {
-      $match: buildVisibilityWindowMatch(),
+const generateOrganisationMatchStage = (organisation: IOrganisationMissionLocale) => [
+  {
+    $match: {
+      mission_locale_id: organisation._id,
     },
-    ...matchFromJointOrganisme(organisation.type),
-  ];
-  switch (organisation.type) {
-    case "MISSION_LOCALE":
-      return [
-        {
-          $match: {
-            mission_locale_id: (organisation as IOrganisationMissionLocale)._id,
-          },
-        },
-        ...matchStage,
-      ];
-    case "ORGANISME_FORMATION": {
-      const organismeId = new ObjectId((organisation as IOrganisationOrganismeFormation).organisme_id as string);
-      const stages: Record<string, unknown>[] = [
-        {
-          $match: {
-            "effectif_snapshot.organisme_id": organismeId,
-          },
-        },
-      ];
-
-      // Exclure les effectifs DECA pour les CFA non-pilotes
-      const organisme = await organismesDb().findOne({ _id: organismeId }, { projection: { is_allowed_deca: 1 } });
-      if (!organisme?.is_allowed_deca) {
-        stages.push({
-          $match: { "effectif_snapshot.is_deca_compatible": { $exists: false } },
-        });
-      }
-
-      return [...stages, ...matchStage];
-    }
-    default:
-      throw new Error(`Unknown organisation type: ${organisation}`);
-  }
-};
+  },
+  {
+    $match: buildVisibilityWindowMatch(),
+  },
+  ...matchFromJointOrganisme(),
+];
 
 const addFieldFromActivationDate = () => {
   const IN_ACTIVATION_RANGE_CONDITION = {
@@ -445,7 +386,7 @@ const addFieldFromActivationDate = () => {
   ];
 };
 
-export const matchFromJointOrganisme = (visibility: "MISSION_LOCALE" | "ORGANISME_FORMATION") => {
+export const matchFromJointOrganisme = () => {
   const MISSION_LOCALE_CONDITION = {
     $or: [
       // Organisme pas activé ML ET pas collab → visible (comportement existant)
@@ -470,32 +411,10 @@ export const matchFromJointOrganisme = (visibility: "MISSION_LOCALE" | "ORGANISM
     ],
   };
 
-  const ORGANISME_CONDITION = {
-    $or: [
-      {
-        $eq: [{ $ifNull: ["$situation", null] }, null],
-      },
-      {
-        $eq: ["$organisme_data.acc_conjoint", true],
-      },
-    ],
-  };
-
-  const condition = () => {
-    switch (visibility) {
-      case "MISSION_LOCALE":
-        return { $cond: [MISSION_LOCALE_CONDITION, true, false] };
-      case "ORGANISME_FORMATION":
-        return { $cond: [ORGANISME_CONDITION, true, false] };
-    }
-  };
-
   return [
     {
       $addFields: {
-        in_joint_organisme_range: {
-          ...condition(),
-        },
+        in_joint_organisme_range: { $cond: [MISSION_LOCALE_CONDITION, true, false] },
       },
     },
     {
@@ -506,41 +425,14 @@ export const matchFromJointOrganisme = (visibility: "MISSION_LOCALE" | "ORGANISM
   ];
 };
 
-const addFieldTraitementStatus = (visibility: "MISSION_LOCALE" | "ORGANISME_FORMATION") => {
-  const commonFields = {
+const addFieldTraitementStatus = () => [
+  {
     $addFields: {
       nouveau_contrat: { $cond: [drapeauNouveauContratExpr(), true, false] },
     },
-  };
-  let fields: Record<string, object>[] = [];
-  switch (visibility) {
-    case "MISSION_LOCALE":
-      fields = addMissionLocaleFieldTraitementStatus();
-      break;
-    case "ORGANISME_FORMATION":
-      fields = addOrganismeFieldTraitementStatus();
-      break;
-  }
-
-  return [commonFields, ...fields];
-};
-
-const addOrganismeFieldTraitementStatus = () => {
-  const A_TRAITER_CONDITION = { $eq: [{ $ifNull: ["$organisme_data", null] }, null] };
-
-  return [
-    {
-      $addFields: {
-        a_traiter: {
-          $cond: [A_TRAITER_CONDITION, true, false],
-        },
-        a_risque: false,
-        injoignable: false,
-        a_contacter: false,
-      },
-    },
-  ];
-};
+  },
+  ...addMissionLocaleFieldTraitementStatus(),
+];
 
 const addMissionLocaleFieldTraitementStatus = () => {
   const A_TRAITER_CONDITION = { $eq: [{ $ifNull: ["$situation", null] }, null] };
@@ -670,8 +562,8 @@ const addMissionLocaleFieldTraitementStatus = () => {
   ];
 };
 
-const getEffectifProjectionStage = (visibility: "MISSION_LOCALE" | "ORGANISME_FORMATION") => {
-  const baseProjection = {
+const getEffectifProjectionStage = () => {
+  const projection = {
     id: "$effectif_snapshot._id",
     nom: { $ifNull: ["$identifiant_normalise.nom", "$effectif_snapshot.apprenant.nom"] },
     prenom: { $ifNull: ["$identifiant_normalise.prenom", "$effectif_snapshot.apprenant.prenom"] },
@@ -742,33 +634,25 @@ const getEffectifProjectionStage = (visibility: "MISSION_LOCALE" | "ORGANISME_FO
         false,
       ],
     },
+    injoignable: "$injoignable",
+    prioritaire: "$a_risque",
+    a_contacter: "$a_contacter",
+    whatsapp_callback_requested: "$whatsapp_callback_requested",
+    whatsapp_no_help_responded: "$whatsapp_no_help_responded",
+    whatsapp_contact: "$whatsapp_contact",
+    souhaite_rdv: "$souhaite_rdv",
+    souhaite_rdv_at: "$souhaite_rdv_at",
+    mineur: "$a_risque_mineur",
+    acc_conjoint: "$a_risque_accompagnement_conjoint",
+    situation_dossier: "$situation_dossier",
+    date_reception: "$date_reception",
+    date_traitement: "$date_traitement",
+    date_dernier_passage_a_recontacter: "$date_dernier_passage_a_recontacter",
+    date_derniere_action_ml: "$date_derniere_action_ml",
   };
 
-  const specificFields =
-    visibility === "MISSION_LOCALE"
-      ? {
-          injoignable: "$injoignable",
-          prioritaire: "$a_risque",
-          a_contacter: "$a_contacter",
-          whatsapp_callback_requested: "$whatsapp_callback_requested",
-          whatsapp_no_help_responded: "$whatsapp_no_help_responded",
-          whatsapp_contact: "$whatsapp_contact",
-          souhaite_rdv: "$souhaite_rdv",
-          souhaite_rdv_at: "$souhaite_rdv_at",
-          mineur: "$a_risque_mineur",
-          acc_conjoint: "$a_risque_accompagnement_conjoint",
-          situation_dossier: "$situation_dossier",
-          date_reception: "$date_reception",
-          date_traitement: "$date_traitement",
-          date_dernier_passage_a_recontacter: "$date_dernier_passage_a_recontacter",
-          date_derniere_action_ml: "$date_derniere_action_ml",
-        }
-      : {
-          unread_by_current_user: "$unread_by_current_user",
-        };
-
   // Le retour sur le formulaire est un signal produit interne : jamais exposé, ni au CFA ni à la ML.
-  return [{ $project: { ...baseProjection, ...specificFields } }, { $unset: "organisme_data.form_feedback" }];
+  return [{ $project: projection }, { $unset: "organisme_data.form_feedback" }];
 };
 
 /**
@@ -1216,16 +1100,14 @@ export async function listContactsMlOrganisme(missionLocaleID: number) {
   return contacts;
 }
 
-export const missionLocaleBaseAggregation = async (
-  organisation: IOrganisationMissionLocale | IOrganisationOrganismeFormation
-) => {
+export const missionLocaleBaseAggregation = async (organisation: IOrganisationMissionLocale) => {
   return [
-    ...(await generateOrganisationMatchStage(organisation)),
+    ...generateOrganisationMatchStage(organisation),
     ...buildEffMissionLocaleFilter(),
     ...filterByDernierStatutPipelineMl(),
     ...addFieldFromActivationDate(),
     ...filterByActivationDatePipelineMl(),
-    ...addFieldTraitementStatus(organisation.type),
+    ...addFieldTraitementStatus(),
     ...addDateReferenceField(),
     ...addDateReceptionField(),
   ];
@@ -1239,7 +1121,7 @@ export const missionLocaleBaseAggregation = async (
 export const missionLocaleVisibilityAggregationByOrganisme = (organismeId: ObjectId) => [
   { $match: { "effectif_snapshot.organisme_id": organismeId } },
   { $match: buildVisibilityWindowMatch() },
-  ...matchFromJointOrganisme("MISSION_LOCALE"),
+  ...matchFromJointOrganisme(),
   ...buildEffMissionLocaleFilter(),
   ...filterByDernierStatutPipelineMl(),
   ...addFieldFromActivationDate(),
@@ -1247,7 +1129,7 @@ export const missionLocaleVisibilityAggregationByOrganisme = (organismeId: Objec
 ];
 
 const getEffectifsIdSortedByMonthAndRuptureDateByMissionLocaleId = async (
-  organisation: IOrganisationMissionLocale | IOrganisationOrganismeFormation,
+  organisation: IOrganisationMissionLocale,
   effectifId: ObjectId,
   nom_liste: API_EFFECTIF_LISTE,
   codesPostaux?: string[],
@@ -1255,7 +1137,7 @@ const getEffectifsIdSortedByMonthAndRuptureDateByMissionLocaleId = async (
 ) => {
   const aggregation = [
     ...(await missionLocaleBaseAggregation(organisation)),
-    ...matchTraitementEffectifPipelineMl(nom_liste, organisation.type),
+    ...matchTraitementEffectifPipelineMl(nom_liste),
     // Filtre villes : restreint le précédent/suivant au sous-ensemble filtré côté liste.
     ...(codesPostaux && codesPostaux.length > 0
       ? [{ $match: { "effectif_snapshot.apprenant.adresse.code_postal": { $in: codesPostaux } } }]
@@ -1295,9 +1177,8 @@ const getEffectifsIdSortedByMonthAndRuptureDateByMissionLocaleId = async (
 };
 
 export const getEffectifsParMoisByMissionLocaleId = async (
-  organisation: IOrganisationMissionLocale | IOrganisationOrganismeFormation,
+  organisation: IOrganisationMissionLocale,
   effectifsParMoisFiltersMissionLocale: IEffectifsParMoisFiltersMissionLocaleSchema,
-  userId?: ObjectId,
   /** Chaque mois réel sur toutes les années, sans bucket +180j : navigation par année. */
   tousLesMois = false,
   /** Regrouper et trier sur la réception du dossier plutôt que sur sa date de rupture. */
@@ -1328,7 +1209,7 @@ export const getEffectifsParMoisByMissionLocaleId = async (
       },
     ];
   };
-  const getMissionLocaleGroupPushCondition = () => {
+  const getGroupPushCondition = () => {
     switch (type) {
       case API_EFFECTIF_LISTE.TRAITE:
         return {
@@ -1363,42 +1244,12 @@ export const getEffectifsParMoisByMissionLocaleId = async (
     }
   };
 
-  const getOrganismeGroupPushCondition = () => {
-    switch (type) {
-      case API_EFFECTIF_LISTE.TRAITE:
-        return {
-          $and: [{ $eq: ["$$ROOT.a_traiter", false] }, { $eq: ["$$ROOT.injoignable", false] }],
-        };
-      case API_EFFECTIF_LISTE.INJOIGNABLE:
-        return {
-          $and: [{ $eq: ["$$ROOT.a_traiter", false] }, { $eq: ["$$ROOT.injoignable", true] }],
-        };
-      case API_EFFECTIF_LISTE.PRIORITAIRE:
-      case API_EFFECTIF_LISTE.A_TRAITER:
-        return {
-          $and: [
-            { $eq: ["$$ROOT.a_traiter", true] },
-            { $eq: ["$$ROOT.in_activation_range", true] },
-            { $eq: ["$$ROOT.nouveau_contrat", false] },
-          ],
-        };
-    }
-  };
-  const getGroupPushCondition = () => {
-    switch (organisation.type) {
-      case "MISSION_LOCALE":
-        return getMissionLocaleGroupPushCondition();
-      case "ORGANISME_FORMATION":
-        return getOrganismeGroupPushCondition();
-    }
-  };
-
   const organismeMissionLocaleAggregation: Document[] = [
-    ...(await generateOrganisationMatchStage(organisation)),
+    ...generateOrganisationMatchStage(organisation),
     ...buildEffMissionLocaleFilter(),
     ...filterByDernierStatutPipelineMl(),
     ...addFieldFromActivationDate(),
-    ...addFieldTraitementStatus(organisation.type),
+    ...addFieldTraitementStatus(),
     ...addDateReferenceField(),
     ...addDateReceptionField(),
   ];
@@ -1458,20 +1309,6 @@ export const getEffectifsParMoisByMissionLocaleId = async (
                 whatsapp_callback_requested: { $ifNull: ["$$ROOT.whatsapp_callback_requested", false] },
                 whatsapp_no_help_responded: { $ifNull: ["$$ROOT.whatsapp_no_help_responded", false] },
                 souhaite_rdv: { $ifNull: ["$$ROOT.souhaite_rdv", false] },
-                unread_by_current_user: {
-                  $cond: [
-                    {
-                      $and: [
-                        { $eq: ["$$ROOT.organisme_data.acc_conjoint_by", userId] },
-                        { $eq: ["$$ROOT.organisme_data.has_unread_notification", true] },
-                        { $eq: ["$$ROOT.a_traiter", false] },
-                        { $eq: ["$$ROOT.injoignable", false] },
-                      ],
-                    },
-                    true,
-                    false,
-                  ],
-                },
               },
               null,
             ],
@@ -1544,7 +1381,7 @@ export const getEffectifsParMoisByMissionLocaleId = async (
 };
 
 export const getEffectifFromMissionLocaleId = async (
-  organisation: IOrganisationMissionLocale | IOrganisationOrganismeFormation,
+  organisation: IOrganisationMissionLocale,
   effectifId: string,
   nom_liste: API_EFFECTIF_LISTE,
   userId?: ObjectId,
@@ -1552,15 +1389,15 @@ export const getEffectifFromMissionLocaleId = async (
   tri?: MlTri | null
 ) => {
   const aggregation = [
-    ...(await generateOrganisationMatchStage(organisation)),
+    ...generateOrganisationMatchStage(organisation),
     {
       $match: {
         "effectif_snapshot._id": new ObjectId(effectifId),
         soft_deleted: { $ne: true },
       },
     },
-    ...(organisation.type === "MISSION_LOCALE" ? buildEffMissionLocaleFilter() : []),
-    ...addFieldTraitementStatus(organisation.type),
+    ...buildEffMissionLocaleFilter(),
+    ...addFieldTraitementStatus(),
     ...addDateReceptionField(),
     ...addSituationDossierField(),
     ...createDernierStatutFieldPipelineML(),
@@ -1631,29 +1468,7 @@ export const getEffectifFromMissionLocaleId = async (
         preserveNullAndEmptyArrays: true,
       },
     },
-    ...(userId
-      ? [
-          {
-            $addFields: {
-              unread_by_current_user: {
-                $cond: [
-                  {
-                    $and: [
-                      { $eq: ["$organisme_data.acc_conjoint_by", userId] },
-                      { $eq: ["$organisme_data.has_unread_notification", true] },
-                      { $eq: ["$a_traiter", false] },
-                      { $eq: ["$injoignable", false] },
-                    ],
-                  },
-                  true,
-                  false,
-                ],
-              },
-            },
-          },
-        ]
-      : []),
-    ...getEffectifProjectionStage(organisation.type),
+    ...getEffectifProjectionStage(),
   ];
 
   const effectif = await missionLocaleEffectifsDb().aggregate(aggregation).next();
@@ -1673,7 +1488,7 @@ export const getEffectifFromMissionLocaleId = async (
 };
 
 export const getEffectifsListByMissionLocaleId = async (
-  organisation: IOrganisationMissionLocale | IOrganisationOrganismeFormation,
+  organisation: IOrganisationMissionLocale,
   effectifsParMoisFiltersMissionLocale: IEffectifsParMoisFiltersMissionLocaleSchema
 ) => {
   const { type, month } = effectifsParMoisFiltersMissionLocale;
@@ -1697,7 +1512,7 @@ export const getEffectifsListByMissionLocaleId = async (
 
   const effectifsMissionLocaleAggregation = [
     ...(await missionLocaleBaseAggregation(organisation)),
-    ...matchTraitementEffectifPipelineMl(type, organisation.type),
+    ...matchTraitementEffectifPipelineMl(type),
     ...addSituationDossierField(),
     ...lookUpOrganisme(true),
     ...computeMonthParams(),
@@ -1834,8 +1649,34 @@ export const getPostalCodesByMissionLocaleId = async (
   }));
 };
 
+const projectionListeMlIdentite = {
+  _id: 0,
+  id: "$effectif_snapshot._id",
+  nom: { $ifNull: ["$identifiant_normalise.nom", "$effectif_snapshot.apprenant.nom"] },
+  prenom: { $ifNull: ["$identifiant_normalise.prenom", "$effectif_snapshot.apprenant.prenom"] },
+  libelle_formation: "$effectif_snapshot.formation.libelle_long",
+  commune: "$effectif_snapshot.apprenant.adresse.commune",
+  code_postal: "$effectif_snapshot.apprenant.adresse.code_postal",
+  organisme_nom: "$organisme.nom",
+  organisme_raison_sociale: "$organisme.raison_sociale",
+  organisme_enseigne: "$organisme.enseigne",
+  prioritaire: "$a_risque",
+  date_rupture: "$date_rupture",
+  a_traiter: "$a_traiter",
+  injoignable: "$injoignable",
+};
+
+const projectionListeMlSignaux = {
+  mineur: "$a_risque_mineur",
+  acc_conjoint: "$a_risque_accompagnement_conjoint",
+  rqth: "$effectif_snapshot.apprenant.rqth",
+  whatsapp_callback_requested: { $ifNull: ["$whatsapp_callback_requested", false] },
+  whatsapp_no_help_responded: { $ifNull: ["$whatsapp_no_help_responded", false] },
+  souhaite_rdv: { $ifNull: ["$souhaite_rdv", false] },
+};
+
 export const getEffectifARisqueByMissionLocaleId = async (
-  organisation: IOrganisationMissionLocale | IOrganisationOrganismeFormation,
+  organisation: IOrganisationMissionLocale,
   nom_liste: API_EFFECTIF_LISTE.INJOIGNABLE_PRIORITAIRE | API_EFFECTIF_LISTE.PRIORITAIRE
 ) => {
   const pipeline = [
@@ -1852,34 +1693,16 @@ export const getEffectifARisqueByMissionLocaleId = async (
           { $limit: 1 },
         ],
         prioritaire: [
-          ...matchTraitementEffectifPipelineMl(nom_liste, organisation.type),
+          ...matchTraitementEffectifPipelineMl(nom_liste),
           {
             $sort: getSortedRulesByListeType(API_EFFECTIF_LISTE.PRIORITAIRE),
           },
           ...lookUpOrganisme(),
           {
             $project: {
-              _id: 0,
-              id: "$effectif_snapshot._id",
-              nom: { $ifNull: ["$identifiant_normalise.nom", "$effectif_snapshot.apprenant.nom"] },
-              prenom: { $ifNull: ["$identifiant_normalise.prenom", "$effectif_snapshot.apprenant.prenom"] },
-              libelle_formation: "$effectif_snapshot.formation.libelle_long",
-              commune: "$effectif_snapshot.apprenant.adresse.commune",
-              code_postal: "$effectif_snapshot.apprenant.adresse.code_postal",
-              organisme_nom: "$organisme.nom",
-              organisme_raison_sociale: "$organisme.raison_sociale",
-              organisme_enseigne: "$organisme.enseigne",
-              prioritaire: "$a_risque",
-              date_rupture: "$date_rupture",
-              a_traiter: "$a_traiter",
-              injoignable: "$injoignable",
+              ...projectionListeMlIdentite,
               a_contacter: "$a_contacter",
-              mineur: "$a_risque_mineur",
-              acc_conjoint: "$a_risque_accompagnement_conjoint",
-              rqth: "$effectif_snapshot.apprenant.rqth",
-              whatsapp_callback_requested: { $ifNull: ["$whatsapp_callback_requested", false] },
-              whatsapp_no_help_responded: { $ifNull: ["$whatsapp_no_help_responded", false] },
-              souhaite_rdv: { $ifNull: ["$souhaite_rdv", false] },
+              ...projectionListeMlSignaux,
               date_reception: "$date_reception",
               date_traitement: "$date_traitement",
               date_dernier_passage_a_recontacter: "$date_dernier_passage_a_recontacter",
@@ -1925,32 +1748,14 @@ export const getEffectifsFusionnesByMissionLocaleId = async (
     {
       $facet: {
         liste: [
-          ...matchTraitementEffectifPipelineMl(nomListe, organisation.type),
+          ...matchTraitementEffectifPipelineMl(nomListe),
           ...getTriStages(nomListe, tri),
           ...lookUpOrganisme(),
           {
             $project: {
-              _id: 0,
-              id: "$effectif_snapshot._id",
-              nom: { $ifNull: ["$identifiant_normalise.nom", "$effectif_snapshot.apprenant.nom"] },
-              prenom: { $ifNull: ["$identifiant_normalise.prenom", "$effectif_snapshot.apprenant.prenom"] },
-              libelle_formation: "$effectif_snapshot.formation.libelle_long",
-              commune: "$effectif_snapshot.apprenant.adresse.commune",
-              code_postal: "$effectif_snapshot.apprenant.adresse.code_postal",
-              organisme_nom: "$organisme.nom",
-              organisme_raison_sociale: "$organisme.raison_sociale",
-              organisme_enseigne: "$organisme.enseigne",
-              prioritaire: "$a_risque",
-              date_rupture: "$date_rupture",
-              a_traiter: "$a_traiter",
-              injoignable: "$injoignable",
+              ...projectionListeMlIdentite,
               nouveau_contrat: "$nouveau_contrat",
-              mineur: "$a_risque_mineur",
-              acc_conjoint: "$a_risque_accompagnement_conjoint",
-              rqth: "$effectif_snapshot.apprenant.rqth",
-              whatsapp_callback_requested: { $ifNull: ["$whatsapp_callback_requested", false] },
-              whatsapp_no_help_responded: { $ifNull: ["$whatsapp_no_help_responded", false] },
-              souhaite_rdv: { $ifNull: ["$souhaite_rdv", false] },
+              ...projectionListeMlSignaux,
               situation: "$situation",
               situation_dossier: 1,
               relance_urgente: 1,
@@ -2027,32 +1832,23 @@ export const getCompteursOngletsMissionLocale = async (organisation: IOrganisati
   };
 };
 
-export async function getAllEffectifsParMois(
-  organisation: IOrganisationMissionLocale | IOrganisationOrganismeFormation,
-  userId?: ObjectId
-) {
+export async function getAllEffectifsParMois(organisation: IOrganisationMissionLocale) {
   const fetchByType = (type: API_EFFECTIF_LISTE, tousLesMois = false, parDateReception = false) =>
     getEffectifsParMoisByMissionLocaleId(
       organisation,
       { type } as IEffectifsParMoisFiltersMissionLocaleSchema,
-      userId,
       tousLesMois,
       parDateReception
     );
 
-  // La liste ML des dossiers traités se navigue par année : elle a besoin de tous les mois.
-  const estMissionLocale = organisation.type === "MISSION_LOCALE";
-
   const [a_traiter, traite, prioritaire, injoignable_prioritaire, injoignable, a_traiter_ou_recontacter] =
     await Promise.all([
       fetchByType(API_EFFECTIF_LISTE.A_TRAITER),
-      fetchByType(API_EFFECTIF_LISTE.TRAITE, estMissionLocale, estMissionLocale),
+      fetchByType(API_EFFECTIF_LISTE.TRAITE, true, true),
       getEffectifARisqueByMissionLocaleId(organisation, API_EFFECTIF_LISTE.PRIORITAIRE),
       getEffectifARisqueByMissionLocaleId(organisation, API_EFFECTIF_LISTE.INJOIGNABLE_PRIORITAIRE),
       fetchByType(API_EFFECTIF_LISTE.INJOIGNABLE),
-      // Sous-onglet unique de la liste ruptures : à traiter et à recontacter dans les mêmes mois.
-      // Propre à l'espace ML : côté organisme, un dossier n'est jamais « à recontacter ».
-      estMissionLocale ? fetchByType(API_EFFECTIF_LISTE.A_TRAITER_OU_RECONTACTER, true, true) : [],
+      fetchByType(API_EFFECTIF_LISTE.A_TRAITER_OU_RECONTACTER, true, true),
     ]);
 
   return { a_traiter, traite, prioritaire, injoignable_prioritaire, injoignable, a_traiter_ou_recontacter };
@@ -3268,20 +3064,18 @@ export async function migrateMlRecordEffectifId(
   return { keeperId: mlRecordId };
 }
 
+export function calculerIdentifiantNormalise(effectif: IEffectif | IEffectifDECA): IPersonV2["identifiant"] | null {
+  const { nom, prenom, date_de_naissance } = effectif.apprenant;
+  return nom && prenom && date_de_naissance ? normalisePersonIdentifiant({ nom, prenom, date_de_naissance }) : null;
+}
+
 export const createMissionLocaleSnapshot = async (
   effectif: IEffectif | IEffectifDECA
 ): Promise<IMissionLocaleSnapshotResult | null> => {
   const currentStatus = getCurrentStatutFromParcours(effectif._computed?.statut?.parcours);
 
   // Calcul de l'identifiant normalisé pour la détection de doublons
-  const normalizedIdentifiant =
-    effectif.apprenant.nom && effectif.apprenant.prenom && effectif.apprenant.date_de_naissance
-      ? normalisePersonIdentifiant({
-          nom: effectif.apprenant.nom,
-          prenom: effectif.apprenant.prenom,
-          date_de_naissance: effectif.apprenant.date_de_naissance,
-        })
-      : null;
+  const normalizedIdentifiant = calculerIdentifiantNormalise(effectif);
 
   const ageFilter = effectif?.apprenant?.date_de_naissance
     ? effectif.apprenant.date_de_naissance >= getBornesNaissanceMissionLocale().nesApres
@@ -3454,7 +3248,7 @@ export const createMissionLocaleSnapshot = async (
   return { upserted: !!upsertedId };
 };
 
-function scoreEffectifInBackground(missionLocaleEffectifId: ObjectId, effectif: IEffectif | IEffectifDECA) {
+export function scoreEffectifInBackground(missionLocaleEffectifId: ObjectId, effectif: IEffectif | IEffectifDECA) {
   const scoreInput = extractScoreInput(effectif);
   if (!scoreInput) return;
 
@@ -3481,85 +3275,6 @@ function scoreEffectifInBackground(missionLocaleEffectifId: ObjectId, effectif: 
       reportClassifierFailure("score-effectif", err, { effectif_id: effectif._id?.toString() });
     });
 }
-
-export const getMissionLocaleStat = async (
-  organisation: IOrganisationMissionLocale | IOrganisationOrganismeFormation,
-  mineur?: boolean,
-  rqth?: boolean
-) => {
-  const mineurCondition = {
-    $gte: [
-      "$effectif_snapshot.apprenant.date_de_naissance",
-      new Date(new Date().setFullYear(new Date().getFullYear() - 18)),
-    ],
-  };
-  const rqthCondition = { $eq: ["$effectif_snapshot.apprenant.rqth", true] };
-
-  const withCondition = (cond?: Document) => {
-    if (!mineur && !rqth) {
-      return { $sum: cond ? { $cond: [cond, 1, 0] } : 1 };
-    }
-
-    const c = {
-      $sum: {
-        $cond: [
-          { $and: [...(cond ? [cond] : []), ...(mineur ? [mineurCondition] : []), ...(rqth ? [rqthCondition] : [])] },
-          1,
-          0,
-        ],
-      },
-    };
-    return c;
-  };
-
-  const effectifsMissionLocaleAggregation = [
-    ...(await missionLocaleBaseAggregation(organisation)),
-    {
-      $group: {
-        _id: null,
-        total: withCondition(),
-        a_traiter: withCondition({ $eq: ["$a_traiter", true] }),
-        traite: withCondition({ $eq: ["$a_traiter", false] }),
-        rdv_pris: withCondition({ $eq: ["$situation", SITUATION_ENUM.RDV_PRIS] }),
-        nouveau_projet: withCondition({
-          $or: [
-            { $eq: ["$situation", SITUATION_ENUM.NOUVEAU_PROJET] },
-            { $eq: ["$situation", SITUATION_ENUM.NOUVEAU_CONTRAT] },
-          ],
-        }),
-        deja_accompagne: withCondition({ $eq: ["$situation", SITUATION_ENUM.DEJA_ACCOMPAGNE] }),
-        contacte_sans_retour: withCondition({ $eq: ["$situation", SITUATION_ENUM.CONTACTE_SANS_RETOUR] }),
-        injoignables: withCondition({ $eq: ["$situation", SITUATION_ENUM.INJOIGNABLE_APRES_RELANCES] }),
-        coordonnees_incorrectes: withCondition({ $eq: ["$situation", SITUATION_ENUM.COORDONNEES_INCORRECT] }),
-        autre: withCondition({ $eq: ["$situation", SITUATION_ENUM.AUTRE] }),
-        cherche_contrat: withCondition({ $eq: ["$situation", SITUATION_ENUM.CHERCHE_CONTRAT] }),
-        reorientation: withCondition({ $eq: ["$situation", SITUATION_ENUM.REORIENTATION] }),
-        ne_veut_pas_accompagnement: withCondition({ $eq: ["$situation", SITUATION_ENUM.NE_VEUT_PAS_ACCOMPAGNEMENT] }),
-        deja_connu: withCondition({ $eq: ["$deja_connu", true] }),
-      },
-    },
-  ];
-
-  const data = (await missionLocaleEffectifsDb()
-    .aggregate(effectifsMissionLocaleAggregation)
-    .next()) as IMissionLocaleStats["stats"];
-  if (!data) {
-    return {
-      total: 0,
-      a_traiter: 0,
-      traite: 0,
-      rdv_pris: 0,
-      nouveau_projet: 0,
-      deja_accompagne: 0,
-      contacte_sans_retour: 0,
-      injoignables: 0,
-      coordonnees_incorrectes: 0,
-      autre: 0,
-      deja_connu: 0,
-    };
-  }
-  return data;
-};
 
 const MERGEABLE_FIELDS = [
   "situation",

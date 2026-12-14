@@ -4,7 +4,6 @@
 !/server/static
 !/server/package.json
 !/server/tsconfig.json
-!/server/tsoa.json
 !/server/tsup.config.ts
 !/server/sentry-deploy-server.sh
 !/server/sentry-release-server.sh
@@ -16,14 +15,12 @@
 !/ui
 /ui/.env
 /ui/.next
-/ui/.eslintrc.js
 
 !/package.json
 !/.yarn/cache
 !/.yarn/patches
 !/.yarn/plugins
 !/.yarn/releases
-!/.yarn/versions
 !/yarn.lock
 !/.yarnrc.yml
 

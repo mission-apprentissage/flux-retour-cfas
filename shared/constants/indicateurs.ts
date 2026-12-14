@@ -9,7 +9,7 @@ export const typesEffectifNominatif = [
 
 export type TypeEffectifNominatif = (typeof typesEffectifNominatif)[number];
 
-export const ORGANISME_INDICATEURS_TYPE = {
+const ORGANISME_INDICATEURS_TYPE = {
   SANS_EFFECTIFS: "sans_effectifs",
   NATURE_INCONNUE: "nature_inconnue",
   SIRET_FERME: "siret_ferme",
@@ -22,8 +22,6 @@ export const typesOrganismesIndicateurs = [
   ORGANISME_INDICATEURS_TYPE.SIRET_FERME as "siret_ferme",
   ORGANISME_INDICATEURS_TYPE.UAI_NON_DETERMINE as "uai_non_determine",
 ] as const;
-
-export type TypeOrganismesIndicateurs = (typeof typesOrganismesIndicateurs)[number];
 
 export const typesAffelnet = ["affelnet_concretise", "affelnet", "affelnet_non_concretise"];
 

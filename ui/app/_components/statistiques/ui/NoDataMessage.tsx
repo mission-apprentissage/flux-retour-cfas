@@ -1,7 +1,6 @@
 import styles from "./NoDataMessage.module.css";
 
-export const NO_DATA_ML_MESSAGE =
-  "Cette Mission Locale n'est pas encore utilisatrice du Tableau de bord de l'apprentissage";
+const NO_DATA_ML_MESSAGE = "Cette Mission Locale n'est pas encore utilisatrice du Tableau de bord de l'apprentissage";
 
 interface NoDataMessageProps {
   message?: string;

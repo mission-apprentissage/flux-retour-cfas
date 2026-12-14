@@ -46,10 +46,3 @@ export interface UserOrganisme {
     region?: string;
   };
 }
-
-export interface Pagination {
-  total: number;
-  page: number;
-  limit: number;
-  lastPage: number;
-}

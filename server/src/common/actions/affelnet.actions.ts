@@ -2,9 +2,9 @@ import { ObjectId } from "bson";
 import { WithoutId } from "mongodb";
 import { IEffectif } from "shared/models";
 import { IEffectifDECA } from "shared/models/data/effectifsDECA.model";
+import { escapeRegex } from "shared/utils";
 
 import { voeuxAffelnetDb } from "../model/collections";
-import { escapeRegExp } from "../utils/regexUtils";
 
 const computeFilter = (academie_list: Array<string> | null) => {
   return {
@@ -286,8 +286,8 @@ export const updateVoeuxAffelnetEffectifDeca = async (effectif_id: ObjectId, eff
     {
       organisme_formateur_id,
       annee_scolaire_rentree: annee_scolaire.substring(0, 4),
-      "raw.prenom_1": { $regex: `^${escapeRegExp(apprenant.prenom)}$`, $options: "i" },
-      "raw.nom": { $regex: `^${escapeRegExp(apprenant.nom)}$`, $options: "i" },
+      "raw.prenom_1": { $regex: `^${escapeRegex(apprenant.prenom)}$`, $options: "i" },
+      "raw.nom": { $regex: `^${escapeRegex(apprenant.nom)}$`, $options: "i" },
     },
     { $set: { effectif_deca_id: effectif_id } }
   );

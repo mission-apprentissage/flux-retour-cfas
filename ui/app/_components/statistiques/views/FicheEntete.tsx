@@ -12,7 +12,7 @@ import styles from "./FicheDetailView.module.css";
 
 export const IMPOSTURE_TERRITOIRE_URL = "/api/v1/organisation/indicateurs-ml/impersonate";
 
-export interface FicheImposture {
+interface FicheImposture {
   /** Imposture admin par défaut ; IMPOSTURE_TERRITOIRE_URL pour l'imposture en lecture seule des acteurs de territoire. */
   url?: string;
   corps: Record<string, unknown>;

@@ -14,7 +14,7 @@ interface CfaSourceInput {
 const VERIFIER_LABEL = "Vérifier l'état de connexion de mes données";
 const AJOUTER_LABEL = "Ajouter ma propre source de données";
 
-export function getCfaSourceState(organisme: CfaSourceInput | undefined): CfaSourceState {
+function getCfaSourceState(organisme: CfaSourceInput | undefined): CfaSourceState {
   if (organisme?.mode_de_transmission === "API" || (organisme?.erps?.length ?? 0) > 0) {
     return "erp";
   }

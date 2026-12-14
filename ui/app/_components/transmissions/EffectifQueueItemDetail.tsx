@@ -2,7 +2,7 @@
 
 import { fr } from "@codegouvfr/react-dsfr";
 import type { ReactNode } from "react";
-import { SOURCE_APPRENANT, TD_MANUEL_ELEMENT_LINK } from "shared";
+import { SOURCE_APPRENANT, SUPPORT_PAGE_ACCUEIL } from "shared";
 import { dossierApprenantSchemaV3Base } from "shared/models/parts/dossierApprenantSchemaV3";
 import { z } from "zod";
 
@@ -140,7 +140,7 @@ export function EffectifQueueItemDetail({ effectifQueueItem }: { effectifQueueIt
         <p className={styles.detailNotice}>
           <i className={fr.cx("fr-icon-info-fill", "fr-icon--sm")} aria-hidden="true" /> Veuillez prendre connaissance
           des erreurs. Si des questions persistent, veuillez{" "}
-          <a href={TD_MANUEL_ELEMENT_LINK} target="_blank" rel="noopener noreferrer" className="fr-link">
+          <a href={SUPPORT_PAGE_ACCUEIL} target="_blank" rel="noopener noreferrer" className="fr-link">
             nous contacter
           </a>
         </p>

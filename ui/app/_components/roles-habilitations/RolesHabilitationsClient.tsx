@@ -5,10 +5,6 @@ import { Badge } from "@codegouvfr/react-dsfr/Badge";
 import { Button } from "@codegouvfr/react-dsfr/Button";
 import { createModal } from "@codegouvfr/react-dsfr/Modal";
 import { useQuery } from "@tanstack/react-query";
-// eslint-disable-next-line import/no-duplicates
-import { format, formatDistanceToNow } from "date-fns";
-// eslint-disable-next-line import/no-duplicates
-import { fr as frLocale } from "date-fns/locale";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { organisationAvecAdministrateurs } from "shared";
@@ -18,12 +14,14 @@ import { PageHeader } from "@/app/_components/page-header/PageHeader";
 import { DataTable } from "@/app/_components/table/DataTable";
 import { ColumnData } from "@/app/_components/table/types";
 import { useCfaAdmin } from "@/app/_hooks/useCfaAdmin";
+import { formatDate, formatIlYa } from "@/app/_utils/date.utils";
 import { CONTACT_ADDRESS } from "@/common/constants/product";
 import { _delete, _get, _post, _put } from "@/common/httpClient";
 import { getServerErrorMessage } from "@/common/rateLimit";
 
 import InvitationSidePanel from "./InvitationSidePanel";
 import { InviteMissionLocaleSection } from "./InviteMissionLocaleSection";
+import { messageSuccesChangementRole, ModaleChangementRole } from "./ModaleChangementRole";
 import styles from "./RolesHabilitationsClient.module.css";
 
 interface Member {
@@ -52,8 +50,8 @@ function ActivationDateCell({ dateString }: { dateString?: string | null }) {
   if (!dateString) return <span>—</span>;
   try {
     const date = new Date(dateString);
-    const formatted = format(date, "dd/MM/yyyy", { locale: frLocale });
-    const relative = formatDistanceToNow(date, { locale: frLocale, addSuffix: true });
+    const formatted = formatDate(date);
+    const relative = formatIlYa(date);
     return (
       <div className={styles.activationDate}>
         <div>{formatted}</div>
@@ -240,13 +238,7 @@ export default function RolesHabilitationsClient({
       await _put(`/api/v1/organisation/membres/${pending.userId}/role`, { role: pending.newRole });
       roleChangeModal.close();
       await refetchMembres();
-      setFeedback({
-        severity: "success",
-        message:
-          pending.newRole === "admin"
-            ? "L'utilisateur a été promu administrateur"
-            : "L'utilisateur n'est plus administrateur",
-      });
+      setFeedback({ severity: "success", message: messageSuccesChangementRole(pending.newRole) });
     } catch (err) {
       setRoleChangeError(getServerErrorMessage(err, "Une erreur est survenue"));
     }
@@ -517,34 +509,15 @@ export default function RolesHabilitationsClient({
       >
         Voulez-vous vraiment annuler cette invitation ?
       </cancelInvitationModal.Component>
-      <roleChangeModal.Component
-        title={pendingRoleChange?.newRole === "admin" ? "Promouvoir administrateur" : "Retirer le rôle administrateur"}
-        buttons={[
-          { children: "Annuler", doClosesModal: true, priority: "secondary" },
-          {
-            children: "Confirmer",
-            priority: "primary",
-            doClosesModal: false,
-            nativeButtonProps: { type: "button" },
-            onClick: confirmRoleChange,
-          },
-        ]}
-      >
-        {roleChangeError && (
-          <Alert
-            severity="error"
-            title={roleChangeError}
-            description=""
-            small
-            closable
-            onClose={() => setRoleChangeError(null)}
-            className="fr-mb-2w"
-          />
-        )}
-        {pendingRoleChange?.newRole === "admin"
-          ? `Voulez-vous vraiment promouvoir ${pendingRoleChange?.email} en administrateur ? Cette personne pourra gérer les utilisateurs de ${libelleStructure}.`
-          : `Voulez-vous vraiment retirer le rôle administrateur à ${pendingRoleChange?.email} ? Cette personne ne pourra plus gérer les utilisateurs.`}
-      </roleChangeModal.Component>
+      <ModaleChangementRole
+        modale={roleChangeModal}
+        nouveauRole={pendingRoleChange?.newRole}
+        email={pendingRoleChange?.email}
+        libelleStructure={libelleStructure}
+        erreur={roleChangeError}
+        onEffacerErreur={() => setRoleChangeError(null)}
+        onConfirmer={confirmRoleChange}
+      />
       <div>
         <PageHeader title="Rôles et habilitations" intro={description} />
 

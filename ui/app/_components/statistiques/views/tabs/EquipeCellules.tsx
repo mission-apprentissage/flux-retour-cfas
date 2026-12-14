@@ -1,8 +1,6 @@
-import { formatDistanceToNow } from "date-fns";
-import { fr as frLocale } from "date-fns/locale";
+import { formatDate, formatIlYa } from "@/app/_utils/date.utils";
 
 import { CopyButton } from "../../ui/CopyButton";
-import { formatDateCourte } from "../../utils";
 
 import styles from "./EquipeTab.module.css";
 
@@ -44,10 +42,8 @@ export function DateRelative({ date, vide }: { date: string | null; vide: string
   if (!date) return <span className={styles.vide}>{vide}</span>;
   return (
     <span className={styles.date}>
-      <span>{formatDateCourte(date)}</span>
-      <span className={styles.relatif}>
-        {formatDistanceToNow(new Date(date), { locale: frLocale, addSuffix: true })}
-      </span>
+      <span>{formatDate(date)}</span>
+      <span className={styles.relatif}>{formatIlYa(date)}</span>
     </span>
   );
 }

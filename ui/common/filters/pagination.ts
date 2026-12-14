@@ -1,6 +1,5 @@
 import { PaginationState, SortingState } from "@tanstack/react-table";
-
-import { stripEmptyFields } from "@/common/utils/misc";
+import { stripEmptyFields } from "shared";
 
 export interface PaginationInfosQuery {
   pagination?: string;

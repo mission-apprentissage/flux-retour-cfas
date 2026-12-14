@@ -2,7 +2,6 @@
 
 import { Tooltip } from "@codegouvfr/react-dsfr/Tooltip";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import { ML_SITUATION_DOSSIER_LABEL } from "shared/constants";
 
 import { formatRelativeDate } from "@/app/_utils/date.utils";
@@ -12,7 +11,7 @@ import { CFA_COLLAB_STATUS } from "@/common/types/cfaRuptures";
 import { SituationCell } from "../shared/ui/SituationCell";
 import { ML_SITUATION_TOOLTIPS } from "../shared/ui/situationTooltips";
 import sharedStyles from "../shared/ui/SortableTable.module.css";
-import { SortableHeader } from "../shared/ui/SortableTableParts";
+import { FormationCell, SortableHeader, useLigneCliquable } from "../shared/ui/SortableTableParts";
 
 import { CfaCollaborationBadge, CfaHorsCollabTag } from "./CfaCollaborationBadge";
 import styles from "./CfaEffectifsTable.module.css";
@@ -30,7 +29,7 @@ interface CfaCollaborationsTableProps {
 }
 
 export function CfaCollaborationsTable({ effectifs, sort, order, onSort, category }: CfaCollaborationsTableProps) {
-  const router = useRouter();
+  const ligneCliquable = useLigneCliquable();
 
   if (effectifs.length === 0) {
     return <p className={styles.emptyMessage}>Aucun dossier trouvé.</p>;
@@ -88,19 +87,7 @@ export function CfaCollaborationsTable({ effectifs, sort, order, onSort, categor
           {effectifs.map((e) => {
             const href = cfaFicheHref(e.id, CFA_FICHE_ORIGINE.COLLABORATIONS, category);
             return (
-              <tr
-                key={e.id}
-                className={sharedStyles.clickableRow}
-                onClick={() => router.push(href)}
-                onKeyDown={(event) => {
-                  // n'agir que lorsque la ligne elle-même a le focus (pas un contrôle interne)
-                  if (event.target !== event.currentTarget) return;
-                  if (event.key === "Enter") router.push(href);
-                }}
-                tabIndex={0}
-                role="link"
-                aria-label={`Voir le dossier de ${e.prenom} ${e.nom}`}
-              >
+              <tr key={e.id} {...ligneCliquable(href, e.prenom, e.nom)}>
                 <td>
                   <div className={sharedStyles.nameCell}>
                     <Link href={href} className={sharedStyles.nameText} onClick={(event) => event.stopPropagation()}>
@@ -122,12 +109,7 @@ export function CfaCollaborationsTable({ effectifs, sort, order, onSort, categor
                   />
                 </td>
                 <td>
-                  <div className={sharedStyles.formationCell}>
-                    <span>{e.libelle_formation}</span>
-                    {e.formation_niveau_libelle && (
-                      <span className={sharedStyles.formationNiveau}>{e.formation_niveau_libelle}</span>
-                    )}
-                  </div>
+                  <FormationCell libelle={e.libelle_formation} precision={e.formation_niveau_libelle} />
                 </td>
                 <td>
                   <div className={styles.missionLocaleCell}>

@@ -115,7 +115,6 @@ describe("getEffectifsParMoisByMissionLocaleId", () => {
       const result = await getEffectifsParMoisByMissionLocaleId(
         missionLocale,
         { type: API_EFFECTIF_LISTE.TRAITE },
-        undefined,
         true
       );
 
@@ -198,7 +197,6 @@ describe("getEffectifsParMoisByMissionLocaleId", () => {
       const result = await getEffectifsParMoisByMissionLocaleId(
         missionLocale,
         { type: API_EFFECTIF_LISTE.A_TRAITER_OU_RECONTACTER },
-        undefined,
         true,
         true
       );

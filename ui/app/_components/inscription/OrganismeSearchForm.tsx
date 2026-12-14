@@ -6,9 +6,8 @@ import { Button } from "@codegouvfr/react-dsfr/Button";
 import { Input } from "@codegouvfr/react-dsfr/Input";
 import { Field, FieldProps, Form, Formik } from "formik";
 import { useState } from "react";
-import { natureOrganismeDeFormationLabel, SUPPORT_PAGE_ACCUEIL, type IOrganisme } from "shared";
+import { natureOrganismeDeFormationLabel, SIRET_REGEX, SUPPORT_PAGE_ACCUEIL, type IOrganisme } from "shared";
 
-import { siretRegex } from "@/common/domain/siret";
 import { UAI_REGEX } from "@/common/domain/uai";
 import { _post } from "@/common/httpClient";
 import { getApiErrorMessage } from "@/common/rateLimit";
@@ -48,7 +47,7 @@ const SEARCH_CONFIG: Record<OrganismeSearchKind, SearchConfig> = {
     label: "SIRET de votre organisme",
     hint: "Un SIRET au format valide est composé de 14 chiffres",
     placeholder: "Exemple : 98765432400019",
-    regex: siretRegex,
+    regex: SIRET_REGEX,
     formatError: "SIRET invalide",
     requiredError: "Le SIRET est obligatoire",
     endpoint: "/api/v1/organismes/search-by-siret",

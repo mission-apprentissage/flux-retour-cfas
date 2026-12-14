@@ -1,13 +1,12 @@
 "use client";
 
 import { Button } from "@codegouvfr/react-dsfr/Button";
-import { useParams, usePathname, useSearchParams } from "next/navigation";
+import { usePathname, useSearchParams } from "next/navigation";
 import { memo, useState } from "react";
 import { API_EFFECTIF_LISTE, IMissionLocaleEffectifList } from "shared";
 
 import { MlSuccessCard } from "@/app/_components/card/MlSuccessCard";
 import { SimpleTable } from "@/app/_components/table/SimpleTable";
-import { useAuth } from "@/app/_context/UserContext";
 import {
   formatMonthAndYear,
   anchorFromLabel,
@@ -39,12 +38,12 @@ type ColumnData = {
   width?: number | string;
 };
 
-function buildRowData(effectif: EffectifData, listType: IMissionLocaleEffectifList, isCfaPage: boolean) {
+function buildRowData(effectif: EffectifData, listType: IMissionLocaleEffectifList) {
   return {
     id: effectif.id,
     badge: (
       <div className={styles.cellBadge}>
-        <StatutDateCell effectif={effectif} organisation={isCfaPage ? "ORGANISME_FORMATION" : "MISSION_LOCALE"} />
+        <StatutDateCell effectif={effectif} organisation="MISSION_LOCALE" />
       </div>
     ),
     name: (
@@ -52,13 +51,10 @@ function buildRowData(effectif: EffectifData, listType: IMissionLocaleEffectifLi
         <EffectifPriorityBadgeMultiple
           effectif={effectif}
           isHeader
-          organisation={isCfaPage ? "ORGANISME_FORMATION" : "MISSION_LOCALE"}
+          organisation="MISSION_LOCALE"
           permanentOnly={listType === API_EFFECTIF_LISTE.TRAITE}
         />
         <div className={notificationStyles.badgeContainer}>
-          {isCfaPage && effectif.unread_by_current_user && (
-            <span className={notificationStyles.notificationDot} title="Nouvelle information de la Mission Locale" />
-          )}
           <div className={`fr-text--bold ${styles.monthTableNameContainer}`}>
             <span className={styles.identite}>
               <span>{effectif.prenom}</span>
@@ -92,12 +88,8 @@ export const EffectifsMonthTable = memo(function EffectifsMonthTable({
   listType,
   selectedPostalCodes = [],
 }: EffectifsMonthTableProps) {
-  const { user } = useAuth();
-  const params = useParams();
   const pathname = usePathname();
   const searchParams = useSearchParams();
-  const mlId = params?.id as string | undefined;
-  const isCfaPage = pathname && pathname.startsWith("/cfa");
   const { labelElement, labelString } = buildMonthLabel(monthItem.month);
   const anchorId = anchorFromLabel(labelString);
   const [isExpanded, setIsExpanded] = useState(false);
@@ -111,7 +103,7 @@ export const EffectifsMonthTable = memo(function EffectifsMonthTable({
         return [
           { label: "Apprenant", dataKey: "name", width: 250 },
           { label: "Formation", dataKey: "formation", width: "auto" },
-          ...(isCfaPage ? [] : [{ label: "Commune", dataKey: "commune", width: 120 }]),
+          { label: "Commune", dataKey: "commune", width: 120 },
           { label: "Statut", dataKey: "badge", width: 230 },
           { label: "", dataKey: "icon", width: 40 },
         ];
@@ -140,7 +132,7 @@ export const EffectifsMonthTable = memo(function EffectifsMonthTable({
 
   const dataRows = dataToShow.map((effectif) => ({
     rawData: effectif,
-    element: buildRowData(effectif, listType, pathname?.startsWith("/cfa") || false),
+    element: buildRowData(effectif, listType),
   }));
 
   // Transmet le filtre villes à la fiche pour que le calcul précédent/suivant reste dans le sous-ensemble filtré.
@@ -151,15 +143,8 @@ export const EffectifsMonthTable = memo(function EffectifsMonthTable({
   // pour que le fil d'Ariane de la fiche ramène bien à la liste d'où vient le conseiller.
   const origineQuery = pathname?.startsWith("/mission-locale/ruptures") ? "&origine=ruptures" : "";
 
-  const getRowLink = (rawData: EffectifData) => {
-    if (pathname && pathname.startsWith("/cfa")) {
-      return `/cfa/${rawData.id}?nom_liste=${listType}${cpQuery}`;
-    }
-
-    return user?.organisation.type === "ADMINISTRATEUR" && mlId
-      ? `/admin/mission-locale/${mlId}/edit/${rawData.id}/?nom_liste=${listType}${cpQuery}`
-      : `/mission-locale/${rawData.id}?nom_liste=${listType}${cpQuery}${criteresQuery}${origineQuery}`;
-  };
+  const getRowLink = (rawData: EffectifData) =>
+    `/mission-locale/${rawData.id}?nom_liste=${listType}${cpQuery}${criteresQuery}${origineQuery}`;
 
   const monthHeaderClassName = styles.monthSection;
   const toutTraite = estMoisToutTraite(monthItem);

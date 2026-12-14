@@ -2,13 +2,10 @@ import type { CreateIndexesOptions, IndexSpecification } from "mongodb";
 import { z } from "zod";
 import { zObjectId } from "zod-mongodb-schema";
 
-import { SIRET_REGEX, STATUT_APPRENANT, STATUT_APPRENANT_VALUES, UAI_REGEX, YEAR_RANGE_REGEX } from "../../constants";
-import { zodEnumFromArray } from "../../utils/zodHelper";
-import { zAdresse } from "../parts/adresseSchema";
-
 import { zApprenant } from "./effectifs/apprenant.part";
 import { zContrat } from "./effectifs/contrat.part";
 import { zFormationEffectif } from "./effectifs/formation.part";
+import { zEffectifAnneeScolaire, zEffectifComputedOrganisme, zEffectifComputedStatut } from "./effectifs.model";
 
 const collectionName = "effectifsDECA";
 
@@ -21,22 +18,6 @@ const indexes: [IndexSpecification, CreateIndexesOptions][] = [
     },
     {
       unique: true,
-    },
-  ],
-  [
-    {
-      "apprenant.nom": "text",
-      "apprenant.prenom": "text",
-      annee_scolaire: "text",
-      id_erp_apprenant: "text",
-    },
-    {
-      name: "nom_prenom_annsco_iderp_text",
-      default_language: "french",
-      collation: {
-        locale: "simple", // simple binary comparison
-        strength: 1, // case and accent insensitive
-      },
     },
   ],
   [{ organisme_id: 1, created_at: 1 }, {}],
@@ -105,20 +86,6 @@ const zodOverride = {
   }),
 };
 
-const StatutApprenantEnum = zodEnumFromArray(
-  STATUT_APPRENANT_VALUES as (typeof STATUT_APPRENANT)[keyof typeof STATUT_APPRENANT][]
-);
-
-const zEffectifComputedStatut = z.object({
-  en_cours: StatutApprenantEnum,
-  parcours: z.array(
-    z.object({
-      date: z.date(),
-      valeur: StatutApprenantEnum,
-    })
-  ),
-});
-
 export const zEffectifDECA = z.object({
   _id: zObjectId.describe("Identifiant MongoDB de l'effectifDeca"),
   deca_raw_id: zObjectId.describe("Identifiant decaraw associé à cet effectif"),
@@ -149,11 +116,7 @@ export const zEffectifDECA = z.object({
       description: "Identifiant de l'organisme id source transmettant",
     })
     .nullish(),
-  annee_scolaire: z
-    .string({
-      description: `Année scolaire sur laquelle l'apprenant est enregistré (ex: "2020-2021")`,
-    })
-    .regex(YEAR_RANGE_REGEX),
+  annee_scolaire: zEffectifAnneeScolaire,
   apprenant: zApprenant.merge(zodOverride.apprenant),
   formation: zFormationEffectif.merge(zodOverride.formation).nullish(),
   contrats: z
@@ -189,35 +152,7 @@ export const zEffectifDECA = z.object({
   _computed: z
     .object(
       {
-        organisme: z
-          .object({
-            region: zAdresse.shape.region.nullish(),
-            departement: zAdresse.shape.departement.nullish(),
-            academie: zAdresse.shape.academie.nullish(),
-            reseaux: z.array(z.string()).describe("Réseaux du CFA, s'ils existent").nullish(),
-            bassinEmploi: z.string({}).nullish(),
-
-            // 2 champs utiles seulement pour les indicateurs v1
-            // à supprimer avec les prochains dashboards indicateurs/effectifs pour utiliser organisme_id
-            uai: z
-              .string({
-                description: "Code UAI de l'établissement",
-              })
-              .regex(UAI_REGEX)
-              .nullish(),
-            siret: z
-              .string({
-                description: "N° SIRET de l'établissement",
-              })
-              .regex(SIRET_REGEX)
-              .nullish(),
-            fiable: z
-              .boolean({
-                description: `organismes.fiabilisation_statut == "FIABLE" && ferme != false`,
-              })
-              .nullish(),
-          })
-          .nullish(),
+        organisme: zEffectifComputedOrganisme.nullish(),
         formation: z
           .object({
             codes_rome: z.array(z.string()).nullish(),

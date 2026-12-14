@@ -49,3 +49,22 @@ export function CheckLine({ passed, children }: { passed: boolean; children: Rea
     </p>
   );
 }
+
+type ChecksCommuns = Record<"exists_with_siret_uai" | "nature" | "not_closed" | "has_effectifs", EligibilityCheck>;
+
+export function CheckLinesCommunes({ checks }: { checks: ChecksCommuns }) {
+  return (
+    <>
+      <CheckLine passed={checks.exists_with_siret_uai.passed}>Présent en base avec SIRET et UAI</CheckLine>
+      <CheckLine passed={checks.nature.passed}>
+        Nature autre que «&nbsp;responsable&nbsp;», connue hors référentiel (actuelle&nbsp;:{" "}
+        <strong>{checks.nature.details?.natureActuelle ?? "—"}</strong>)
+      </CheckLine>
+      <CheckLine passed={checks.not_closed.passed}>Établissement ouvert</CheckLine>
+      <CheckLine passed={checks.has_effectifs.passed}>
+        Effectifs sur années scolaires actives (ERP&nbsp;: {checks.has_effectifs.details?.effectifsErpCount ?? 0},
+        DECA&nbsp;: {checks.has_effectifs.details?.effectifsDecaCount ?? 0})
+      </CheckLine>
+    </>
+  );
+}

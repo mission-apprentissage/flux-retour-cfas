@@ -34,13 +34,7 @@ const indexes: [IndexSpecification, CreateIndexesOptions][] = [
   ],
 ];
 
-export const SOUHAITE_RDV_SOURCE = {
-  WHATSAPP_PREQUALIF: "whatsapp_prequalif",
-  WHATSAPP_CALLBACK: "whatsapp_callback",
-} as const;
-
-export const zSouhaiteRdvSource = z.enum(["whatsapp_prequalif", "whatsapp_callback"]);
-export type ISouhaiteRdvSource = z.infer<typeof zSouhaiteRdvSource>;
+const zSouhaiteRdvSource = z.enum(["whatsapp_prequalif", "whatsapp_callback"]);
 
 export enum SITUATION_ENUM {
   RDV_PRIS = "RDV_PRIS",
@@ -133,7 +127,7 @@ export enum RQTH_DECLARE_ENUM {
 
 export const zCfaSituationTypeEnum = z.nativeEnum(CFA_SITUATION_TYPE_ENUM);
 export const zCfaRisqueRuptureEnum = z.nativeEnum(CFA_RISQUE_RUPTURE_ENUM);
-export const zRqthDeclareEnum = z.nativeEnum(RQTH_DECLARE_ENUM);
+const zRqthDeclareEnum = z.nativeEnum(RQTH_DECLARE_ENUM);
 
 export const zAccConjointMotifEnum = z.nativeEnum(ACC_CONJOINT_MOTIF_ENUM);
 export const zApiEffectifListeEnum = z.nativeEnum(API_EFFECTIF_LISTE);

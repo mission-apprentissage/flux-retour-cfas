@@ -1,7 +1,5 @@
 import { INDICE_DE_REPETITION_OPTIONS } from "./indiceDeRepetionOptions";
 
-// import { shouldAskRepresentantLegal } from "./domain/shouldAskRepresentantLegal";
-
 export const apprenantSchema = {
   "apprenant.ine": {
     showInfo: true,
@@ -267,7 +265,6 @@ export const apprenantSchema = {
     ],
   },
   "apprenant.representant_legal.courriel": {
-    // _init: ({ values }) => ({ required: shouldAskRepresentantLegal({ values }) }), // TODO
     fieldType: "email",
     label: "Courriel du représentant légal :",
     mask: "C",
@@ -318,7 +315,6 @@ export const apprenantSchema = {
     ],
   },
   "apprenant.representant_legal.telephone": {
-    // _init: ({ values }) => ({ required: shouldAskRepresentantLegal({ values }) }), // TODO
     fieldType: "phone",
     label: "Téléphone du représentant légal :",
     showInfo: true,

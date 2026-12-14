@@ -5,7 +5,7 @@ import { ReactNode } from "react";
 
 import styles from "./Tunnel.module.css";
 
-export interface RadioCardOption<T extends string | boolean> {
+interface RadioCardOption<T extends string | boolean> {
   value: T;
   label: ReactNode;
 }

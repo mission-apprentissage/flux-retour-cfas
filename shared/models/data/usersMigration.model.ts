@@ -49,14 +49,6 @@ export const zUsersMigration = z.object({
     .describe("Envoi de l'email d'accueil du collaborateur invité par un admin activé"),
   connection_history: z.array(z.date()).optional().describe("Historique des dates de connexion"),
   password_updated_at: z.date().optional().describe("Date de dernière mise à jour mot de passe"),
-  reminder_missing_data_sent_date: z
-    .date()
-    .optional()
-    .describe("Date d'envoi de la relance email pour données manquantes"),
-  reminder_missing_configuration_and_data_sent_date: z
-    .date()
-    .optional()
-    .describe("Date d'envoi de la relance email pour configuration et données manquantes"),
   emails: z
     .array(
       z
