@@ -13,7 +13,7 @@ export type NomListeFusionnee =
   | API_EFFECTIF_LISTE.COLLAB_A_TRAITER_OU_RECONTACTER
   | API_EFFECTIF_LISTE.COLLAB_TRAITE;
 
-export const mlListeQueryKey = (nomListe: NomListeFusionnee, tri?: MlTriEtat | null) =>
+const mlListeQueryKey = (nomListe: NomListeFusionnee, tri?: MlTriEtat | null) =>
   ["mission-locale-liste", nomListe, tri?.colonne ?? null, tri?.ordre ?? null] as const;
 
 /** Liste plate triée côté serveur : ordre de priorité par défaut, colonne demandée sinon. */

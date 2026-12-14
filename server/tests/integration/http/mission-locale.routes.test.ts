@@ -8,7 +8,9 @@ import { API_EFFECTIF_LISTE, CONNAISSANCE_ML_ENUM } from "shared/models/data/mis
 import type { IOrganisation } from "shared/models/data/organisations.model";
 import { it, expect, describe, beforeEach, vi } from "vitest";
 
+import { getCfaEffectifsEnRupture } from "@/common/actions/cfa/cfa-effectifs-ruptures.actions";
 import { updateOrDeleteMissionLocaleSnapshot } from "@/common/actions/mission-locale/mission-locale.actions";
+import { getOrganisationOrganismeByOrganismeId } from "@/common/actions/organisations.actions";
 import {
   effectifsDb,
   effectifsQueueDb,
@@ -51,6 +53,17 @@ const ML_DATA = { ml_id: 609, nom: "MA MISSION LOCALE", type: "MISSION_LOCALE" a
 
 let EFFECTIF_ID: ObjectId;
 let requestAsOrganisation: RequestAsOrganisationFunc;
+
+const nombreEffectifsEnRuptureCfa = async () => {
+  const organisation = await getOrganisationOrganismeByOrganismeId(ORGANISME_ID);
+  const { pagination } = await getCfaEffectifsEnRupture(organisation!, false, {
+    page: 1,
+    limit: 100,
+    sort: "date_rupture",
+    order: "desc",
+  });
+  return pagination.total;
+};
 
 describe("Mission Locale Routes", () => {
   useNock();
@@ -434,17 +447,7 @@ describe("Mission Locale Routes", () => {
     });
 
     it("Le CFA voit l'effectif", async () => {
-      const res = await requestAsOrganisation(
-        { type: "ORGANISME_FORMATION", uai: UAI, siret: SIRET },
-        "get",
-        `/api/v1/organismes/${ORGANISME_ID.toString()}/mission-locale/effectifs-per-month`
-      );
-
-      expect(
-        res.data.a_traiter.reduce((acc: number, curr: { data: unknown[] }) => acc + (curr.data.length || 0), 0)
-      ).toStrictEqual(1);
-      // Le sous-onglet fusionné est propre à l'espace ML : rien à exposer côté organisme.
-      expect(res.data.a_traiter_ou_recontacter).toStrictEqual([]);
+      expect(await nombreEffectifsEnRuptureCfa()).toStrictEqual(1);
     });
 
     it("Le CFA ne voit pas l'effectif qui a retrouvé un nouveau contrat", async () => {
@@ -460,14 +463,7 @@ describe("Mission Locale Routes", () => {
         }
       );
 
-      const res = await requestAsOrganisation(
-        { type: "ORGANISME_FORMATION", uai: UAI, siret: SIRET },
-        "get",
-        `/api/v1/organismes/${ORGANISME_ID.toString()}/mission-locale/effectifs-per-month`
-      );
-      expect(
-        res.data.a_traiter.reduce((acc: number, curr: { data: unknown[] }) => acc + (curr.data.length || 0), 0)
-      ).toStrictEqual(0);
+      expect(await nombreEffectifsEnRuptureCfa()).toStrictEqual(0);
     });
 
     describe("Le CFA traite un jeune", () => {
@@ -662,14 +658,7 @@ describe("Mission Locale Routes", () => {
         const updatedEffectif = await effectifsDb().findOne({ _id: EFFECTIF_ID });
         await updateOrDeleteMissionLocaleSnapshot(updatedEffectif!);
 
-        const res = await requestAsOrganisation(
-          { type: "ORGANISME_FORMATION", uai: UAI, siret: SIRET },
-          "get",
-          `/api/v1/organismes/${ORGANISME_ID.toString()}/mission-locale/effectifs-per-month`
-        );
-        expect(
-          res.data.a_traiter.reduce((acc: number, curr: { data: unknown[] }) => acc + (curr.data.length || 0), 0)
-        ).toStrictEqual(0);
+        expect(await nombreEffectifsEnRuptureCfa()).toStrictEqual(0);
 
         const after = await missionLocaleEffectifsDb().findOne({ effectif_id: EFFECTIF_ID });
         expect(after?.soft_deleted).toBeFalsy();
@@ -831,67 +820,6 @@ describe("Mission Locale Routes", () => {
       });
     });
 
-    describe("L'admin met à jour un effectif via le back-office", () => {
-      it("PUT avec deja_connu seul wipe une connaissance_ml stale et la trace dans le log", async () => {
-        await requestAsOrganisation(ML_DATA, "post", `/api/v1/organisation/mission-locale/effectif/${EFFECTIF_ID}`, {
-          situation: SITUATION_ENUM.RDV_PRIS,
-          connaissance_ml: CONNAISSANCE_ML_ENUM.DEJA_ACCOMPAGNE_ACTIVEMENT,
-        });
-
-        const res = await requestAsOrganisation(
-          { type: "ADMINISTRATEUR" },
-          "put",
-          "/api/v1/admin/mission-locale/effectif",
-          {
-            mission_locale_id: ML_ID.toString(),
-            effectif_id: EFFECTIF_ID.toString(),
-            deja_connu: false,
-          }
-        );
-
-        expect(res.status).toBe(200);
-
-        const effectif = await missionLocaleEffectifsDb().findOne({ effectif_id: EFFECTIF_ID });
-        expect(effectif?.connaissance_ml).toBeUndefined();
-        expect(effectif?.deja_connu).toBe(false);
-
-        const logs = await missionLocaleEffectifsLogDb()
-          .find({ mission_locale_effectif_id: effectif?._id })
-          .sort({ created_at: -1 })
-          .limit(1)
-          .toArray();
-        expect(logs[0]?.connaissance_ml).toBeNull();
-        expect(logs[0]?.deja_connu).toBe(false);
-      });
-
-      it("PUT n'écrase pas situation/deja_connu absents du payload", async () => {
-        await requestAsOrganisation(ML_DATA, "post", `/api/v1/organisation/mission-locale/effectif/${EFFECTIF_ID}`, {
-          situation: SITUATION_ENUM.RDV_PRIS,
-          connaissance_ml: CONNAISSANCE_ML_ENUM.CONNU_NON_ACCOMPAGNE,
-          commentaires: "initial",
-        });
-
-        const res = await requestAsOrganisation(
-          { type: "ADMINISTRATEUR" },
-          "put",
-          "/api/v1/admin/mission-locale/effectif",
-          {
-            mission_locale_id: ML_ID.toString(),
-            effectif_id: EFFECTIF_ID.toString(),
-            commentaires: "corrigé",
-          }
-        );
-
-        expect(res.status).toBe(200);
-
-        const effectif = await missionLocaleEffectifsDb().findOne({ effectif_id: EFFECTIF_ID });
-        expect(effectif?.commentaires).toBe("corrigé");
-        expect(effectif?.situation).toBe(SITUATION_ENUM.RDV_PRIS);
-        expect(effectif?.deja_connu).toBe(true);
-        expect(effectif?.connaissance_ml).toBe(CONNAISSANCE_ML_ENUM.CONNU_NON_ACCOMPAGNE);
-      });
-    });
-
     describe("Dates de suivi du dossier (À traiter / À recontacter / Traité)", () => {
       const postSituation = (body: Record<string, unknown>) =>
         requestAsOrganisation(ML_DATA, "post", `/api/v1/organisation/mission-locale/effectif/${EFFECTIF_ID}`, body);
@@ -937,45 +865,6 @@ describe("Mission Locale Routes", () => {
         expect(after?.date_derniere_action_ml?.getTime()).toBeGreaterThan(
           before?.date_derniere_action_ml?.getTime() ?? Infinity
         );
-      });
-
-      it("l'admin qui pose une situation via le back-office pose aussi les dates", async () => {
-        const res = await requestAsOrganisation(
-          { type: "ADMINISTRATEUR" },
-          "put",
-          "/api/v1/admin/mission-locale/effectif",
-          {
-            mission_locale_id: ML_ID.toString(),
-            effectif_id: EFFECTIF_ID.toString(),
-            situation: SITUATION_ENUM.CONTACTE_SANS_RETOUR,
-          }
-        );
-        expect(res.status).toBe(200);
-
-        const effectif = await missionLocaleEffectifsDb().findOne({ effectif_id: EFFECTIF_ID });
-        expect(effectif?.date_dernier_passage_a_recontacter).toBeInstanceOf(Date);
-        expect(effectif?.date_derniere_action_ml).toBeInstanceOf(Date);
-      });
-
-      it("le reset admin efface les trois dates de suivi", async () => {
-        await postSituation({ situation: SITUATION_ENUM.CONTACTE_SANS_RETOUR });
-        await postSituation({ situation: SITUATION_ENUM.RDV_PRIS });
-
-        const res = await requestAsOrganisation(
-          { type: "ADMINISTRATEUR" },
-          "post",
-          "/api/v1/admin/mission-locale/effectif/reset",
-          {
-            mission_locale_id: ML_ID.toString(),
-            effectif_id: EFFECTIF_ID.toString(),
-          }
-        );
-        expect(res.status).toBe(200);
-
-        const effectif = await missionLocaleEffectifsDb().findOne({ effectif_id: EFFECTIF_ID });
-        expect(effectif?.date_traitement).toBeUndefined();
-        expect(effectif?.date_dernier_passage_a_recontacter).toBeUndefined();
-        expect(effectif?.date_derniere_action_ml).toBeUndefined();
       });
     });
   });

@@ -3,16 +3,22 @@ import { createServer, type ServerResponse } from "node:http";
 import type { AddressInfo } from "node:net";
 import { Readable } from "node:stream";
 
+import { addJob } from "job-processor";
 import { ObjectId, EnhancedOmit } from "mongodb";
 import nock from "nock";
 import { IFormationCatalogue, zFormationCatalogue } from "shared/models/data/formationsCatalogue.model";
-import { it, describe, afterEach, expect } from "vitest";
+import { it, describe, afterEach, expect, vi } from "vitest";
 
 import { formationsCatalogueDb } from "@/common/model/collections";
 import config from "@/config";
 import { hydrateFormationsCatalogue } from "@/jobs/hydrate/hydrate-formations-catalogue";
 import { useMongo } from "@tests/jest/setupMongo";
 import { id } from "@tests/utils/testUtils";
+
+vi.mock("job-processor", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("job-processor")>()),
+  addJob: vi.fn(),
+}));
 
 /** Add an _id field of type string to an object shaped type */
 declare type WithStringId<TSchema> = EnhancedOmit<TSchema, "_id"> & {
@@ -602,6 +608,39 @@ describe("Job hydrateFormationsCatalogue", () => {
     });
   });
 
+  describe("catalogue indisponible", () => {
+    const nockComptageIndisponible = () =>
+      nock(config.mnaCatalogApi.endpoint)
+        .get(/v1\/entity\/formations\/count/)
+        .query(true)
+        .times(3)
+        .reply(503);
+
+    it("Reporte l'import d'une heure au lieu d'échouer", async () => {
+      await insererFormation("ZZZ");
+      nockComptageIndisponible();
+
+      expect(await hydrateFormationsCatalogue({ pausesEntreTentativesMs: [0, 0] })).toEqual({ reporte: true });
+
+      expect(addJob).toHaveBeenCalledWith({
+        name: "hydrate:formations-catalogue",
+        payload: { reprise: true },
+        scheduled_for: expect.any(Date),
+        queued: true,
+      });
+      expect(await publicationDe("ZZZ")).toBe(true);
+    });
+
+    it("Échoue si le catalogue reste indisponible à la reprise", async () => {
+      nockComptageIndisponible();
+
+      await expect(hydrateFormationsCatalogue({ pausesEntreTentativesMs: [0, 0], reprise: true })).rejects.toThrow(
+        "après 3 tentatives"
+      );
+      expect(addJob).not.toHaveBeenCalled();
+    });
+  });
+
   it("Dépublie les formations publiées absentes de l'export", async () => {
     await insererFormation("ZZZ");
     await insererFormation("YYY", { published: false });
@@ -656,14 +695,14 @@ describe("Job hydrateFormationsCatalogue", () => {
       expect(catalogue.tentatives()).toBe(2);
     });
 
-    it("Échoue après trois tentatives sans rien dépublier", async () => {
+    it("Échoue à la reprise après trois tentatives, sans rien dépublier", async () => {
       await insererFormation("ZZZ");
       catalogue = await demarrerCatalogueLocal((_tentative, res) => {
         ecrireDebutDeFlux(res);
         res.destroy();
       });
 
-      await expect(hydrateFormationsCatalogue({ pausesEntreTentativesMs: [0, 0] })).rejects.toThrow(
+      await expect(hydrateFormationsCatalogue({ pausesEntreTentativesMs: [0, 0], reprise: true })).rejects.toThrow(
         "après 3 tentatives"
       );
       expect(catalogue.tentatives()).toBe(3);

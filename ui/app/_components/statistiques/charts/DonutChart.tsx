@@ -6,7 +6,7 @@ import { Cell, Pie, PieChart, Tooltip } from "recharts";
 import { ItemChartTooltip } from "./ChartTooltip";
 import styles from "./DonutChart.module.css";
 
-export interface DonutChartItem {
+interface DonutChartItem {
   id: string;
   value: number;
   label: string;

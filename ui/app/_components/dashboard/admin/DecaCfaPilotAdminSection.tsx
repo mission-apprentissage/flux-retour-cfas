@@ -11,7 +11,7 @@ import { _get, _post } from "@/common/httpClient";
 import { Organisme } from "@/common/internal/Organisme";
 import { getServerErrorMessage } from "@/common/rateLimit";
 
-import { CheckLine, EligibilityCheck, EtatBadge } from "./EligibilityBadges";
+import { CheckLinesCommunes, EligibilityCheck, EtatBadge } from "./EligibilityBadges";
 import styles from "./encart-admin.module.scss";
 import { collabV2EligibilityQueryKey, useCollabV2Eligibility } from "./useCollabV2Eligibility";
 
@@ -154,16 +154,7 @@ export function DecaCfaPilotAdminSection({ organisme }: { organisme: Organisme }
         <span className={styles.muted}>Calcul de l&apos;éligibilité…</span>
       ) : checks ? (
         <div className={styles.checks}>
-          <CheckLine passed={checks.exists_with_siret_uai.passed}>Présent en base avec SIRET et UAI</CheckLine>
-          <CheckLine passed={checks.nature.passed}>
-            Nature autre que «&nbsp;responsable&nbsp;», connue hors référentiel (actuelle&nbsp;:{" "}
-            <strong>{checks.nature.details?.natureActuelle ?? "—"}</strong>)
-          </CheckLine>
-          <CheckLine passed={checks.not_closed.passed}>Établissement ouvert</CheckLine>
-          <CheckLine passed={checks.has_effectifs.passed}>
-            Effectifs sur années scolaires actives (ERP&nbsp;: {checks.has_effectifs.details?.effectifsErpCount ?? 0},
-            DECA&nbsp;: {checks.has_effectifs.details?.effectifsDecaCount ?? 0})
-          </CheckLine>
+          <CheckLinesCommunes checks={checks} />
         </div>
       ) : null}
 

@@ -2,15 +2,13 @@
 
 import { Button } from "@codegouvfr/react-dsfr/Button";
 import Input from "@codegouvfr/react-dsfr/Input";
-import { Pagination } from "@codegouvfr/react-dsfr/Pagination";
 import { Tabs } from "@codegouvfr/react-dsfr/Tabs";
-import { Tag } from "@codegouvfr/react-dsfr/Tag";
 import { useMemo, useState } from "react";
 import { CFA_SUIVI_CATEGORY } from "shared/models/routes/organismes/cfa";
 import type { CfaSuiviCategory } from "shared/models/routes/organismes/cfa";
 
 import { MultiSelectDropdown } from "@/app/_components/common/MultiSelectDropdown";
-import type { CfaCollaborationStatus, ICfaSuiviMissionLocaleResponse } from "@/common/types/cfaRuptures";
+import type { ICfaSuiviMissionLocaleResponse } from "@/common/types/cfaRuptures";
 import { ACTIVE_COLLAB_STATUS_LABELS, CFA_COLLAB_STATUS } from "@/common/types/cfaRuptures";
 
 import {
@@ -20,6 +18,8 @@ import {
 } from "./CfaCollaborationBadge";
 import { CfaCollaborationsTable } from "./CfaCollaborationsTable";
 import filterStyles from "./CfaFilters.module.css";
+import { CfaFiltresActifs, useFiltresCfa } from "./CfaFiltres";
+import { CfaPagination } from "./CfaPagination";
 import cardStyles from "./CfaRuptureSegment.module.css";
 import { CfaSuiviEmptyState } from "./CfaSuiviEmptyState";
 import { CfaSuiviExportButton } from "./CfaSuiviExportButton";
@@ -92,14 +92,13 @@ export function CfaCollaborationsList({
   formationFilter,
   onParamsChange,
 }: CfaCollaborationsListProps) {
-  const collabStatuses = useMemo(
-    () => (collabStatusFilter ? collabStatusFilter.split(",").filter(Boolean) : []),
-    [collabStatusFilter]
-  );
-  const formations = useMemo(
-    () => (formationFilter ? formationFilter.split(",").filter(Boolean) : []),
-    [formationFilter]
-  );
+  const { collabStatuses, formations, formationOptions, filtrerStatuts, filtrerFormations } = useFiltresCfa({
+    collabStatusFilter,
+    formationFilter,
+    formationsDisponibles: data?.filters.formations,
+    page: undefined,
+    onParamsChange,
+  });
 
   const collabOptions = useMemo(
     () =>
@@ -109,10 +108,6 @@ export function CfaCollaborationsList({
         labelNode: highlightHorsCollab(label as string),
       })),
     []
-  );
-  const formationOptions = useMemo(
-    () => (data?.filters.formations ?? []).map((f) => ({ value: f, label: f })),
-    [data?.filters.formations]
   );
 
   const hasActiveFilters = collabStatuses.length > 0 || formations.length > 0 || !!searchInput;
@@ -150,21 +145,12 @@ export function CfaCollaborationsList({
             category={category}
           />
           {data && data.pagination.totalPages > 1 && (
-            <div className={cardStyles.paginationContainer}>
-              <Pagination
-                key={`${data.pagination.page}-${total}`}
-                count={data.pagination.totalPages}
-                defaultPage={data.pagination.page}
-                getPageLinkProps={(pageNumber) => ({
-                  href: `#page-${pageNumber}`,
-                  onClick: (e: React.MouseEvent) => {
-                    e.preventDefault();
-                    handlePageChange(pageNumber);
-                  },
-                })}
-                showFirstLast
-              />
-            </div>
+            <CfaPagination
+              key={`${data.pagination.page}-${total}`}
+              page={data.pagination.page}
+              totalPages={data.pagination.totalPages}
+              onPageChange={handlePageChange}
+            />
           )}
         </>
       )}
@@ -213,9 +199,7 @@ export function CfaCollaborationsList({
             <MultiSelectDropdown
               options={collabOptions}
               value={collabStatuses}
-              onChange={(v) =>
-                onParamsChange({ collab_status: v.length > 0 ? v.join(",") : undefined, page: undefined })
-              }
+              onChange={filtrerStatuts}
               placeholder="Statut suivi ML"
             />
           </div>
@@ -223,53 +207,19 @@ export function CfaCollaborationsList({
             <MultiSelectDropdown
               options={formationOptions}
               value={formations}
-              onChange={(v) => onParamsChange({ formation: v.length > 0 ? v.join(",") : undefined, page: undefined })}
+              onChange={filtrerFormations}
               placeholder="Toutes les formations"
             />
           </div>
         </div>
 
-        {(collabStatuses.length > 0 || formations.length > 0) && (
-          <div className={filterStyles.tagsRow}>
-            {collabStatuses.map((status) => (
-              <Tag
-                key={status}
-                pressed
-                nativeButtonProps={{
-                  onClick: () =>
-                    onParamsChange({
-                      collab_status: collabStatuses.filter((s) => s !== status).join(",") || undefined,
-                      page: undefined,
-                    }),
-                }}
-              >
-                {ACTIVE_COLLAB_STATUS_LABELS[status as CfaCollaborationStatus] ?? status}
-              </Tag>
-            ))}
-            {formations.map((f) => (
-              <Tag
-                key={f}
-                pressed
-                nativeButtonProps={{
-                  onClick: () =>
-                    onParamsChange({
-                      formation: formations.filter((v) => v !== f).join(",") || undefined,
-                      page: undefined,
-                    }),
-                }}
-              >
-                {f}
-              </Tag>
-            ))}
-            <button
-              type="button"
-              className={filterStyles.resetButton}
-              onClick={() => onParamsChange({ collab_status: undefined, formation: undefined, page: undefined })}
-            >
-              Réinitialiser les filtres
-            </button>
-          </div>
-        )}
+        <CfaFiltresActifs
+          collabStatuses={collabStatuses}
+          formations={formations}
+          libellesStatut={ACTIVE_COLLAB_STATUS_LABELS}
+          page={undefined}
+          onParamsChange={onParamsChange}
+        />
       </div>
 
       <Tabs

@@ -1,17 +1,3 @@
-.monthTableEmpty {
-  display: flex;
-  flex-direction: column;
-  gap: 2rem;
-  align-items: flex-start;
-  margin-top: 1rem;
-}
-
-.monthTableTitle {
-  margin: 0;
-  color: var(--text-title-blue-france);
-  text-align: left;
-}
-
 .monthTableEmptyText {
   margin: 0;
   font-style: italic;
@@ -35,14 +21,6 @@
   text-transform: uppercase;
 }
 
-.prioritaireBadge {
-  gap: 0.2rem;
-}
-
-.noWrapBadge {
-  white-space: nowrap;
-}
-
 .monthSection {
   padding: 1.5rem 0 0.5rem;
 }
@@ -58,12 +36,6 @@
   font-size: 1.25rem;
   font-weight: 700;
   color: var(--text-title-blue-france);
-}
-
-.monthHeaderActions {
-  display: flex;
-  gap: 1rem;
-  align-items: center;
 }
 
 /* Effectif du mois, en retrait du titre (maquette). */

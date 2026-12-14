@@ -3,9 +3,9 @@
 import { Tooltip } from "@codegouvfr/react-dsfr/Tooltip";
 
 import { DsfrLink } from "@/app/_components/link/DsfrLink";
+import { formatDate } from "@/app/_utils/date.utils";
 import { DECA_TOOLTIP_TEXT } from "@/common/types/cfaRuptures";
 import { COMPTE_SETTINGS_HREF } from "@/common/utils/compteSettings";
-import { formatDateNumericDayMonthYear } from "@/common/utils/dateUtils";
 import { useOrganisationOrganisme } from "@/hooks/organismes";
 import { useErp } from "@/hooks/useErp";
 
@@ -54,7 +54,7 @@ export function CfaEffectifsHeader({ isAllowedDeca }: CfaEffectifsHeaderProps) {
         {sourceResolved && state === "erp" && (
           <>
             Sources de ces données : <strong>Votre ERP{erpNames ? ` ${erpNames}` : ""}</strong>
-            {configurationDate && <>, connecté le {formatDateNumericDayMonthYear(configurationDate)}</>}
+            {configurationDate && <>, connecté le {formatDate(configurationDate)}</>}
             {showsDeca ? (
               <>
                 {" "}

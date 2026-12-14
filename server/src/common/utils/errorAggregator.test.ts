@@ -3,7 +3,12 @@ import { describe, it, expect, vi, beforeEach } from "vitest";
 
 import { createErrorAggregator } from "./errorAggregator";
 
-const scope = { setTag: vi.fn(), setFingerprint: vi.fn(), setContext: vi.fn() };
+const scope = {
+  setTag: vi.fn(),
+  setFingerprint: vi.fn(),
+  setContext: vi.fn(),
+  getScopeData: vi.fn(() => ({ tags: {} as Record<string, string> })),
+};
 
 vi.mock("@sentry/node", () => ({
   captureException: vi.fn(),
@@ -14,6 +19,8 @@ beforeEach(() => {
   vi.mocked(captureException).mockClear();
   scope.setFingerprint.mockClear();
   scope.setContext.mockClear();
+  scope.setTag.mockClear();
+  scope.getScopeData.mockReturnValue({ tags: {} });
 });
 
 function contextOf(call = 0) {
@@ -23,6 +30,25 @@ function contextOf(call = 0) {
 // La normalisation des clés de cause est testée dans shared/observability/sentryPolicy.test.ts.
 
 describe("createErrorAggregator", () => {
+  it("pose son nom en tag job hors d'un job", () => {
+    const agg = createErrorAggregator("process-ingestion");
+    agg.record(new Error("boom"));
+    agg.flush();
+
+    expect(scope.setTag).toHaveBeenCalledWith("job", "process-ingestion");
+  });
+
+  // Le nom du job, et non celui de l'agrégateur, donne le niveau d'alerte via JOB_META.
+  it("garde le tag job posé par job-processor", () => {
+    scope.getScopeData.mockReturnValue({ tags: { job: "hydrate:effectifs-formation-niveaux" } });
+    const agg = createErrorAggregator("hydrate-effectifs-formations-niveaux");
+    agg.record(new Error("boom"));
+    agg.flush();
+
+    expect(scope.setTag).not.toHaveBeenCalledWith("job", expect.anything());
+    expect(scope.setFingerprint).toHaveBeenCalledWith(["job-error-summary", "hydrate-effectifs-formations-niveaux"]);
+  });
+
   it("n'émet rien sans échec", () => {
     const agg = createErrorAggregator("job");
     agg.ok(100);

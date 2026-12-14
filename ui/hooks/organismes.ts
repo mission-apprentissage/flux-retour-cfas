@@ -155,12 +155,3 @@ export function useOrganismesNormalizedLists(organismes: Organisme[]) {
     organismesNonRetenus,
   };
 }
-
-export function useOrganismesDuplicatsLists() {
-  const { data: organismesDuplicats, isLoading } = useQuery<Organisme[], HTTPError>({
-    queryKey: ["admin/organismes-duplicates"],
-    queryFn: () => _get("/api/v1/admin/organismes-duplicates"),
-  });
-
-  return { organismesDuplicats, isLoading };
-}

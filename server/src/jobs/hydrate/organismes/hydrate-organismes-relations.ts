@@ -3,10 +3,10 @@ import { subMonths } from "date-fns";
 import { ObjectId, type AnyBulkWriteOperation } from "mongodb";
 import { NATURE_ORGANISME_DE_FORMATION } from "shared/constants";
 import { IOrganisme, type IFormationCatalogue, type IRelatedOrganisme } from "shared/models";
+import { stripEmptyFields } from "shared/utils";
 
 import parentLogger from "@/common/logger";
 import { formationsCatalogueDb, organismesDb } from "@/common/model/collections";
-import { stripEmptyFields } from "@/common/utils/miscUtils";
 
 const logger = parentLogger.child({
   module: "job:hydrate:organismes-relations",

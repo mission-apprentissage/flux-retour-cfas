@@ -10,6 +10,11 @@ export function reportError(error: unknown, extra?: Record<string, unknown>): vo
   captureException(error, extra ? { extra } : undefined);
 }
 
+/** Ressource supprimée ou hors périmètre (HTTP 404) : la page l'affiche, ce n'est pas un défaut. */
+export function estRessourceIntrouvable(error: unknown): boolean {
+  return typeof error === "object" && error !== null && "statusCode" in error && error.statusCode === 404;
+}
+
 /**
  * Erreur remontée jusqu'à une frontière React : la page a cessé de s'afficher et
  * l'usager voit un écran d'erreur. C'est le seul cas de l'UI qui vaut mieux que
@@ -18,6 +23,9 @@ export function reportError(error: unknown, extra?: Record<string, unknown>): vo
 export function reportBoundaryError(error: unknown, boundary: string): void {
   if (publicConfig.env === "local") {
     console.error(`[${boundary}]`, error); // eslint-disable-line no-console
+  }
+  if (estRessourceIntrouvable(error)) {
+    return;
   }
   withScope((scope) => {
     scope.setTag("alert_tier", "jour");

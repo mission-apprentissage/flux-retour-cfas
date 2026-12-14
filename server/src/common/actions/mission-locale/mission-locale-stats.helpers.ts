@@ -406,12 +406,11 @@ export const buildSegmentViewExpr = (
   }
 };
 
-export const SEGMENT_VIEW_KEYS = Object.keys(EMPTY_SEGMENT_STATS) as Array<keyof ISegmentStats>;
-export const COLLAB_VIEW_KEYS = Object.keys(EMPTY_COLLAB_SEGMENT_STATS) as Array<keyof ICollabSegmentStats>;
+const COLLAB_VIEW_KEYS = Object.keys(EMPTY_COLLAB_SEGMENT_STATS) as Array<keyof ICollabSegmentStats>;
 
 /** Accumulateurs `$sum` d'une vue segment, pour agréger plusieurs ML. */
-export const buildSegmentSumAccumulators = (viewPath = "$view", keys: readonly string[] = COLLAB_VIEW_KEYS) =>
-  Object.fromEntries(keys.map((key) => [key, { $sum: { $ifNull: [`${viewPath}.${key}`, 0] } }]));
+export const buildSegmentSumAccumulators = () =>
+  Object.fromEntries(COLLAB_VIEW_KEYS.map((key) => [key, { $sum: { $ifNull: [`$view.${key}`, 0] } }]));
 
 /** Dernier document de stats par ML dans la fenêtre, avec `stats` et `segments`. */
 export const buildLatestPerMlStages = (

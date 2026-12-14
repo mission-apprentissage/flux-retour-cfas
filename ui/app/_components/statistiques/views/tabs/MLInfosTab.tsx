@@ -1,9 +1,11 @@
 import { fr } from "@codegouvfr/react-dsfr";
 import type { ReactNode } from "react";
 
+import { formatDate } from "@/app/_utils/date.utils";
+
 import type { IMissionLocaleDetailResponse } from "../../hooks/useStatsQueries";
 import { CopyButton } from "../../ui/CopyButton";
-import { formatDateCourte, safeHttpUrl } from "../../utils";
+import { safeHttpUrl } from "../../utils";
 import { MlAdminRdvUrlEditor } from "../MlAdminRdvUrlEditor";
 
 import styles from "./FicheInfosTab.module.css";
@@ -54,8 +56,12 @@ export function MLInfosTab({
       <h2 className={styles.titre}>Infos et coordonnées</h2>
       <dl className={styles.grille}>
         <div className={styles.ligne}>
-          <Info label="Premier compte créé">{formatDateCourte(indicateurs.premier_compte_at) ?? NON_RENSEIGNE}</Info>
-          <Info label="Dernière activité">{formatDateCourte(indicateurs.derniere_activite_at) ?? NON_RENSEIGNE}</Info>
+          <Info label="Premier compte créé">
+            {indicateurs.premier_compte_at ? formatDate(indicateurs.premier_compte_at) : NON_RENSEIGNE}
+          </Info>
+          <Info label="Dernière activité">
+            {indicateurs.derniere_activite_at ? formatDate(indicateurs.derniere_activite_at) : NON_RENSEIGNE}
+          </Info>
         </div>
         <Info label="SIRET">{avecCopie(ml.siret, "Copier le SIRET")}</Info>
         <Info label="Adresse">{formatAdresse(ml.adresse) ?? NON_RENSEIGNE}</Info>

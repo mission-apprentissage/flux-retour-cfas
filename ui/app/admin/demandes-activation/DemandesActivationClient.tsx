@@ -39,6 +39,7 @@ import {
 import { TableSkeleton } from "@/app/_components/suspense/LoadingSkeletons";
 import { formatDate } from "@/app/_utils/date.utils";
 import { PAGES } from "@/app/_utils/routes.utils";
+import { getUserDisplayName } from "@/app/_utils/user.utils";
 import { AdminPageHeader } from "@/app/admin/_components/AdminPageHeader";
 import { AdminTable } from "@/app/admin/_components/AdminTable";
 import { _get, _post, _put } from "@/common/httpClient";
@@ -544,9 +545,7 @@ export default function DemandesActivationClient() {
           )}
           {demande.fonction && <p className="fr-text--xs fr-mb-0">{demande.fonction}</p>}
           {demande.compte && (demande.compte.prenom || demande.compte.nom) && (
-            <p className="fr-text--xs fr-mb-0">
-              {[demande.compte.prenom, demande.compte.nom].filter(Boolean).join(" ")}
-            </p>
+            <p className="fr-text--xs fr-mb-0">{getUserDisplayName(demande.compte)}</p>
           )}
           {demande.commentaire && (
             <Tooltip kind="hover" title={demande.commentaire}>

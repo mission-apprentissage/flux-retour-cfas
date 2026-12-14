@@ -11,7 +11,7 @@ import { toFormikValidationSchema } from "zod-formik-adapter";
 import { USER_STATUS_LABELS } from "@/common/constants/usersConstants";
 import { _delete, _put, _post } from "@/common/httpClient";
 import { getApiErrorMessage, getServerErrorMessage } from "@/common/rateLimit";
-import { reportError } from "@/common/reportError";
+import { estRessourceIntrouvable, reportError } from "@/common/reportError";
 import { UserNormalized } from "@/modules/admin/users/models/users";
 
 import userSchema from "../../../modules/admin/userSchema";
@@ -129,7 +129,10 @@ const UserForm = ({
           }
         }
       } catch (e) {
-        reportError(e, { action: "creation-utilisateur" });
+        // Un 404 signifie que l'utilisateur a été supprimé entre-temps : le message suffit.
+        if (!estRessourceIntrouvable(e)) {
+          reportError(e, { action: "enregistrement-utilisateur" });
+        }
         setAlert({
           message: getApiErrorMessage(e, "Une erreur est survenue"),
           severity: "error",

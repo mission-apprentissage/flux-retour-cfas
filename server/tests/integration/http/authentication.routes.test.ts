@@ -318,6 +318,52 @@ describe("Authentification", () => {
       assert.strictEqual(await usersMigrationDb().countDocuments({ email: "nouveau@tdb.local" }), 1);
     });
 
+    describe("pour une mission locale", () => {
+      const ML_ID = new ObjectId(id(50));
+      const copieAuChoix = {
+        type: "MISSION_LOCALE",
+        nom: "MA MISSION LOCALE",
+        ml_id: 481,
+        derniere_activite: "2022-10-09T08:00:00.000Z",
+        adresse: { departement: "33", code_postal: "33000", commune: "Bordeaux" },
+      };
+
+      beforeEach(async () => {
+        await organisationsDb().insertOne({
+          _id: ML_ID,
+          created_at: new Date(date),
+          type: "MISSION_LOCALE",
+          nom: "MA MISSION LOCALE",
+          ml_id: 481,
+          derniere_activite: new Date("2022-10-09T17:30:00.000Z"),
+          adresse: { departement: "33", code_postal: "33000", commune: "Bordeaux" },
+        });
+      });
+
+      it("rattache l'agent à la ML existante même si sa dernière activité a changé depuis le choix", async () => {
+        const response = await httpClient.post(
+          "/api/v1/auth/register",
+          registrationBody("Abcdefghijk1!", copieAuChoix)
+        );
+
+        assert.strictEqual(response.status, 200);
+        const user = await usersMigrationDb().findOne({ email: "nouveau@tdb.local" });
+        assert.strictEqual(user?.organisation_id.toString(), ML_ID.toString());
+        assert.strictEqual(await organisationsDb().countDocuments({ ml_id: 481 }), 1);
+      });
+
+      it("refuse une ML inconnue sans rien créer", async () => {
+        const response = await httpClient.post(
+          "/api/v1/auth/register",
+          registrationBody("Abcdefghijk1!", { ...copieAuChoix, ml_id: 9999 })
+        );
+
+        assert.strictEqual(response.status, 400);
+        assert.strictEqual(await organisationsDb().countDocuments({ type: "MISSION_LOCALE" }), 1);
+        assert.strictEqual(await usersMigrationDb().countDocuments({}), 0);
+      });
+    });
+
     it("Exige 20 caractères pour une organisation ADMINISTRATEUR", async () => {
       const response = await httpClient.post(
         "/api/v1/auth/register",

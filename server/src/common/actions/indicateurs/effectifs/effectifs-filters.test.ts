@@ -68,78 +68,12 @@ describe("Filtres Indicateurs", () => {
       ]);
     });
 
-    it("Gère le filtre organisme_reseaux", () => {
-      const stages = buildEffectifMongoFilters(
-        {
-          date: currentDate,
-          organisme_reseaux: ["AGRI"],
-        },
-        true
-      );
-      assert.deepStrictEqual(stages, [
-        {
-          annee_scolaire: {
-            $in: ["2023-2023", "2022-2023"],
-          },
-          "_computed.organisme.reseaux": {
-            $in: ["AGRI"],
-          },
-        },
-        {},
-      ]);
-    });
-
-    it("Gère le filtre formation_cfds", () => {
-      const stages = buildEffectifMongoFilters(
-        {
-          date: currentDate,
-          formation_cfds: ["25021000"],
-        },
-        true
-      );
-      assert.deepStrictEqual(stages, [
-        {
-          annee_scolaire: {
-            $in: ["2023-2023", "2022-2023"],
-          },
-          "formation.cfd": {
-            $in: ["25021000"],
-          },
-        },
-        {},
-      ]);
-    });
-
-    it("Gère le filtre formation_niveaux", () => {
-      const stages = buildEffectifMongoFilters(
-        {
-          date: currentDate,
-          formation_niveaux: ["2"],
-        },
-        true
-      );
-      assert.deepStrictEqual(stages, [
-        {
-          annee_scolaire: {
-            $in: ["2023-2023", "2022-2023"],
-          },
-          "formation.niveau": {
-            $in: ["2"],
-          },
-        },
-        {},
-      ]);
-    });
-
     it("Gère tous les filtres en même temps", () => {
       const stages = buildEffectifMongoFilters(
         {
           date: currentDate,
           organisme_regions: ["25"],
           organisme_departements: ["56"],
-          organisme_reseaux: ["AGRI"],
-          formation_cfds: ["25021000"],
-          formation_niveaux: ["2"],
         },
         true
       );
@@ -153,15 +87,6 @@ describe("Filtres Indicateurs", () => {
           },
           "_computed.organisme.departement": {
             $in: ["56"],
-          },
-          "_computed.organisme.reseaux": {
-            $in: ["AGRI"],
-          },
-          "formation.cfd": {
-            $in: ["25021000"],
-          },
-          "formation.niveau": {
-            $in: ["2"],
           },
         },
         {},

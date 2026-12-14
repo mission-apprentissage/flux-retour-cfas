@@ -8,6 +8,7 @@ import { useState, useEffect, useRef } from "react";
 import { SearchField } from "@/app/_components/common/SearchField";
 import { FTHeader } from "@/app/_components/france-travail/FTHeader";
 import { useMoisTraites, useArborescence } from "@/app/_components/france-travail/hooks/useFranceTravailQueries";
+import { telechargerExport } from "@/app/_components/france-travail/utils/telechargerExport";
 import { DsfrLink } from "@/app/_components/link/DsfrLink";
 import { usePlausibleAppTracking } from "@/app/_hooks/plausible";
 import { reportError } from "@/common/reportError";
@@ -71,37 +72,10 @@ export default function DejaTraitesClient() {
   const handleDownload = async () => {
     setDownloadError(null);
     try {
-      const response = await fetch(
+      await telechargerExport(
         `${publicConfig.baseUrl}/api/v1/organisation/france-travail/export/effectifs-traites`,
-        {
-          method: "GET",
-          credentials: "include",
-        }
+        "dossiers-traites"
       );
-
-      if (!response.ok) {
-        throw new Error("Erreur lors du téléchargement");
-      }
-
-      const blob = await response.blob();
-      const url = window.URL.createObjectURL(blob);
-      const a = document.createElement("a");
-      a.href = url;
-
-      const contentDisposition = response.headers.get("content-disposition");
-      let filename = `dossiers-traites-${new Date().toISOString().split("T")[0]}.xlsx`;
-      if (contentDisposition) {
-        const filenameMatch = contentDisposition.match(/filename="?([^"]+)"?/);
-        if (filenameMatch) {
-          filename = filenameMatch[1];
-        }
-      }
-
-      a.download = filename;
-      document.body.appendChild(a);
-      a.click();
-      window.URL.revokeObjectURL(url);
-      document.body.removeChild(a);
 
       trackPlausibleEvent("isc_telechargement_liste_traitee");
     } catch (error) {

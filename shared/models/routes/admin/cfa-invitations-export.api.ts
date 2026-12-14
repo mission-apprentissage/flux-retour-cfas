@@ -22,7 +22,7 @@ const zCfaInvitationExportRow = z.object({
 
 export type ICfaInvitationExportRow = z.output<typeof zCfaInvitationExportRow>;
 
-export const zCfaInvitationsExportResponse = z.object({
+const zCfaInvitationsExportResponse = z.object({
   invitations: z.array(zCfaInvitationExportRow),
 });
 

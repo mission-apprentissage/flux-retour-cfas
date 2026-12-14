@@ -8,20 +8,6 @@ import { getMongodbClient } from "@/common/mongodb";
 import { __dirname } from "@/common/utils/esmUtils";
 
 const myConfig = {
-  mongodb: {
-    url: process.env.FLUX_RETOUR_CFAS_MONGODB_URI as string,
-
-    // in URL
-    databaseName: "",
-
-    options: {
-      useNewUrlParser: true, // removes a deprecation warning when connecting
-      useUnifiedTopology: true, // removes a deprecating warning when connecting
-      //   connectTimeoutMS: 3600000, // increase connection timeout to 1 hour
-      //   socketTimeoutMS: 3600000, // increase socket timeout to 1 hour
-    },
-  },
-
   // The migrations dir, can be an relative or absolute path. Only edit this when really necessary.
   migrationsDir: path.join(__dirname(import.meta.url), "./db/migrations"),
 

@@ -12,6 +12,8 @@ import { SearchField } from "@/app/_components/common/SearchField";
 import { FullTable } from "@/app/_components/table/FullTable";
 import { ColumnData } from "@/app/_components/table/types";
 import { AdminInvitation, useAdminInvitations } from "@/app/_hooks/useAdminInvitations";
+import { formatDate } from "@/app/_utils/date.utils";
+import { getUserDisplayName } from "@/app/_utils/user.utils";
 import { _delete, _post } from "@/common/httpClient";
 import { getServerErrorMessage } from "@/common/rateLimit";
 
@@ -47,11 +49,6 @@ const ORGA_TYPE_LABELS: Record<string, string> = {
   FRANCE_TRAVAIL: "France Travail",
   ARML: "ARML",
 };
-
-function formatDate(iso?: string): string {
-  if (!iso) return "—";
-  return new Date(iso).toLocaleDateString("fr-FR");
-}
 
 function describeExpiration(expiresAt?: string): { label: string; severity: "success" | "warning" | "error" | "info" } {
   if (!expiresAt) return { label: "Jamais", severity: "info" };
@@ -157,7 +154,7 @@ export default function InvitationsTable({ status, organisation_id }: Invitation
         element: {
           recipient: (
             <div className={styles.cell}>
-              <p className={styles.body}>{[inv.prenom, inv.nom].filter(Boolean).join(" ") || "—"}</p>
+              <p className={styles.body}>{getUserDisplayName(inv) || "—"}</p>
               <p className={styles.caption}>{inv.email}</p>
             </div>
           ),
@@ -187,15 +184,13 @@ export default function InvitationsTable({ status, organisation_id }: Invitation
           ),
           author: inv.author ? (
             <div className={styles.cell}>
-              <p className={styles.captionPlain}>
-                {[inv.author.prenom, inv.author.nom].filter(Boolean).join(" ") || "—"}
-              </p>
+              <p className={styles.captionPlain}>{getUserDisplayName(inv.author) || "—"}</p>
               <p className={styles.caption}>{inv.author.email}</p>
             </div>
           ) : (
             "—"
           ),
-          created_at: formatDate(inv.created_at),
+          created_at: inv.created_at ? formatDate(inv.created_at) : "—",
           expires_at: (
             <Badge severity={expiration.severity} small>
               {expiration.label}

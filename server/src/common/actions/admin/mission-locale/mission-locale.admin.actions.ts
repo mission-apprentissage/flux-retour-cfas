@@ -1,7 +1,6 @@
 import * as Boom from "@hapi/boom";
 import { ObjectId } from "bson";
-import { IMissionLocaleStats, IOrganisationMissionLocale, IUpdateMissionLocaleEffectif } from "shared/models";
-import { CONNAISSANCE_ML_ENUM } from "shared/models/data/missionLocaleEffectif.model";
+import { IOrganisationMissionLocale } from "shared/models";
 
 import {
   missionLocaleEffectifsDb,
@@ -9,16 +8,12 @@ import {
   organisationsDb,
   usersMigrationDb,
 } from "@/common/model/collections";
-import { AuthContext } from "@/common/model/internal/AuthContext";
 import {
   updateEffectifMissionLocaleSnapshotAtMLActivation,
   updateEffectifMissionLocaleSnapshotAtOrganismeActivation,
 } from "@/jobs/hydrate/mission-locale/hydrate-mission-locale";
 
-import { createEffectifMissionLocaleLog } from "../../mission-locale/mission-locale-logs.actions";
 import { createOrUpdateMissionLocaleStats } from "../../mission-locale/mission-locale-stats.actions";
-import { computeSuiviDatesSet } from "../../mission-locale/mission-locale-suivi-dates";
-import { getMissionLocaleStat } from "../../mission-locale/mission-locale.actions";
 import { getOrganisationOrganismeByOrganismeId } from "../../organisations.actions";
 
 /**
@@ -77,225 +72,6 @@ export const getAllMlFromOrganisations = async (): Promise<Array<IOrganisationMi
 
   return mls as Array<IOrganisationMissionLocale>;
 };
-
-export const getMlFromOrganisations = async (id: string): Promise<IOrganisationMissionLocale | null> => {
-  const ml = await organisationsDb().findOne({
-    _id: new ObjectId(id),
-    type: "MISSION_LOCALE",
-  });
-
-  return ml as IOrganisationMissionLocale | null;
-};
-
-export const setEffectifMissionLocaleDataAdmin = async (
-  missionLocaleId: ObjectId,
-  effectifId: ObjectId,
-  data: IUpdateMissionLocaleEffectif,
-  user: AuthContext
-) => {
-  const { situation, situation_autre, commentaires, deja_connu, connaissance_ml } = data;
-
-  const mlEff = await missionLocaleEffectifsDb().findOne({
-    effectif_id: new ObjectId(effectifId),
-    mission_locale_id: new ObjectId(missionLocaleId),
-  });
-
-  if (!mlEff) {
-    throw Boom.notFound("Effectif introuvable");
-  }
-
-  const derivedDejaConnu =
-    connaissance_ml !== undefined && connaissance_ml !== null
-      ? connaissance_ml !== CONNAISSANCE_ML_ENUM.NON_CONNU
-      : deja_connu;
-
-  const shouldClearStaleConnaissanceMl = connaissance_ml === undefined && deja_connu !== undefined;
-
-  const setObject = {
-    ...(situation !== undefined ? { situation } : {}),
-    ...(derivedDejaConnu !== undefined ? { deja_connu: derivedDejaConnu } : {}),
-    ...(connaissance_ml !== undefined ? { connaissance_ml } : {}),
-    ...(situation_autre !== undefined ? { situation_autre } : {}),
-    ...(commentaires !== undefined ? { commentaires } : {}),
-  };
-
-  const logPayload = shouldClearStaleConnaissanceMl ? { ...setObject, connaissance_ml: null } : setObject;
-
-  await createEffectifMissionLocaleLog(mlEff?._id, logPayload, user, missionLocaleId);
-
-  const now = new Date();
-  const updated = await missionLocaleEffectifsDb().findOneAndUpdate(
-    {
-      effectif_id: new ObjectId(effectifId),
-      mission_locale_id: new ObjectId(missionLocaleId),
-    },
-    {
-      $set: {
-        ...setObject,
-        ...computeSuiviDatesSet(situation, Object.keys(setObject).length > 0, now),
-        updated_at: now,
-      },
-      ...(shouldClearStaleConnaissanceMl ? { $unset: { connaissance_ml: 1 } } : {}),
-    },
-    { upsert: true, returnDocument: "after" }
-  );
-
-  await createOrUpdateMissionLocaleStats(missionLocaleId);
-
-  return updated;
-};
-
-export const resetEffectifMissionLocaleDataAdmin = async (
-  missionLocaleId: ObjectId,
-  effectifId: ObjectId,
-  user: AuthContext
-) => {
-  const mlEff = await missionLocaleEffectifsDb().findOne({
-    effectif_id: new ObjectId(effectifId),
-    mission_locale_id: new ObjectId(missionLocaleId),
-  });
-
-  if (!mlEff) {
-    throw Boom.notFound("Effectif introuvable");
-  }
-
-  await createEffectifMissionLocaleLog(
-    mlEff?._id,
-    {
-      situation: undefined,
-      situation_autre: undefined,
-      commentaires: undefined,
-      deja_connu: undefined,
-      connaissance_ml: undefined,
-    },
-    user,
-    missionLocaleId
-  );
-
-  await missionLocaleEffectifsDb().updateOne(
-    {
-      effectif_id: new ObjectId(effectifId),
-      mission_locale_id: new ObjectId(missionLocaleId),
-    },
-    {
-      $set: {
-        updated_at: new Date(),
-      },
-      $unset: {
-        situation: 1,
-        situation_autre: 1,
-        deja_connu: 1,
-        connaissance_ml: 1,
-        commentaires: 1,
-        date_traitement: 1,
-        date_dernier_passage_a_recontacter: 1,
-        date_derniere_action_ml: 1,
-      },
-    }
-  );
-
-  await createOrUpdateMissionLocaleStats(missionLocaleId);
-};
-
-export const getMissionsLocalesStatsAdmin = async (arml: Array<string>) => {
-  const aggr = [
-    {
-      $match: {
-        type: "MISSION_LOCALE",
-        ...(arml && arml.length ? { arml_id: { $in: arml.map((id) => new ObjectId(id)) } } : {}),
-      },
-    },
-    {
-      $lookup: {
-        from: "missionLocaleStats",
-        let: { ml_id: "$_id" },
-        pipeline: [
-          {
-            $match: {
-              $expr: { $eq: ["$mission_locale_id", "$$ml_id"] },
-            },
-          },
-          {
-            $sort: { computed_day: -1 },
-          },
-          {
-            $limit: 1,
-          },
-        ],
-        as: "stats",
-      },
-    },
-    {
-      $unwind: {
-        path: "$stats",
-        preserveNullAndEmptyArrays: true,
-      },
-    },
-    {
-      $lookup: {
-        from: "organisations",
-        localField: "arml_id",
-        foreignField: "_id",
-        as: "arml",
-      },
-    },
-    {
-      $unwind: {
-        path: "$arml",
-        preserveNullAndEmptyArrays: true,
-      },
-    },
-    {
-      $addFields: {
-        stats: {
-          $ifNull: [
-            "$stats.stats",
-            {
-              total: 0,
-              a_traiter: 0,
-              traite: 0,
-              sans_statut: 0,
-              a_contacter: 0,
-              autres: 0,
-            },
-          ],
-        },
-      },
-    },
-    {
-      $project: {
-        _id: 1,
-        nom: { $trim: { input: "$nom" } },
-        code_postal: "$adresse.code_postal",
-        activated_at: 1,
-        arml_id: 1,
-        arml: "$arml.nom",
-        stats: 1,
-      },
-    },
-  ];
-
-  return organisationsDb().aggregate(aggr).toArray() as Promise<
-    Array<{
-      _id: ObjectId;
-      nom: string;
-      code_postal: string;
-      activated_at: Date;
-      arml_id: ObjectId;
-      stats: IMissionLocaleStats["stats"];
-    }>
-  >;
-};
-
-export const getMissionsLocalesStatsAdminById = async (
-  missionLocale: IOrganisationMissionLocale,
-  mineur?: boolean,
-  rqth?: boolean
-) => {
-  return getMissionLocaleStat(missionLocale, mineur, rqth);
-};
-
-// CFA
 
 export const activateOrganisme = async (date: Date, organisme_id: ObjectId) => {
   const organisation = await getOrganisationOrganismeByOrganismeId(organisme_id);

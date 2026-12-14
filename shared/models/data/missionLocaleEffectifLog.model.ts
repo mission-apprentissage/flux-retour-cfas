@@ -18,8 +18,7 @@ export const MISSION_LOCALE_LOG_EVENT = {
   WHATSAPP_NO_HELP: "WHATSAPP_NO_HELP",
 } as const;
 
-export const zMissionLocaleLogEvent = z.nativeEnum(MISSION_LOCALE_LOG_EVENT);
-export type IMissionLocaleLogEvent = z.infer<typeof zMissionLocaleLogEvent>;
+const zMissionLocaleLogEvent = z.nativeEnum(MISSION_LOCALE_LOG_EVENT);
 
 export const zMissionLocaleEffectifLog = z.object({
   _id: zObjectId,

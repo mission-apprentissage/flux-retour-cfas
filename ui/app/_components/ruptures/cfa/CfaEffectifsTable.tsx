@@ -3,14 +3,13 @@
 import { ToggleSwitch } from "@codegouvfr/react-dsfr/ToggleSwitch";
 import { Tooltip } from "@codegouvfr/react-dsfr/Tooltip";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import { Fragment } from "react";
 
 import { dePrenom } from "@/app/_utils/ruptures.utils";
 import type { ICfaEffectif } from "@/common/types/cfaRuptures";
 
 import sharedStyles from "../shared/ui/SortableTable.module.css";
-import { DateRuptureCell, SortableHeader } from "../shared/ui/SortableTableParts";
+import { DateRuptureCell, FormationCell, SortableHeader, useLigneCliquable } from "../shared/ui/SortableTableParts";
 
 import { CfaCollaborationBadge } from "./CfaCollaborationBadge";
 import styles from "./CfaEffectifsTable.module.css";
@@ -34,7 +33,7 @@ export function CfaEffectifsTable({
   onToggleRupture,
   showNonRuptureAlerts,
 }: CfaEffectifsTableProps) {
-  const router = useRouter();
+  const ligneCliquable = useLigneCliquable();
 
   if (effectifs.length === 0) {
     return <p className={styles.emptyMessage}>Aucun effectif trouvé.</p>;
@@ -113,22 +112,7 @@ export function CfaEffectifsTable({
 
             return (
               <Fragment key={effectif.id}>
-                <tr
-                  className={isOutOfRange ? undefined : sharedStyles.clickableRow}
-                  onClick={isOutOfRange ? undefined : () => router.push(`/cfa/${effectif.id}`)}
-                  onKeyDown={
-                    isOutOfRange
-                      ? undefined
-                      : (event) => {
-                          // n'agir que lorsque la ligne elle-même a le focus (pas un contrôle interne)
-                          if (event.target !== event.currentTarget) return;
-                          if (event.key === "Enter") router.push(`/cfa/${effectif.id}`);
-                        }
-                  }
-                  tabIndex={isOutOfRange ? undefined : 0}
-                  role={isOutOfRange ? undefined : "link"}
-                  aria-label={isOutOfRange ? undefined : `Voir le dossier de ${effectif.prenom} ${effectif.nom}`}
-                >
+                <tr {...(isOutOfRange ? {} : ligneCliquable(`/cfa/${effectif.id}`, effectif.prenom, effectif.nom))}>
                   <td>
                     <div className={`${sharedStyles.nameCell} ${rowClass ?? ""}`}>
                       {isOutOfRange ? (
@@ -180,12 +164,11 @@ export function CfaEffectifsTable({
                     </div>
                   </td>
                   <td>
-                    <div className={`${sharedStyles.formationCell} ${rowClass ?? ""}`}>
-                      <span>{effectif.libelle_formation}</span>
-                      {effectif.formation_niveau_libelle && (
-                        <span className={sharedStyles.formationNiveau}>{effectif.formation_niveau_libelle}</span>
-                      )}
-                    </div>
+                    <FormationCell
+                      libelle={effectif.libelle_formation}
+                      precision={effectif.formation_niveau_libelle}
+                      classeLigne={rowClass ?? ""}
+                    />
                   </td>
                   <td>
                     <div className={`${sharedStyles.dateCell} ${rowClass ?? ""}`}>

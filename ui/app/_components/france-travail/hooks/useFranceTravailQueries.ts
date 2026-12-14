@@ -13,7 +13,7 @@ import {
   IMoisTraitesResponse,
 } from "../types";
 
-export const franceTravailQueryKeys = {
+const franceTravailQueryKeys = {
   all: ["france-travail"] as const,
   arborescence: () => [...franceTravailQueryKeys.all, "arborescence"] as const,
   effectifsBySecteur: (codeSecteur: number, params: Record<string, unknown>) =>

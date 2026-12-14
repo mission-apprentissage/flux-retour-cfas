@@ -3,7 +3,7 @@
 import { Accordion } from "@codegouvfr/react-dsfr/Accordion";
 import { createModal } from "@codegouvfr/react-dsfr/Modal";
 import { useState } from "react";
-import { GC_SUPPRESSION_COMPTE_ELEMENT_LINK } from "shared";
+import { SUPPORT_PAGE_ACCUEIL } from "shared";
 
 import { usePlausibleAppTracking } from "@/app/_hooks/plausible";
 
@@ -134,8 +134,8 @@ export default function AideSiret() {
             </ul>
             <p>
               Concernant le Tableau de bord, demandez la suppression de votre compte utilisateur à{" "}
-              <AideLink href={GC_SUPPRESSION_COMPTE_ELEMENT_LINK}>notre service support</AideLink> pour pouvoir ensuite
-              créer un nouveau sur votre dernier SIRET.
+              <AideLink href={SUPPORT_PAGE_ACCUEIL}>notre service support</AideLink> pour pouvoir ensuite créer un
+              nouveau sur votre dernier SIRET.
             </p>
           </Accordion>
 

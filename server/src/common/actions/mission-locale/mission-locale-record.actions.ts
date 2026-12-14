@@ -13,12 +13,16 @@ import {
   organisationsDb,
   organismesDb,
 } from "@/common/model/collections";
-import { extractScoreInput, reportClassifierFailure, scoreEffectifs } from "@/common/services/classifier";
 
-import { normalisePersonIdentifiant } from "../personV2/personV2.actions";
 import { getCurrentStatutFromParcours } from "../shared/rupture-pipeline.utils";
 
-import { computedOrganismeMl, isDecaSnapshot, migrateMlRecordEffectifId } from "./mission-locale.actions";
+import {
+  calculerIdentifiantNormalise,
+  computedOrganismeMl,
+  isDecaSnapshot,
+  migrateMlRecordEffectifId,
+  scoreEffectifInBackground,
+} from "./mission-locale.actions";
 
 /**
  * Détermine la collection source d'un effectif CFA et sa date de naissance. L'ERP est interrogé
@@ -97,14 +101,7 @@ export async function ensureMissionLocaleEffectifRecord(
 
   const currentStatus = getCurrentStatutFromParcours(effectif._computed?.statut?.parcours, now);
 
-  const normalizedIdentifiant =
-    effectif.apprenant.nom && effectif.apprenant.prenom && effectif.apprenant.date_de_naissance
-      ? normalisePersonIdentifiant({
-          nom: effectif.apprenant.nom,
-          prenom: effectif.apprenant.prenom,
-          date_de_naissance: effectif.apprenant.date_de_naissance,
-        })
-      : undefined;
+  const normalizedIdentifiant = calculerIdentifiantNormalise(effectif);
 
   let existing = await missionLocaleEffectifsDb().findOne({
     effectif_id: newEffectifId,
@@ -342,32 +339,4 @@ async function resolveMissionLocaleOrganisationForEffectif(
   }
 
   return mlOrganisation;
-}
-
-export function scoreEffectifInBackground(missionLocaleEffectifId: ObjectId, effectif: IEffectif | IEffectifDECA) {
-  const scoreInput = extractScoreInput(effectif);
-  if (!scoreInput) return;
-
-  scoreEffectifs([scoreInput])
-    .then((result) => {
-      const score = result.scores?.[0];
-      if (score != null) {
-        return missionLocaleEffectifsDb().updateOne(
-          { _id: missionLocaleEffectifId },
-          {
-            $set: {
-              classification_reponse_appel: {
-                score,
-                model: result.model,
-                scored_at: new Date(),
-              },
-            },
-          }
-        );
-      }
-    })
-    .catch((err) => {
-      logger.warn({ err, effectif_id: effectif._id }, "Classifier scoring failed, continuing without score");
-      reportClassifierFailure("score-effectif", err, { effectif_id: effectif._id?.toString() });
-    });
 }

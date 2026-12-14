@@ -95,6 +95,15 @@ export function useMlListeFiltres() {
     tri,
     changerTri,
     filtresQuery,
+    proprietesFiltres: {
+      recherche,
+      onRechercheChange: setRecherche,
+      codesPostaux,
+      onCodesPostauxChange: changerCodesPostaux,
+      criteres,
+      onCriteresChange: changerCriteres,
+      onReinitialiser: reinitialiserFiltres,
+    },
     // le tri n'est pas un filtre : il ne masque aucun dossier et ne déclenche pas l'état « aucun résultat »
     filtresActifs: !!recherche || codesPostaux.length > 0 || criteres.length > 0,
   };

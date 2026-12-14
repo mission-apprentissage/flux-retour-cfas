@@ -2,9 +2,6 @@
   "extends": "@tsconfig/node22/tsconfig.json",
   "include": ["**/*.ts"],
   "exclude": ["**/node_modules"],
-  "paths": {
-    "shared/*": ["./*"]
-  },
   "compilerOptions": {
     "incremental": true,
     "strictPropertyInitialization": false,
