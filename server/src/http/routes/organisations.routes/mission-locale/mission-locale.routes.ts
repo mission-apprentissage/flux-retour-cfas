@@ -141,8 +141,7 @@ const getEffectifsParMoisMissionLocale: RouteHandler<MissionLocaleLocals> = asyn
     throw Boom.forbidden("No mission locale in session");
   }
 
-  const userId = req.user?._id ? new ObjectId(req.user._id) : undefined;
-  return await getAllEffectifsParMois(missionLocale, userId);
+  return await getAllEffectifsParMois(missionLocale);
 };
 
 const getEffectifsFusionnesMissionLocale: RouteHandler<MissionLocaleLocals> = async (req, { locals }) => {
