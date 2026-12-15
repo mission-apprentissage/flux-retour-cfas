@@ -62,7 +62,6 @@ import {
 
 import { estDossierMlTraite } from "./dossier-traite.actions";
 import { createEffectifMissionLocaleLog } from "./mission-locale-logs.actions";
-import { sommerPhotosPurges } from "./mission-locale-purges-stats.actions";
 import { createOrUpdateMissionLocaleStats } from "./mission-locale-stats.actions";
 import {
   buildEmptySegments,
@@ -3289,116 +3288,6 @@ export function scoreEffectifInBackground(missionLocaleEffectifId: ObjectId, eff
       reportClassifierFailure("score-effectif", err, { effectif_id: effectif._id?.toString() });
     });
 }
-
-const PURGED_STAT_KEYS = new Set([
-  "total",
-  "traite",
-  "rdv_pris",
-  "nouveau_projet",
-  "deja_accompagne",
-  "injoignables",
-  "coordonnees_incorrectes",
-  "autre",
-  "cherche_contrat",
-  "reorientation",
-  "ne_veut_pas_accompagnement",
-  "deja_connu",
-]);
-
-export const getMissionLocaleStat = async (
-  organisation: IOrganisationMissionLocale,
-  mineur?: boolean,
-  rqth?: boolean
-) => {
-  const mineurCondition = {
-    $gte: [
-      "$effectif_snapshot.apprenant.date_de_naissance",
-      new Date(new Date().setFullYear(new Date().getFullYear() - 18)),
-    ],
-  };
-  const rqthCondition = { $eq: ["$effectif_snapshot.apprenant.rqth", true] };
-
-  const withCondition = (cond?: Document) => {
-    if (!mineur && !rqth) {
-      return { $sum: cond ? { $cond: [cond, 1, 0] } : 1 };
-    }
-
-    const c = {
-      $sum: {
-        $cond: [
-          { $and: [...(cond ? [cond] : []), ...(mineur ? [mineurCondition] : []), ...(rqth ? [rqthCondition] : [])] },
-          1,
-          0,
-        ],
-      },
-    };
-    return c;
-  };
-
-  const effectifsMissionLocaleAggregation = [
-    ...(await missionLocaleBaseAggregation(organisation)),
-    {
-      $group: {
-        _id: null,
-        total: withCondition(),
-        a_traiter: withCondition({ $eq: ["$a_traiter", true] }),
-        traite: withCondition({ $eq: ["$a_traiter", false] }),
-        rdv_pris: withCondition({ $eq: ["$situation", SITUATION_ENUM.RDV_PRIS] }),
-        nouveau_projet: withCondition({
-          $or: [
-            { $eq: ["$situation", SITUATION_ENUM.NOUVEAU_PROJET] },
-            { $eq: ["$situation", SITUATION_ENUM.NOUVEAU_CONTRAT] },
-          ],
-        }),
-        deja_accompagne: withCondition({ $eq: ["$situation", SITUATION_ENUM.DEJA_ACCOMPAGNE] }),
-        contacte_sans_retour: withCondition({ $eq: ["$situation", SITUATION_ENUM.CONTACTE_SANS_RETOUR] }),
-        injoignables: withCondition({ $eq: ["$situation", SITUATION_ENUM.INJOIGNABLE_APRES_RELANCES] }),
-        coordonnees_incorrectes: withCondition({ $eq: ["$situation", SITUATION_ENUM.COORDONNEES_INCORRECT] }),
-        autre: withCondition({ $eq: ["$situation", SITUATION_ENUM.AUTRE] }),
-        cherche_contrat: withCondition({ $eq: ["$situation", SITUATION_ENUM.CHERCHE_CONTRAT] }),
-        reorientation: withCondition({ $eq: ["$situation", SITUATION_ENUM.REORIENTATION] }),
-        ne_veut_pas_accompagnement: withCondition({ $eq: ["$situation", SITUATION_ENUM.NE_VEUT_PAS_ACCOMPAGNEMENT] }),
-        deja_connu: withCondition({ $eq: ["$deja_connu", true] }),
-      },
-    },
-  ];
-
-  const data = (await missionLocaleEffectifsDb()
-    .aggregate(effectifsMissionLocaleAggregation)
-    .next()) as IMissionLocaleStats["stats"];
-  const live = data ?? {
-    total: 0,
-    a_traiter: 0,
-    traite: 0,
-    rdv_pris: 0,
-    nouveau_projet: 0,
-    deja_accompagne: 0,
-    contacte_sans_retour: 0,
-    injoignables: 0,
-    coordonnees_incorrectes: 0,
-    autre: 0,
-    cherche_contrat: 0,
-    reorientation: 0,
-    ne_veut_pas_accompagnement: 0,
-    deja_connu: 0,
-  };
-  if (mineur && rqth) {
-    return live;
-  }
-  const purged = await sommerPhotosPurges(organisation._id);
-  if (!purged) {
-    return live;
-  }
-  const prefix = mineur ? "mineur" : rqth ? "rqth" : null;
-  const purgedCounters: Record<string, number> = purged.stats;
-  return Object.fromEntries(
-    Object.entries(live).map(([key, value]) => {
-      if (!PURGED_STAT_KEYS.has(key) || (prefix && key === "deja_connu")) return [key, value];
-      const purgedKey = !prefix ? key : key === "total" ? prefix : `${prefix}_${key}`;
-      return [key, value + (purgedCounters[purgedKey] ?? 0)];
-    })
-  ) as typeof live;
-};
 
 const MERGEABLE_FIELDS = [
   "situation",

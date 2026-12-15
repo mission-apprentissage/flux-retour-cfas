@@ -13,13 +13,8 @@ import {
   updateEffectifMissionLocaleSnapshotAtOrganismeActivation,
 } from "@/jobs/hydrate/mission-locale/hydrate-mission-locale";
 
-import {
-  moisParis,
-  retirerMasquesALActivation,
-  sommerPurges,
-} from "../../mission-locale/mission-locale-purges-stats.actions";
+import { retirerMasquesALActivation } from "../../mission-locale/mission-locale-purges-stats.actions";
 import { createOrUpdateMissionLocaleStats } from "../../mission-locale/mission-locale-stats.actions";
-import { getMissionLocaleStat } from "../../mission-locale/mission-locale.actions";
 import { getOrganisationOrganismeByOrganismeId } from "../../organisations.actions";
 
 /**
@@ -167,8 +162,6 @@ export interface IMissionLocaleDetail {
   ml: IOrganisationMissionLocale;
   activated_at: Date | null;
   is_active: boolean;
-  has_cfa_collaboration: boolean;
-  traites_count: number;
 }
 
 export const getMissionLocaleMembers = async (missionLocaleId: ObjectId): Promise<IMissionLocaleMember[]> => {
@@ -218,26 +211,9 @@ export const getMissionLocaleDetail = async (missionLocaleId: ObjectId): Promise
     throw new Error(`Mission Locale not found: ${missionLocaleId}`);
   }
 
-  const now = new Date();
-  const [collaborationsVivantes, collaborationsPurgees, stats] = await Promise.all([
-    missionLocaleEffectifsDb().countDocuments(
-      {
-        mission_locale_id: missionLocaleId,
-        "organisme_data.acc_conjoint": true,
-        "organisme_data.acc_conjoint_at": { $lte: now },
-        soft_deleted: { $ne: true },
-      },
-      { limit: 1 }
-    ),
-    sommerPurges("collab", { missionLocaleIds: [missionLocaleId] }, { jusqua: moisParis(now) }),
-    getMissionLocaleStat(ml),
-  ]);
-
   return {
     ml,
     activated_at: ml.activated_at || null,
     is_active: !!ml.activated_at,
-    has_cfa_collaboration: collaborationsVivantes > 0 || collaborationsPurgees.envoyes > 0,
-    traites_count: stats.traite,
   };
 };

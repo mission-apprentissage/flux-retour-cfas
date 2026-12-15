@@ -581,8 +581,6 @@ export interface IMissionLocaleDetailResponse {
   };
   activated_at: string | null;
   is_active: boolean;
-  has_cfa_collaboration: boolean;
-  traites_count: number;
   peut_voir_nominatif: boolean;
   peut_imiter: boolean;
   indicateurs: Omit<IMlFicheIndicateurs, "premier_compte_at" | "derniere_activite_at"> & {

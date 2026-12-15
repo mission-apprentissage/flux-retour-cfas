@@ -8,10 +8,7 @@ import type { IOrganisation } from "shared/models/data/organisations.model";
 import { normalizeToUTCDay } from "shared/utils/date";
 import { beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 
-import {
-  activateMissionLocale,
-  getMissionLocaleDetail,
-} from "@/common/actions/admin/mission-locale/mission-locale.admin.actions";
+import { activateMissionLocale } from "@/common/actions/admin/mission-locale/mission-locale.admin.actions";
 import { getMissionLocaleFicheIndicateurs } from "@/common/actions/mission-locale/mission-locale-fiche.actions";
 import {
   createMissionLocaleStatsIfMissing,
@@ -21,7 +18,6 @@ import {
   getTraitementStatsByMissionLocale,
   setMissionLocaleStatsFields,
 } from "@/common/actions/mission-locale/mission-locale-stats.actions";
-import { getMissionLocaleStat } from "@/common/actions/mission-locale/mission-locale.actions";
 import {
   missionLocaleEffectifsDb,
   missionLocaleEffectifsLogDb,
@@ -377,7 +373,6 @@ describe("compteurs des photos ML à la purge des dossiers de suivi", () => {
       [avril, 1, 1],
     ]);
     expect((await photoDuJour()).stats).toMatchObject({ total: 2, traite: 2 });
-    expect(await getMissionLocaleStat(ML_ORGANISATION)).toMatchObject({ total: 2, traite: 2 });
   });
 
   it("n'écrit aucune contribution de photo pour un groupe dont aucun dossier n'est supprimé", async () => {
@@ -405,53 +400,5 @@ describe("compteurs des photos ML à la purge des dossiers de suivi", () => {
 
     expect(resultat.missionLocale.supprimes).toBe(0);
     expect(await missionLocaleStatsPurgesDb().countDocuments()).toBe(0);
-  });
-
-  it("garde les traités et la collaboration du détail admin d'une ML, dossiers masqués compris", async () => {
-    const { vivant, traite, masque } = jeu();
-    await inserer([vivant, traite, masque]);
-    const lire = async () => {
-      const { traites_count, has_cfa_collaboration } = await getMissionLocaleDetail(ML_ID);
-      return { traites_count, has_cfa_collaboration };
-    };
-    const avant = await lire();
-
-    await purgerDossiersSuivi({ maintenant });
-
-    expect(avant).toStrictEqual({ traites_count: 2, has_cfa_collaboration: false });
-    expect(await lire()).toStrictEqual(avant);
-  });
-
-  it("garde le stock admin d'une ML sans dossier vivant, et celui des mineurs hors déjà connus", async () => {
-    await inserer([
-      dossier({ situation: SITUATION_ENUM.CHERCHE_CONTRAT }),
-      dossier({ age: 17, situation: SITUATION_ENUM.RDV_PRIS, dejaConnu: true }),
-    ]);
-    const sansId = ({ _id, ...stats }: Record<string, unknown>) => stats;
-    const lire = async () =>
-      (await Promise.all([getMissionLocaleStat(ML_ORGANISATION), getMissionLocaleStat(ML_ORGANISATION, true)])).map(
-        sansId
-      );
-    const [tous, mineurs] = await lire();
-
-    await purgerDossiersSuivi({ maintenant });
-
-    expect(tous).toMatchObject({ total: 2, traite: 2, cherche_contrat: 1, rdv_pris: 1, deja_connu: 1 });
-    expect(mineurs).toMatchObject({ total: 1, traite: 1, rdv_pris: 1, deja_connu: 1 });
-    const [tousApres, mineursApres] = await lire();
-    expect(tousApres).toStrictEqual({ ...tous, a_traiter: 0 });
-    expect(mineursApres).toStrictEqual({ ...mineurs, a_traiter: 0, deja_connu: 0 });
-  });
-
-  it("garde les traités purgés dans l'admin ML, hors stock à traiter", async () => {
-    const { vivant, traite, jamaisTraite } = jeu();
-    await inserer([vivant, traite, jamaisTraite]);
-    const avant = await getMissionLocaleStat(ML_ORGANISATION);
-
-    await purgerDossiersSuivi({ maintenant });
-
-    expect(avant).toMatchObject({ total: 3, a_traiter: 1, traite: 2, rdv_pris: 2 });
-    expect(await getMissionLocaleStat(ML_ORGANISATION)).toStrictEqual({ ...avant, a_traiter: 0 });
-    expect((await getMissionLocaleDetail(ML_ID)).traites_count).toBe(2);
   });
 });

@@ -31,7 +31,7 @@ describe("getMissionLocaleDetail", () => {
     const inactive = await insertMl(null);
 
     const activeDetail = await getMissionLocaleDetail(active);
-    expect(activeDetail).toMatchObject({ is_active: true, traites_count: 0, has_cfa_collaboration: false });
+    expect(activeDetail).toMatchObject({ is_active: true });
     expect(activeDetail.activated_at).toEqual(new Date("2025-07-01"));
 
     const inactiveDetail = await getMissionLocaleDetail(inactive);
