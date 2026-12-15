@@ -280,8 +280,8 @@ export const updateVoeuxAffelnetEffectif = async (
   const { nom, prenom } = apprenant;
   const filter = {
     "raw.uai_etatblissement_formateur": uai,
-    "raw.prenom_1": { $regex: `^${prenom.toLowerCase()}$`, $options: "i" },
-    "raw.nom": { $regex: `^${nom.toLowerCase()}$`, $options: "i" },
+    "raw.prenom_1": { $regex: `^${escapeRegex(prenom)}$`, $options: "i" },
+    "raw.nom": { $regex: `^${escapeRegex(nom)}$`, $options: "i" },
     annee_scolaire_rentree: annee_scolaire.substring(0, 4),
   };
   const voeux = await voeuxAffelnetDb().find(filter).toArray();

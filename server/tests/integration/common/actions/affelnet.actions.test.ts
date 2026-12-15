@@ -1,4 +1,5 @@
 import { ObjectId } from "mongodb";
+import type { IEffectif } from "shared/models";
 import type { IEffectifDECA } from "shared/models/data/effectifsDECA.model";
 import { COLONNES_AFFELNET_CONSERVEES, type IVoeuAffelnet } from "shared/models/data/voeuxAffelnet.model";
 import { beforeEach, describe, expect, it } from "vitest";
@@ -6,6 +7,7 @@ import { beforeEach, describe, expect, it } from "vitest";
 import {
   findDeletedVoeux,
   getAffelnetVoeuxNonConcretise,
+  updateVoeuxAffelnetEffectif,
   updateVoeuxAffelnetEffectifDeca,
 } from "@/common/actions/affelnet.actions";
 import { voeuxAffelnetDb } from "@/common/model/collections";
@@ -92,6 +94,33 @@ describe("updateVoeuxAffelnetEffectifDeca", () => {
     await updateVoeuxAffelnetEffectifDeca(effectifDecaId, { ...contrat, organisme_formateur_id: null });
 
     expect(await voeu(_id)).not.toHaveProperty("effectif_deca_id");
+  });
+});
+
+describe("updateVoeuxAffelnetEffectif", () => {
+  it("relie l'effectif ERP au vœu quand le nom contient des caractères spéciaux de regex", async () => {
+    const effectifId = new ObjectId();
+    const _id = new ObjectId();
+    const autre = new ObjectId();
+    await voeuxAffelnetDb().insertMany([
+      {
+        ...nouveauVoeu(_id, AVANT),
+        raw: { ine: "a", nom: "D'ARC (DE)", prenom_1: "Jean+", uai_etatblissement_formateur: "0802004U" },
+      },
+      {
+        ...nouveauVoeu(autre, AVANT),
+        raw: { ine: "b", nom: "D'ARC DE", prenom_1: "Jeannn", uai_etatblissement_formateur: "0802004U" },
+      },
+    ]);
+    const effectif = {
+      apprenant: { nom: "d'arc (de)", prenom: "JEAN+" },
+      annee_scolaire: "2026-2027",
+    } as unknown as IEffectif;
+
+    await updateVoeuxAffelnetEffectif(effectifId, effectif, "0802004U");
+
+    expect((await voeu(_id))?.effectif_id).toEqual(effectifId);
+    expect(await voeu(autre)).not.toHaveProperty("effectif_id");
   });
 });
 
