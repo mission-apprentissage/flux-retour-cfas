@@ -5,6 +5,7 @@ import { format } from "date-fns";
 
 import logger from "@/common/logger";
 import { reportConfigurationIssueOnce } from "@/common/services/sentry/reportOnce";
+import { DOMAINE_AUTORISE_HORS_PRODUCTION, estAutoriseeHorsProduction } from "@/common/utils/emailsHorsProduction";
 import { createErrorAggregator } from "@/common/utils/errorAggregator";
 import config from "@/config";
 
@@ -43,13 +44,6 @@ const brevoErrorStatus = (error: unknown): number | "?" =>
 
 const errorMessage = (error: unknown): string | undefined => (error instanceof Error ? error.message : undefined);
 
-const DOMAINE_AUTORISE_HORS_PRODUCTION = "beta.gouv.fr";
-
-const estAutoriseeHorsProduction = (email: string) => {
-  const domaine = email.trim().toLowerCase().split("@")[1] ?? "";
-  return domaine === DOMAINE_AUTORISE_HORS_PRODUCTION || domaine.endsWith(`.${DOMAINE_AUTORISE_HORS_PRODUCTION}`);
-};
-
 export const sendTransactionalEmail = async (
   recipientEmail: string,
   templateId: number,
@@ -66,14 +60,14 @@ export const sendTransactionalEmail = async (
   const redirectTo = isProduction ? undefined : options.redirectRecipientInNonProdTo;
   if (!isProduction && !redirectTo) {
     logger.warn(
-      { templateId, realRecipient: recipientEmail, env: config.env },
+      { templateId, env: config.env },
       "Email Brevo non envoyé : aucune adresse de redirection fournie hors production"
     );
     return;
   }
   if (redirectTo && !estAutoriseeHorsProduction(redirectTo)) {
     logger.warn(
-      { templateId, realRecipient: recipientEmail, redirectTo, env: config.env },
+      { templateId, redirectTo, env: config.env },
       `Email Brevo non envoyé : adresse de redirection hors ${DOMAINE_AUTORISE_HORS_PRODUCTION} hors production`
     );
     return;
@@ -84,7 +78,7 @@ export const sendTransactionalEmail = async (
 
   if (isRedirected) {
     logger.info(
-      { templateId, realRecipient: recipientEmail, redirectedTo: finalRecipient, env: config.env },
+      { templateId, redirectedTo: finalRecipient, env: config.env },
       "Email Brevo redirigé vers l'utilisateur de test (hors production)"
     );
   }

@@ -99,6 +99,6 @@ _local_preprod_sync__help="Synchronize preprod database with production"
 _register "preprod:sync" "_local_preprod_sync"
 
 function _local_preprod_sync() {
-  "${SCRIPTS_SHARED_DIR}/run-playbook.sh" "sync-preprod.yml" "production"
+  "${SCRIPTS_DIR}/preprod-sync.sh"
 }
 

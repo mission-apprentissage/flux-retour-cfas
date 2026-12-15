@@ -13,8 +13,10 @@ import {
   TemplateName,
   TemplatePayloads,
 } from "@/common/services/mailer/mailer";
+import { DOMAINE_AUTORISE_HORS_PRODUCTION, estAutoriseeHorsProduction } from "@/common/utils/emailsHorsProduction";
 import { generateHtml } from "@/common/utils/emailsUtils";
 import { getErrorMessage } from "@/common/utils/errorUtils";
+import config from "@/config";
 import { mailer } from "@/services";
 
 function addEmail(userEmail: string, token: string, templateName: string, payload: unknown) {
@@ -106,6 +108,14 @@ export async function sendStoredEmail<T extends TemplateName>(
   template: EmailTemplate<T>,
   options?: SendEmailOptions
 ): Promise<void> {
+  if (config.env === "preprod" && !estAutoriseeHorsProduction(recipient)) {
+    logger.warn(
+      { template: templateName, env: config.env },
+      `Email non envoyé : destinataire hors ${DOMAINE_AUTORISE_HORS_PRODUCTION} en preprod`
+    );
+    return;
+  }
+
   const emailToken = randomUUID();
   try {
     template.data.token = emailToken;
