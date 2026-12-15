@@ -883,7 +883,7 @@ export const createFranceTravailEffectifSnapshot = async (effectif: IEffectif, w
       },
       { upsert: upsertCondition }
     );
-    withDedupe && upsertCondition && (await dedupeFranceTravailEffectifSnapshots(effectif._id, identifiant));
+    withDedupe && upsertCondition && (await dedupeFranceTravailEffectifSnapshots(identifiant));
   } catch (e) {
     logger.error({ err: e, effectifId: effectif._id }, "Error while creating France Travail effectif snapshot");
   }
@@ -944,32 +944,24 @@ export const filtreIdentifiantNormalise = (identifiant: IIdentifiantNormalise) =
   "identifiant_normalise.date_de_naissance": identifiant.date_de_naissance,
 });
 
-export const dedupeFranceTravailEffectifSnapshots = async (
-  effectifId: ObjectId,
-  identifiant: IIdentifiantNormalise | null
-) => {
+export const dedupeFranceTravailEffectifSnapshots = async (identifiant: IIdentifiantNormalise | null) => {
   if (!identifiant) {
     return;
   }
 
-  const foundPersons = await franceTravailEffectifsDb()
-    .find({ ...filtreIdentifiantNormalise(identifiant), soft_deleted: { $ne: true } })
+  const actifs = { ...filtreIdentifiantNormalise(identifiant), soft_deleted: { $ne: true } };
+  const [survivant, ...autres] = await franceTravailEffectifsDb()
+    .find(actifs, { projection: { _id: 1 } })
+    .sort({ "effectif_snapshot.transmitted_at": -1, created_at: -1, _id: -1 })
     .toArray();
 
-  if (!foundPersons || foundPersons.length <= 1) {
+  if (!survivant || autres.length === 0) {
     return;
   }
 
   await franceTravailEffectifsDb().updateMany(
-    {
-      ...filtreIdentifiantNormalise(identifiant),
-      _id: { $ne: effectifId },
-    },
-    {
-      $set: {
-        soft_deleted: true,
-      },
-    }
+    { ...actifs, _id: { $ne: survivant._id } },
+    { $set: { soft_deleted: true } }
   );
 };
 

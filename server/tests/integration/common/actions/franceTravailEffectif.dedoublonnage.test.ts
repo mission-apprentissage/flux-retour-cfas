@@ -59,6 +59,15 @@ describe("dédoublonnage des dossiers France Travail sur l'identité", () => {
     expect(await masques()).toStrictEqual([ancien._id.toString()]);
   });
 
+  it("garde un seul dossier quand deux dossiers de la même personne sont traités en même temps", async () => {
+    const premier = { ...effectifInscrit(), transmitted_at: new Date("2026-09-02T00:00:00Z") };
+    const second = { ...effectifInscrit(), transmitted_at: new Date("2026-10-02T00:00:00Z") };
+
+    await Promise.all([createFranceTravailEffectifSnapshot(premier), createFranceTravailEffectifSnapshot(second)]);
+
+    expect(await masques()).toStrictEqual([premier._id.toString()]);
+  });
+
   it("garde le dossier le plus récemment transmis pour chaque personne", async () => {
     const ancien = { ...effectifInscrit(), transmitted_at: new Date("2026-09-02T00:00:00Z") };
     const recent = { ...effectifInscrit(), transmitted_at: new Date("2026-10-02T00:00:00Z") };
