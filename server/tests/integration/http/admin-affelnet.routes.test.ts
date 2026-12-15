@@ -113,4 +113,18 @@ describe("POST /api/v1/admin/affelnet/create", () => {
 
     expect(await voeuDe("INE1")).not.toHaveProperty("deleted_at");
   });
+
+  it("ne marque supprimés que les vœux de la campagne la plus récente du fichier", async () => {
+    await importer([
+      ligne("INE2025", { annee_scolaire_rentree: "2025" }),
+      ligne("AUTRE2025", { annee_scolaire_rentree: "2025" }),
+      ligne("RETIRE2026"),
+    ]);
+    vi.setSystemTime(new Date("2026-11-19T11:00:00Z"));
+
+    await importer([ligne("AUTRE2025", { annee_scolaire_rentree: "2025" }), ligne("INE2026")]);
+
+    expect(await voeuDe("INE2025")).not.toHaveProperty("deleted_at");
+    expect((await voeuDe("RETIRE2026"))?.deleted_at).toBeInstanceOf(Date);
+  });
 });

@@ -34,27 +34,36 @@ const nouveauVoeu = (_id: ObjectId, updated_at: Date): IVoeuAffelnet => ({
 });
 
 describe("findDeletedVoeux", () => {
+  const campagnePrecedente = new ObjectId();
+
   beforeEach(async () => {
     await voeuxAffelnetDb().insertMany([
       nouveauVoeu(ids.absent, AVANT),
       { ...nouveauVoeu(ids.dejaSupprime, AVANT), deleted_at: PREMIERE_SUPPRESSION },
       nouveauVoeu(ids.importe, IMPORT),
+      { ...nouveauVoeu(campagnePrecedente, AVANT), annee_scolaire_rentree: "2025" },
     ]);
   });
 
   it("marque supprimés les seuls vœux absents de l'import qui ne l'étaient pas déjà", async () => {
-    expect(await findDeletedVoeux(IMPORT)).toBe(1);
+    expect(await findDeletedVoeux(IMPORT, "2026")).toBe(1);
 
     expect((await voeu(ids.absent))?.deleted_at).toBeInstanceOf(Date);
     expect((await voeu(ids.dejaSupprime))?.deleted_at).toEqual(PREMIERE_SUPPRESSION);
     expect(await voeu(ids.importe)).not.toHaveProperty("deleted_at");
   });
 
+  it("laisse les vœux des campagnes précédentes", async () => {
+    await findDeletedVoeux(IMPORT, "2026");
+
+    expect(await voeu(campagnePrecedente)).not.toHaveProperty("deleted_at");
+  });
+
   it("ne change plus rien au second passage", async () => {
-    await findDeletedVoeux(IMPORT);
+    await findDeletedVoeux(IMPORT, "2026");
     const premier = (await voeu(ids.absent))?.deleted_at;
 
-    expect(await findDeletedVoeux(IMPORT)).toBe(0);
+    expect(await findDeletedVoeux(IMPORT, "2026")).toBe(0);
     expect((await voeu(ids.absent))?.deleted_at).toEqual(premier);
   });
 });

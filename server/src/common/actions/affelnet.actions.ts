@@ -6,9 +6,9 @@ import { escapeRegex } from "shared/utils";
 
 import { voeuxAffelnetDb } from "../model/collections";
 
-export const findDeletedVoeux = async (importDate: Date) => {
+export const findDeletedVoeux = async (importDate: Date, campagne: string) => {
   const { modifiedCount } = await voeuxAffelnetDb().updateMany(
-    { updated_at: { $lt: importDate }, deleted_at: { $exists: false } },
+    { annee_scolaire_rentree: campagne, updated_at: { $lt: importDate }, deleted_at: { $exists: false } },
     { $set: { deleted_at: new Date() } }
   );
   return modifiedCount;

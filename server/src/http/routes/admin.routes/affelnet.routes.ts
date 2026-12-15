@@ -244,7 +244,8 @@ const createVoeux: RouteHandler = async (req) => {
 
   logger.info("Voeux mis à jour");
   logger.info("Lancement de la recherche des voeux supprimés");
-  await findDeletedVoeux(currentDate);
+  const campagne = lignes.reduce((max, voeu) => Math.max(max, Number(voeu.annee_scolaire_rentree)), 0);
+  await findDeletedVoeux(currentDate, String(campagne));
   logger.info("Fin de la recherche des voeux supprimés");
   return;
 };
