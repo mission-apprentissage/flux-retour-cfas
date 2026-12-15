@@ -61,6 +61,7 @@ const filtreDossierMlAncien = (limite: Date) =>
   ({
     date_rupture: { $not: { $gte: limite } },
     "cfa_rupture_declaration.date_rupture": { $not: { $gte: limite } },
+    date_derniere_action_ml: { $not: { $gte: limite } },
     $nor: [{ "current_status.value": STATUT_APPRENANT.RUPTURANT, "current_status.date": { $gte: limite } }],
     $or: [
       { date_rupture: { $lt: limite } },

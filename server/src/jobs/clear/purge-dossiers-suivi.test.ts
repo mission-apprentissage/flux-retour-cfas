@@ -126,6 +126,22 @@ describe("purgerDossiersSuivi()", () => {
     expect(await idsMl()).toStrictEqual(ids([ruptureEnCours, declarationPlusRecente]));
   });
 
+  it("garde un dossier dont le conseiller s'est occupé depuis moins de deux ans", async () => {
+    const suiviRecent = dossierMl({
+      date_rupture: date("2024-09-21"),
+      current_status: { value: "APPRENTI", date: date("2026-09-01") },
+      situation: "RDV_PRIS",
+      date_derniere_action_ml: date("2026-10-01"),
+    });
+    const suiviAncien = dossierMl({ date_rupture: date("2024-09-21"), date_derniere_action_ml: date("2024-10-01") });
+    await insererMl([suiviRecent, suiviAncien]);
+
+    const resultat = await purgerDossiersSuivi({ maintenant });
+
+    expect(resultat.missionLocale.supprimes).toBe(1);
+    expect(await idsMl()).toStrictEqual(ids([suiviRecent]));
+  });
+
   it("supprime aussi les dossiers masqués rompus depuis plus de deux ans", async () => {
     await insererMl([dossierMl({ soft_deleted: true, date_rupture: date("2024-01-05") })]);
 
