@@ -11,6 +11,7 @@ export interface TransmissionDay {
   success: number;
   error: number;
   pending?: number;
+  non_conserves?: number;
   total: number;
 }
 
@@ -24,6 +25,7 @@ export const TRANSMISSIONS_COLUMNS = [
   { label: "Transmission", dataKey: "status", sortable: false },
   { label: "Effectifs transmis", dataKey: "success", sortable: false },
   { label: "Effectifs en échec", dataKey: "error", sortable: false },
+  { label: "Effectifs non conservés", dataKey: "non_conserves", sortable: false },
   { label: "Total effectifs", dataKey: "total", sortable: false },
   { label: "", dataKey: "actions", sortable: false },
 ];
@@ -59,6 +61,7 @@ export function ligneTransmissionParJour(
       ),
       success: formaterNombre(transmission.success),
       error: <span className={hasError ? styles.errorCount : undefined}>{formaterNombre(transmission.error)}</span>,
+      non_conserves: formaterNombre(transmission.non_conserves ?? 0),
       total: formaterNombre(transmission.total),
       actions: (
         <Button

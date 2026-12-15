@@ -1,5 +1,6 @@
 import { ObjectId } from "mongodb";
 import { SOURCE_APPRENANT } from "shared";
+import { EFFECTIF_HORS_CONSERVATION } from "shared/models/data/effectifs.model";
 import type { IEffectifQueue } from "shared/models/data/effectifsQueue.model";
 import type { IOrganisationCreate } from "shared/models/data/organisations.model";
 import type { IOrganisme } from "shared/models/data/organismes.model";
@@ -68,8 +69,35 @@ describe("Rapport de transmission", () => {
 
     expect(response.status).toBe(200);
     expect(response.data.data).toEqual([
-      { day: "2026-11-05", success: 1, error: 0, pending: 1, total: 2 },
-      { day: "2026-11-04", success: 0, error: 1, pending: 0, total: 1 },
+      { day: "2026-11-05", success: 1, error: 0, pending: 1, non_conserves: 0, total: 2 },
+      { day: "2026-11-04", success: 0, error: 1, pending: 0, non_conserves: 0, total: 1 },
+    ]);
+  });
+
+  it("compte à part les dossiers refusés hors conservation, ni transmis ni en échec", async () => {
+    const traite = { created_at: new Date("2026-11-05T09:00:00Z"), processed_at: new Date("2026-11-05T09:05:00Z") };
+    const horsConservation = { message: EFFECTIF_HORS_CONSERVATION, path: ["date_fin_formation"] };
+    await effectifsQueueDb().insertMany(
+      [
+        ligne({ ...traite, has_error: true, validation_errors: [horsConservation] }),
+        ligne({
+          ...traite,
+          has_error: true,
+          validation_errors: [horsConservation, { message: "Code postal invalide", path: ["code_postal"] }],
+        }),
+        ligne({ ...traite, has_error: false }),
+      ],
+      { bypassDocumentValidation: true }
+    );
+
+    const response = await requestAsOrganisation(
+      organisation,
+      "get",
+      `/api/v1/organismes/${organisme._id}/transmission`
+    );
+
+    expect(response.data.data).toEqual([
+      { day: "2026-11-05", success: 1, error: 1, pending: 0, non_conserves: 1, total: 3 },
     ]);
   });
 

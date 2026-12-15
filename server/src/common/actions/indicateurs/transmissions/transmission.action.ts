@@ -38,6 +38,9 @@ const groupPipeline = {
   pending: {
     $sum: { $cond: [estEnAttente, 1, 0] },
   },
+  non_conserves: {
+    $sum: { $cond: [{ $and: [{ $eq: ["$has_error", true] }, refuseSeulementHorsConservation] }, 1, 0] },
+  },
 };
 
 const jourDeTransmission = {
@@ -102,6 +105,7 @@ export const getTransmissionRelatedToOrganismeByDate = async (organismeId: Objec
           error: 1,
           success: 1,
           pending: 1,
+          non_conserves: 1,
         },
       },
       {
@@ -121,6 +125,7 @@ export const getTransmissionRelatedToOrganismeByDate = async (organismeId: Objec
           error: 1,
           success: 1,
           pending: 1,
+          non_conserves: 1,
         },
       },
       {
@@ -162,6 +167,7 @@ export const getTransmissionStatusByOrganismeGroupedByDate = async (
           success: "$success",
           error: "$error",
           pending: "$pending",
+          non_conserves: "$non_conserves",
           total: "$total",
         },
       },
