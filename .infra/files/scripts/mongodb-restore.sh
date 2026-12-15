@@ -36,7 +36,7 @@ YAML
 
 timeout --kill-after=1m 330m docker run -i --rm --log-driver=none --name "$container" \
   -v "$config:/run/sync/mongo.yaml:ro" \
-  mongo:8 mongorestore \
+  --entrypoint mongorestore mongo:8 \
   --config=/run/sync/mongo.yaml \
   --archive --gzip \
   --nsInclude="${sourceDb}.*" \
