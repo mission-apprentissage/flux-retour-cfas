@@ -17,6 +17,12 @@ export const zMissionLocaleStatsPurges = z.object({
     .describe("Mois, en UTC comme les photos, de la création des dossiers supprimés"),
   stats: zMissionLocaleStatsCompteurs.describe("Contribution des dossiers supprimés aux photos de la mission locale"),
   segments: zMissionLocaleStatsSegments.describe("Contribution des dossiers supprimés aux segments des photos"),
+  masques_a_l_activation: z
+    .object({ stats: zMissionLocaleStatsCompteurs, segments: zMissionLocaleStatsSegments })
+    .optional()
+    .describe(
+      "Part des dossiers supprimés d'une mission locale non activée que son activation masquera, retirée des compteurs à l'activation"
+    ),
   updated_at: z.date().describe("Date du dernier ajout"),
 });
 

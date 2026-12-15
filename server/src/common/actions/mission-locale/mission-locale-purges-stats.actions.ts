@@ -162,3 +162,38 @@ export const sommerPhotosPurges = async (
     {}
   ) as unknown as Pick<IMissionLocaleStatsPurges, "stats" | "segments">;
 };
+
+const opposesAplatis = (arbre: Arbre, prefixe = ""): Record<string, number> =>
+  Object.fromEntries(
+    Object.entries(arbre).flatMap(([cle, valeur]) =>
+      typeof valeur === "number"
+        ? valeur === 0
+          ? []
+          : [[`${prefixe}${cle}`, -valeur]]
+        : Object.entries(opposesAplatis(valeur, `${prefixe}${cle}.`))
+    )
+  );
+
+export const retirerMasquesALActivation = async (missionLocaleId: ObjectId) => {
+  const documents = await missionLocaleStatsPurgesDb()
+    .find(
+      { mission_locale_id: missionLocaleId, masques_a_l_activation: { $exists: true } },
+      { projection: { masques_a_l_activation: 1 } }
+    )
+    .toArray();
+  if (documents.length === 0) return;
+  const maintenant = new Date();
+  await missionLocaleStatsPurgesDb().bulkWrite(
+    documents.map(({ _id, masques_a_l_activation }) => ({
+      updateOne: {
+        filter: { _id, masques_a_l_activation: { $exists: true } },
+        update: {
+          $inc: opposesAplatis((masques_a_l_activation ?? {}) as unknown as Arbre),
+          $unset: { masques_a_l_activation: "" },
+          $set: { updated_at: maintenant },
+        },
+      },
+    })),
+    { ordered: false }
+  );
+};

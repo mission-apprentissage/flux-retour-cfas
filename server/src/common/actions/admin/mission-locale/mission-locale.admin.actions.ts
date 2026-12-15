@@ -13,7 +13,11 @@ import {
   updateEffectifMissionLocaleSnapshotAtOrganismeActivation,
 } from "@/jobs/hydrate/mission-locale/hydrate-mission-locale";
 
-import { moisParis, sommerPurges } from "../../mission-locale/mission-locale-purges-stats.actions";
+import {
+  moisParis,
+  retirerMasquesALActivation,
+  sommerPurges,
+} from "../../mission-locale/mission-locale-purges-stats.actions";
 import { createOrUpdateMissionLocaleStats } from "../../mission-locale/mission-locale-stats.actions";
 import { getMissionLocaleStat } from "../../mission-locale/mission-locale.actions";
 import { getOrganisationOrganismeByOrganismeId } from "../../organisations.actions";
@@ -62,6 +66,7 @@ export const activateMissionLocale = async (missionLocaleId: ObjectId, date: Dat
 
   await updateEffectifMissionLocaleSnapshotAtMLActivation(missionLocaleId);
   await updateMissionLocaleEffectifComputedML(date, new ObjectId(missionLocaleId));
+  await retirerMasquesALActivation(new ObjectId(missionLocaleId));
   await createOrUpdateMissionLocaleStats(new ObjectId(missionLocaleId));
 };
 

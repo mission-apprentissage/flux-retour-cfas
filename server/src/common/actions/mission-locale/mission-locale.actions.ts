@@ -349,12 +349,24 @@ const generateOrganisationMatchStage = (organisation: IOrganisationMissionLocale
   ...matchFromJointOrganisme(),
 ];
 
+const visibleQuelleQueSoitActivationExpr = () => ({
+  $or: [
+    {
+      $ne: [{ $ifNull: ["$situation", null] }, null],
+    },
+    // Collab V2 : un effectif "envoyé" par le CFA reste dans la plage d'activation.
+    cfaForceVisibleExpr(),
+    // Demande de RDV : un jeune ayant sollicité un rendez-vous reste dans la plage d'activation.
+    souhaiteRdvForceVisibleExpr(),
+  ],
+});
+
+export const masquableALActivationExpr = () => ({ $not: [visibleQuelleQueSoitActivationExpr()] });
+
 const addFieldFromActivationDate = () => {
   const IN_ACTIVATION_RANGE_CONDITION = {
     $or: [
-      {
-        $ne: [{ $ifNull: ["$situation", null] }, null],
-      },
+      visibleQuelleQueSoitActivationExpr(),
       {
         $eq: [{ $ifNull: ["$computed.mission_locale.activated_at", null] }, null],
       },
@@ -370,10 +382,6 @@ const addFieldFromActivationDate = () => {
           },
         ],
       },
-      // Collab V2 : un effectif "envoyé" par le CFA reste dans la plage d'activation.
-      cfaForceVisibleExpr(),
-      // Demande de RDV : un jeune ayant sollicité un rendez-vous reste dans la plage d'activation.
-      souhaiteRdvForceVisibleExpr(),
     ],
   };
 

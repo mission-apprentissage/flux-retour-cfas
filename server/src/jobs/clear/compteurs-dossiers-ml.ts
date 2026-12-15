@@ -20,6 +20,7 @@ import {
   DEJA_CONNU_ACCOMPAGNE_CONDITION,
   DELAI_PREMIERE_ACTIVITE_EXPR,
   HAS_PREMIERE_ACTIVITE_CONDITION,
+  masquableALActivationExpr,
 } from "@/common/actions/mission-locale/mission-locale.actions";
 import logger from "@/common/logger";
 import {
@@ -358,8 +359,19 @@ const calculerPhotos = async (dossiers: DossierMlACompter[]): Promise<Contributi
       );
       continue;
     }
-    const photo = await computeMissionLocaleStats(organisation, new Date(), ids);
-    photos.set(cle, { missionLocaleId, mois, dossiers: ids.length, increments: aplatir(photo) });
+    const maintenant = new Date();
+    const photo = await computeMissionLocaleStats(organisation, maintenant, ids);
+    const masquables = organisation.activated_at
+      ? []
+      : await missionLocaleEffectifsDb().distinct("_id", { _id: { $in: ids }, $expr: masquableALActivationExpr() });
+    const masques =
+      masquables.length > 0
+        ? prefixer(
+            "masques_a_l_activation",
+            aplatir(await computeMissionLocaleStats(organisation, maintenant, masquables))
+          )
+        : {};
+    photos.set(cle, { missionLocaleId, mois, dossiers: ids.length, increments: { ...aplatir(photo), ...masques } });
   }
   return photos;
 };

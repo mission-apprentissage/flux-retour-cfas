@@ -6,9 +6,12 @@ import type { IMissionLocaleEffectifLog } from "shared/models/data/missionLocale
 import missionLocaleStatsPurgesDescriptor from "shared/models/data/missionLocaleStatsPurges.model";
 import type { IOrganisation } from "shared/models/data/organisations.model";
 import { normalizeToUTCDay } from "shared/utils/date";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 
-import { getMissionLocaleDetail } from "@/common/actions/admin/mission-locale/mission-locale.admin.actions";
+import {
+  activateMissionLocale,
+  getMissionLocaleDetail,
+} from "@/common/actions/admin/mission-locale/mission-locale.admin.actions";
 import { getMissionLocaleFicheIndicateurs } from "@/common/actions/mission-locale/mission-locale-fiche.actions";
 import {
   createMissionLocaleStatsIfMissing,
@@ -28,6 +31,7 @@ import {
   organisationsDb,
 } from "@/common/model/collections";
 import { createCollectionIndexes } from "@/common/model/indexes/createCollectionIndexes";
+import { getDatabase } from "@/common/mongodb";
 import { useMongo } from "@tests/jest/setupMongo";
 
 import * as compteurs from "./compteurs-dossiers-ml";
@@ -105,10 +109,10 @@ const inserer = async (dossiers: ReturnType<typeof dossier>[]) => {
   });
 };
 
-const photoDuJour = async () => {
-  await createOrUpdateMissionLocaleStats(ML_ID);
+const photoDuJour = async (missionLocaleId = ML_ID) => {
+  await createOrUpdateMissionLocaleStats(missionLocaleId);
   const photo = await missionLocaleStatsDb().findOne({
-    mission_locale_id: ML_ID,
+    mission_locale_id: missionLocaleId,
     computed_day: normalizeToUTCDay(new Date()),
   });
   if (!photo?.segments) throw new Error("photo absente");
@@ -157,7 +161,42 @@ describe("compteurs des photos ML à la purge des dossiers de suivi", () => {
     const purges = await missionLocaleStatsPurgesDb().findOne({ mission_locale_id: ML_ID });
     expect(purges?.stats).toMatchObject({ total: 3, a_traiter: 1, traite: 2, rdv_pris: 1, contacte_sans_retour: 1 });
     expect(purges?.segments.rupture).toMatchObject({ total: 3, a_recontacter: 1 });
+    expect(purges).not.toHaveProperty("masques_a_l_activation");
     expect(resultat.missionLocale.comptes).toBe(3);
+  });
+
+  it("retire à l'activation d'une ML les dossiers purgés que l'activation aurait masqués", async () => {
+    const ML_TEMOIN = new ObjectId();
+    await getDatabase().command({ collMod: "missionLocaleEffectif", validationLevel: "off" });
+    onTestFinished(async () => {
+      await getDatabase().command({ collMod: "missionLocaleEffectif", validationLevel: "strict" });
+    });
+    await organisationsDb().updateOne({ _id: ML_ID }, { $unset: { activated_at: "" } });
+    await organisationsDb().insertOne(
+      { ...ML_ORGANISATION, _id: ML_TEMOIN, ml_id: 4243, activated_at: undefined } as IOrganisation,
+      {
+        bypassDocumentValidation: true,
+      }
+    );
+    const memesDossiers = (missionLocaleId: ObjectId) => {
+      const { vivant, traite, jamaisTraite } = jeu();
+      return [vivant, traite, jamaisTraite].map((d) => ({ ...d, mission_locale_id: missionLocaleId }));
+    };
+    await inserer(memesDossiers(ML_ID));
+    await purgerDossiersSuivi({ maintenant });
+    const purges = await missionLocaleStatsPurgesDb().findOne({ mission_locale_id: ML_ID });
+    expect(purges?.masques_a_l_activation?.stats).toMatchObject({ total: 1, a_traiter: 1, traite: 0 });
+    await inserer(memesDossiers(ML_TEMOIN));
+
+    await activateMissionLocale(ML_ID, new Date());
+    await activateMissionLocale(ML_TEMOIN, new Date());
+
+    const temoin = await photoDuJour(ML_TEMOIN);
+    expect(temoin.stats).toMatchObject({ total: 2, a_traiter: 0, traite: 2 });
+    expect(await photoDuJour()).toStrictEqual(temoin);
+    expect(await missionLocaleStatsPurgesDb().findOne({ mission_locale_id: ML_ID })).not.toHaveProperty(
+      "masques_a_l_activation"
+    );
   });
 
   it("additionne les purges successives", async () => {
