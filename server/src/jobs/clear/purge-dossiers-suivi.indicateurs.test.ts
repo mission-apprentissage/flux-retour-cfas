@@ -84,7 +84,7 @@ const dossier = ({
   rupture?: string;
   anneeScolaire?: string;
   situation?: SITUATION_ENUM | null;
-  collab?: { envoi: string; reponse: string };
+  collab?: { envoi: string; reponse: string; auteur?: ObjectId };
   whatsapp?: boolean;
   masque?: boolean;
   age?: number;
@@ -103,6 +103,7 @@ const dossier = ({
         organisme_data: {
           acc_conjoint: true,
           acc_conjoint_at: date(collab.envoi),
+          ...(collab.auteur ? { acc_conjoint_by: collab.auteur } : {}),
           reponse_at: date(collab.reponse),
           situation_type: CFA_SITUATION_TYPE_ENUM.RUPTURE_OU_SORTIE,
           motif: ["SANTE", "LOGEMENT"],
@@ -240,6 +241,25 @@ describe("compteurs des indicateurs ML vivants à la purge des dossiers de suivi
     expect(avant[0]).toMatchObject({ jeunes_envoyes: { current: 2 }, cfa_ayant_collabore: { current: 1 } });
     expect(avant[1]).toMatchObject({ envoyes: 2, acceptes: 1, nps: { total_reponses: 2, note_moyenne: 4 } });
     expect(apres).toStrictEqual(avant);
+  });
+
+  it("ne compte plus dans les utilisateurs du NPS l'auteur d'une collaboration purgée, seule limite du NPS", async () => {
+    const collabPurgee = dossier({
+      situation: SITUATION_ENUM.RDV_PRIS,
+      collab: { envoi: "2025-04-10", reponse: "2026-02-01", auteur: new ObjectId() },
+    });
+    const collabVivante = dossier({
+      rupture: "2026-09-01",
+      anneeScolaire: "2026-2027",
+      collab: { envoi: "2026-09-10", reponse: "2026-09-10", auteur: new ObjectId() },
+    });
+    await inserer([collabPurgee, collabVivante]);
+    const avant = await getCfaNpsStats({ regions: [REGION] });
+
+    await purgerDossiersSuivi({ maintenant });
+
+    expect(avant).toStrictEqual({ note_moyenne: 4, total_reponses: 2, utilisateurs: 2, cfa: 1 });
+    expect(await getCfaNpsStats({ regions: [REGION] })).toStrictEqual({ ...avant, utilisateurs: 1 });
   });
 
   it("garde les chiffres clés de collaboration d'une ML et son export", async () => {

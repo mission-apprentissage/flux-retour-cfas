@@ -148,6 +148,30 @@ describe("compteurs des photos ML à la purge des dossiers de suivi", () => {
     });
   });
 
+  it("garde la photo du jour quand les dossiers purgés sont sortis en contrat ou en fin de formation", async () => {
+    const sorti = (statut: STATUT_APPRENANT, situation: SITUATION_ENUM) => {
+      const base = dossier({ situation });
+      return {
+        ...base,
+        current_status: { value: statut, date: date("2025-06-01") },
+        effectif_snapshot: { ...base.effectif_snapshot, _computed: { statut: { en_cours: statut } } },
+      };
+    };
+    const { vivant } = jeu();
+    await inserer([
+      vivant,
+      sorti(STATUT_APPRENANT.APPRENTI, SITUATION_ENUM.NOUVEAU_CONTRAT),
+      sorti(STATUT_APPRENANT.FIN_DE_FORMATION, SITUATION_ENUM.RDV_PRIS),
+    ]);
+    const avant = await photoDuJour();
+
+    const resultat = await purgerDossiersSuivi({ maintenant });
+
+    expect(resultat.missionLocale).toMatchObject({ supprimes: 2, comptes: 2 });
+    expect(avant.stats).toMatchObject({ total: 3, traite: 3, nouveau_projet: 1, rdv_pris: 2 });
+    expect(await photoDuJour()).toStrictEqual(avant);
+  });
+
   it("garde dans les compteurs autant de dossiers que la photo en perd", async () => {
     const { vivant, traite, jamaisTraite, aRecontacter } = jeu();
     await inserer([vivant, traite, jamaisTraite, aRecontacter]);
