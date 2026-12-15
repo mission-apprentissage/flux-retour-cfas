@@ -1,5 +1,5 @@
 import { Collection, MongoWriteConcernError, ObjectId } from "mongodb";
-import { SOURCE_APPRENANT, STATUT_APPRENANT } from "shared/constants";
+import { SOURCE_APPRENANT, STATUT_APPRENANT, type StatutApprenant } from "shared/constants";
 import type { IMissionLocaleEffectif, IOrganisationMissionLocale } from "shared/models";
 import { SITUATION_ENUM } from "shared/models/data/missionLocaleEffectif.model";
 import type { IMissionLocaleEffectifLog } from "shared/models/data/missionLocaleEffectifLog.model";
@@ -65,6 +65,7 @@ type Options = {
   softDeleted?: boolean;
   age?: number;
   dejaConnu?: boolean;
+  statut?: StatutApprenant;
 };
 
 const dossier = ({
@@ -74,13 +75,14 @@ const dossier = ({
   softDeleted = false,
   age = 20,
   dejaConnu = false,
+  statut = STATUT_APPRENANT.RUPTURANT,
 }: Options = {}) => ({
   _id: new ObjectId(),
   mission_locale_id: ML_ID,
   effectif_id: new ObjectId(),
   created_at: date(rupture),
   date_rupture: date(rupture),
-  current_status: { value: STATUT_APPRENANT.RUPTURANT, date: date(rupture) },
+  current_status: { value: statut, date: date(rupture) },
   situation,
   ...(softDeleted ? { soft_deleted: true } : {}),
   ...(dejaConnu ? { deja_connu: true } : {}),
@@ -95,7 +97,7 @@ const dossier = ({
       date_de_naissance: new Date(new Date().setFullYear(new Date().getFullYear() - age)),
     },
     formation: {},
-    _computed: { statut: { en_cours: STATUT_APPRENANT.RUPTURANT } },
+    _computed: { statut: { en_cours: statut } },
   },
 });
 
@@ -149,19 +151,11 @@ describe("compteurs des photos ML à la purge des dossiers de suivi", () => {
   });
 
   it("garde la photo du jour quand les dossiers purgés sont sortis en contrat ou en fin de formation", async () => {
-    const sorti = (statut: STATUT_APPRENANT, situation: SITUATION_ENUM) => {
-      const base = dossier({ situation });
-      return {
-        ...base,
-        current_status: { value: statut, date: date("2025-06-01") },
-        effectif_snapshot: { ...base.effectif_snapshot, _computed: { statut: { en_cours: statut } } },
-      };
-    };
     const { vivant } = jeu();
     await inserer([
       vivant,
-      sorti(STATUT_APPRENANT.APPRENTI, SITUATION_ENUM.NOUVEAU_CONTRAT),
-      sorti(STATUT_APPRENANT.FIN_DE_FORMATION, SITUATION_ENUM.RDV_PRIS),
+      dossier({ statut: STATUT_APPRENANT.APPRENTI, situation: SITUATION_ENUM.NOUVEAU_CONTRAT }),
+      dossier({ statut: STATUT_APPRENANT.FIN_DE_FORMATION, situation: SITUATION_ENUM.RDV_PRIS }),
     ]);
     const avant = await photoDuJour();
 
