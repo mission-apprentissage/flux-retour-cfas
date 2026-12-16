@@ -20946,7 +20946,7 @@ exports[`validation-schema > should create validation schema for organismes > or
         "string",
         "null",
       ],
-      "description": "API key pour envoi de données",
+      "description": "Clé API en clair, conservée jusqu'à la validation du hachage",
     },
     "api_key_generated_at": {
       "anyOf": [
@@ -20959,6 +20959,20 @@ exports[`validation-schema > should create validation schema for organismes > or
         },
       ],
       "description": "Date de génération de la clé API",
+    },
+    "api_key_hash": {
+      "bsonType": [
+        "string",
+        "null",
+      ],
+      "description": "Empreinte SHA-256 de la clé API pour envoi de données",
+    },
+    "api_key_last4": {
+      "bsonType": [
+        "string",
+        "null",
+      ],
+      "description": "4 derniers caractères de la clé API, pour l'identifier",
     },
     "api_key_revoked_at": {
       "anyOf": [

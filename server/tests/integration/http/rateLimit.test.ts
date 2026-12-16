@@ -12,6 +12,7 @@ import { afterEach, beforeEach, describe, it, vi } from "vitest";
 import { createSession } from "@/common/actions/sessions.actions";
 import { COOKIE_NAME } from "@/common/constants/cookieName";
 import { organisationsDb, organismesDb, usersMigrationDb } from "@/common/model/collections";
+import { hashApiKey } from "@/common/utils/cryptoUtils";
 import { hash } from "@/common/utils/passwordUtils";
 import config from "@/config";
 import { _resetLimitersForTests, isPrivateIp } from "@/http/middlewares/rateLimit";
@@ -355,7 +356,11 @@ describe("Rate limiting", { timeout: 60_000 }, () => {
       const { httpClient: client } = await initTestApp();
 
       const api_key = randomUUID();
-      const org = createRandomOrganisme({ uai: "0802004U", siret: "77937827200016", api_key });
+      const org = createRandomOrganisme({
+        uai: "0802004U",
+        siret: "77937827200016",
+        api_key_hash: hashApiKey(api_key),
+      });
       await organismesDb().insertOne({ ...org, _id: new ObjectId() });
       const headers = { Authorization: `Bearer ${api_key}` };
 
@@ -394,7 +399,11 @@ describe("Rate limiting", { timeout: 60_000 }, () => {
       const { httpClient: client } = await initTestApp();
 
       const api_key = randomUUID();
-      const org = createRandomOrganisme({ uai: "0802004U", siret: "77937827200016", api_key });
+      const org = createRandomOrganisme({
+        uai: "0802004U",
+        siret: "77937827200016",
+        api_key_hash: hashApiKey(api_key),
+      });
       await organismesDb().insertOne({ ...org, _id: new ObjectId() });
       const headers = { Authorization: `Bearer ${api_key}` };
 

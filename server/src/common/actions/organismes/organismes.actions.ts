@@ -26,6 +26,7 @@ import { apiAlternanceClient } from "@/common/apis/apiAlternance/client";
 import logger from "@/common/logger";
 import { organismesDb, effectifsDb, organisationsDb, effectifsDECADb, auditLogsDb } from "@/common/model/collections";
 import { AuthContext } from "@/common/model/internal/AuthContext";
+import { hashApiKey } from "@/common/utils/cryptoUtils";
 import { cleanProjection } from "@/common/utils/mongoUtils";
 import { IReqPostVerifyUser } from "@/common/validation/ApiERPSchema";
 import { ConfigurationERP } from "@/common/validation/configurationERPSchema";
@@ -205,20 +206,25 @@ export const updateOrganismesHasTransmittedWithHierarchy = async (
  * Génération d'une api key s'il n'existe pas
  */
 export const generateApiKeyForOrg = async (organismeId: ObjectId) => {
-  const updated = await organismesDb().findOneAndUpdate(
+  const apiKey = randomUUID();
+  const { matchedCount } = await organismesDb().updateOne(
     { _id: organismeId },
     {
-      $set: { api_key: randomUUID(), api_key_generated_at: new Date() },
+      $set: {
+        api_key: apiKey,
+        api_key_hash: hashApiKey(apiKey),
+        api_key_last4: apiKey.slice(-4),
+        api_key_generated_at: new Date(),
+      },
       $unset: { api_key_revoked_at: "", api_key_revoked_reason: "" },
-    },
-    { returnDocument: "after" }
+    }
   );
 
-  if (!updated) {
+  if (matchedCount === 0) {
     throw Boom.notFound(`IOrganisme ${organismeId} not found`);
   }
 
-  return updated.api_key;
+  return apiKey;
 };
 
 export const API_KEY_REVOCATION_REASON_INACTIVE = "inactif_12_mois";
@@ -230,8 +236,8 @@ export const API_KEY_REVOCATION_REASON_INACTIVE = "inactif_12_mois";
  * (max de last_erp_transmission_date, last_transmission_date, api_configuration_date,
  * api_key_generated_at) est antérieure au seuil, ou totalement absente.
  *
- * La révocation déplace le secret de `api_key` vers `api_key_revoked_value` (il n'authentifie
- * donc plus, mais reste archivé pour l'audit/support) et conserve l'historique sur le document
+ * La révocation retire l'empreinte de la clé (elle n'authentifie donc plus), déplace le secret de
+ * `api_key` vers `api_key_revoked_value` et conserve l'historique sur le document
  * (api_key_revoked_at / api_key_revoked_reason) + une entrée d'audit.
  */
 export const revokeStaleApiKeys = async ({
@@ -246,7 +252,7 @@ export const revokeStaleApiKeys = async ({
   const cutoff = subMonths(new Date(), months);
 
   const cursor = organismesDb().aggregate<{ _id: ObjectId; siret?: string; uai?: string; last_activity: Date | null }>([
-    { $match: { api_key: { $ne: null } } },
+    { $match: { api_key_hash: { $ne: null } } },
     {
       $addFields: {
         last_activity: {
@@ -274,10 +280,7 @@ export const revokeStaleApiKeys = async ({
       continue;
     }
 
-    // update pipeline : on archive le secret (api_key -> api_key_revoked_value) puis on retire
-    // api_key, atomiquement, sans avoir à relire la valeur. Le guard api_key != null évite de
-    // ré-archiver une clé déjà révoquée ou régénérée entre l'aggregate et l'update.
-    const { modifiedCount } = await organismesDb().updateOne({ _id: org._id, api_key: { $ne: null } }, [
+    const { modifiedCount } = await organismesDb().updateOne({ _id: org._id, api_key_hash: { $ne: null } }, [
       {
         $set: {
           api_key_revoked_value: "$api_key",
@@ -285,7 +288,7 @@ export const revokeStaleApiKeys = async ({
           api_key_revoked_reason: API_KEY_REVOCATION_REASON_INACTIVE,
         },
       },
-      { $unset: "api_key" },
+      { $unset: ["api_key", "api_key_hash", "api_key_last4"] },
     ]);
 
     if (modifiedCount === 0) {
@@ -417,7 +420,7 @@ export async function getOrganismeDetails(ctx: AuthContext, organismeId: ObjectI
 }
 
 export async function getOrganismeByAPIKey(api_key: string, queryString: Request["query"]): Promise<IOrganisme> {
-  const organisme = await organismesDb().findOne({ api_key });
+  const organisme = await organismesDb().findOne({ api_key_hash: hashApiKey(api_key) });
   if (!organisme) {
     logger.error(
       { module: "transmission", api_key_suffix: api_key.slice(-4), api_key_length: api_key.length, queryString },
@@ -552,7 +555,7 @@ export async function resetConfigurationERP(organismeId: ObjectId): Promise<void
         api_configuration_date: 1,
         api_siret: 1,
         api_uai: 1,
-        // pas besoin de réinitialiser api_key
+        // pas besoin de réinitialiser api_key_hash
       },
       $set: {
         erps: [],
@@ -567,7 +570,7 @@ export async function verifyOrganismeAPIKeyToUser(organismeId: ObjectId, verif: 
     throw Boom.notFound("Aucun organisme trouvé");
   }
 
-  if (organisme.api_key !== verif.api_key) {
+  if (organisme.api_key_hash !== hashApiKey(verif.api_key)) {
     throw Boom.forbidden("Permissions invalides");
   }
 
@@ -892,7 +895,7 @@ export function getOrganismeProjection(permissionsOrganisme: PermissionsOrganism
     mode_de_transmission_configuration_author_fullname: permissionsOrganisme.infoTransmissionEffectifs,
 
     // configuration API
-    api_key: permissionsOrganisme.manageEffectifs,
+    api_key_last4: permissionsOrganisme.manageEffectifs,
     api_configuration_date: permissionsOrganisme.manageEffectifs,
     api_siret: permissionsOrganisme.manageEffectifs,
     api_uai: permissionsOrganisme.manageEffectifs,
