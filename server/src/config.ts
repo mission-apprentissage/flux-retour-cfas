@@ -97,7 +97,7 @@ const config = {
   },
   disable_processors: env.get("FLUX_RETOUR_CFAS_DISABLE_PROCESSORS").default("false").asBool(),
   purgeTracesActive: env.get("MNA_TDB_PURGE_TRACES_ACTIVE").default("true").asBool(),
-  purgesConservationActives: env.get("MNA_TDB_PURGES_CONSERVATION_ACTIVES").default("false").asBool(),
+  purgesConservationActives: env.get("MNA_TDB_PURGES_CONSERVATION_ACTIVES").default("true").asBool(),
   bal: {
     endpoint: env.get("MNA_TDB_BAL_API_URL").asString(),
     bearer_key: env.get("MNA_TDB_BAL_BEARER_KEY").asString(),
