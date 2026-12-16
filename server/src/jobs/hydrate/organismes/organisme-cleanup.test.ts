@@ -52,7 +52,7 @@ const organismes = {
     uai: "0133336F",
     effectifs_count: 0,
     est_dans_le_referentiel: STATUT_PRESENCE_REFERENTIEL.ABSENT,
-    api_key: "*****",
+    api_key_hash: "*****",
   }),
   withEffectifsTdb: generateOrganismeFixture({
     nom: "withEffectifsTdb",

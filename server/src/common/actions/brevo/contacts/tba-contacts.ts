@@ -217,7 +217,7 @@ type TbaUserContext = {
     enseigne?: string | null;
     nature?: string;
     erps?: string[];
-    api_key?: string | null;
+    api_key_hash?: string | null;
     last_transmission_date?: Date | null;
     transmission_errors_date?: Date | null;
     mode_de_transmission?: "API" | "MANUEL";
@@ -334,7 +334,7 @@ const selectTbaContacts = async (filter?: FetchContactsFilter): Promise<TbaUserC
             enseigne: 1,
             nature: 1,
             erps: 1,
-            api_key: 1,
+            api_key_hash: 1,
             last_transmission_date: 1,
             transmission_errors_date: 1,
             mode_de_transmission: 1,
@@ -356,7 +356,7 @@ const selectTbaContacts = async (filter?: FetchContactsFilter): Promise<TbaUserC
         enseigne: o.enseigne,
         nature: o.nature,
         erps: o.erps,
-        api_key: o.api_key,
+        api_key_hash: o.api_key_hash,
         last_transmission_date: o.last_transmission_date,
         transmission_errors_date: o.transmission_errors_date,
         mode_de_transmission: o.mode_de_transmission,
@@ -782,7 +782,7 @@ const buildAttributes = (
     // Arbitrage équipe (28/05/2026) — `mode_de_transmission` (et non `erps[]`).
     CFA_ERP_OU_DECA: isCfa ? deriveCfaErpOuDeca(user.organisme, nbApprenantsDeca) : null,
     CFA_ERP: isCfa ? formatJoinedList(user.organisme?.erps, { lowercase: true }) : null,
-    CFA_STATUT_CLE_API: isCfa ? (user.organisme?.api_key ? "oui" : "non") : null,
+    CFA_STATUT_CLE_API: isCfa ? (user.organisme?.api_key_hash ? "oui" : "non") : null,
     CFA_DATE_DERNIERE_TRANSMISSION: isCfa ? (user.organisme?.last_transmission_date ?? null) : null,
     // `current_day` du dernier `transmissionDailyReport` plutôt que
     // `organisme.transmission_errors_date` (qui peut être désynchronisé).

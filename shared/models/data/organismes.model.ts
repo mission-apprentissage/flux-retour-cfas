@@ -80,6 +80,10 @@ const indexes: [IndexSpecification, CreateIndexesOptions][] = [
   [{ "adresse.region": 1 }, { name: "region" }],
   [{ created_at: 1 }, { name: "created_at" }],
   [{ reseaux: 1 }, { name: "reseaux" }],
+  [
+    { api_key_hash: 1 },
+    { name: "api_key_hash", unique: true, partialFilterExpression: { api_key_hash: { $type: "string" } } },
+  ],
 ];
 
 // Si contributeurs = [] et !first_transmission_date Alors Organisme en stock "Non actif"
@@ -160,7 +164,9 @@ export const zOrganisme = z
       })
     ),
 
-    api_key: z.string({ description: "API key pour envoi de données" }).nullish(),
+    api_key: z.string({ description: "Clé API en clair, conservée jusqu'à la validation du hachage" }).nullish(),
+    api_key_hash: z.string({ description: "Empreinte SHA-256 de la clé API pour envoi de données" }).nullish(),
+    api_key_last4: z.string({ description: "4 derniers caractères de la clé API, pour l'identifier" }).nullish(),
     api_uai: z.string({ description: "Uai envoyé par l'erp" }).optional(),
     api_siret: z.string({ description: "Siret envoyé par l'erp" }).optional(),
     api_configuration_date: z.date({ description: "Date de l'interfaçage" }).optional(),

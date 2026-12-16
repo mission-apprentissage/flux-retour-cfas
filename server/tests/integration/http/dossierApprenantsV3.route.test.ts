@@ -7,6 +7,7 @@ import { it, expect, describe, beforeEach, vi, afterEach } from "vitest";
 import logger from "@/common/logger";
 import * as collections from "@/common/model/collections";
 import { organismesDb } from "@/common/model/collections";
+import { hashApiKey } from "@/common/utils/cryptoUtils";
 import { createRandomOrganisme, createRandomDossierApprenantApiInputV3 } from "@tests/data/randomizedSample";
 import { useMongo } from "@tests/jest/setupMongo";
 import { initTestApp, testDoc } from "@tests/utils/testUtils";
@@ -23,7 +24,7 @@ describe("Dossier Apprenants Route V3", () => {
   let randomOrganisme: ReturnType<typeof createRandomOrganisme>;
   beforeEach(async () => {
     const app = await initTestApp();
-    randomOrganisme = createRandomOrganisme({ uai, siret, api_key });
+    randomOrganisme = createRandomOrganisme({ uai, siret, api_key_hash: hashApiKey(api_key) });
     await organismesDb().insertOne(testDoc<IOrganisme>(randomOrganisme));
     httpClient = app.httpClient;
   });

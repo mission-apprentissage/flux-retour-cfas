@@ -115,7 +115,7 @@ describe("Test des actions Organismes", () => {
         { $set: { first_transmission_date } }
       );
 
-      // MAJ de l'organisme et vérification de l'ajout de la source et api_key
+      // MAJ de l'organisme et vérification de l'ajout de la source et api_version
       await updateOrganismeTransmission(
         {
           _id: sampleOrganismeWithoutUAIOutput._id,
