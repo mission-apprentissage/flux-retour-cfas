@@ -4,6 +4,7 @@ import { AxiosInstance } from "axiosist";
 import type { IOrganisme } from "shared/models";
 import { it, expect, describe, beforeEach, vi, afterEach } from "vitest";
 
+import logger from "@/common/logger";
 import * as collections from "@/common/model/collections";
 import { organismesDb } from "@/common/model/collections";
 import { createRandomOrganisme, createRandomDossierApprenantApiInputV3 } from "@tests/data/randomizedSample";
@@ -90,6 +91,49 @@ describe("Dossier Apprenants Route V3", () => {
 
       expect(response.status).toBe(500);
       expect(response.data.message).not.toContain("mongo indisponible");
+    });
+  });
+
+  describe("journaux d'authentification", () => {
+    const LOG_LEVELS = ["trace", "debug", "info", "warn", "error", "fatal"] as const;
+    const journaux = () =>
+      LOG_LEVELS.flatMap((level) => vi.mocked(logger[level]).mock.calls.map((args) => JSON.stringify(args))).join("\n");
+
+    beforeEach(() => {
+      for (const level of LOG_LEVELS) {
+        vi.spyOn(logger, level);
+      }
+    });
+
+    it("n'écrit pas la clé API dans les journaux d'une transmission acceptée", async () => {
+      const dossier = createRandomDossierApprenantApiInputV3({
+        etablissement_formateur_uai: uai,
+        etablissement_formateur_siret: siret,
+      });
+
+      const response = await httpClient.post(API_ENDPOINT_URL, [dossier], {
+        headers: { Authorization: `Bearer ${api_key}` },
+      });
+
+      expect(response.status).toBe(200);
+      await vi.waitFor(() => expect(journaux()).toContain("request completed"));
+      expect(journaux()).not.toContain(api_key);
+    });
+
+    it("journalise une clé API refusée par ses 4 derniers caractères seulement", async () => {
+      const cleInconnue = randomUUID();
+
+      const response = await httpClient.post(API_ENDPOINT_URL, [], {
+        headers: { Authorization: `Bearer ${cleInconnue}` },
+      });
+
+      expect(response.status).toBe(403);
+      await vi.waitFor(() => expect(journaux()).toContain("request failed"));
+      expect(logger.error).toHaveBeenCalledWith(
+        expect.objectContaining({ api_key_suffix: cleInconnue.slice(-4), api_key_length: cleInconnue.length }),
+        "Cannot find organisme from api_key"
+      );
+      expect(journaux()).not.toContain(cleInconnue.slice(0, -4));
     });
   });
 
