@@ -121,7 +121,7 @@ function VerifyUser({ organismeId, query }: { organismeId: string; query: Connex
 
 function ConfiguredOrganisme({ query }: { query: ConnexionApiQuery }) {
   const router = useRouter();
-  const { data: organisme, isLoading } = useQuery<{ _id: string; api_key?: string }, HTTPError>({
+  const { data: organisme, isLoading } = useQuery<{ _id: string }, HTTPError>({
     queryKey: ["organisation/organisme"],
     queryFn: () => _get("/api/v1/organisation/organisme"),
   });
