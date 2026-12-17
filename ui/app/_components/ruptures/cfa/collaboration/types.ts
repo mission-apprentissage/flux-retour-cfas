@@ -26,11 +26,4 @@ export type FormValues = {
   feedback_remarque: string;
 };
 
-export type VerifiedField = {
-  key: keyof VerifiedInfo;
-  label: string;
-  required: boolean;
-  isAddress?: boolean;
-};
-
 export type MlOrg = NonNullable<IEffectifMissionLocale["effectif"]["mission_locale_organisation"]>;

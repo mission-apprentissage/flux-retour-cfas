@@ -8,9 +8,9 @@ export interface DureeBadgeProps {
   label: string;
 }
 
-export const SITUATION_LABELS: Record<FranceTravailSituation, string> = FRANCE_TRAVAIL_SITUATION_LABELS;
+const SITUATION_LABELS: Record<FranceTravailSituation, string> = FRANCE_TRAVAIL_SITUATION_LABELS;
 
-export const DUREE_SEUILS = {
+const DUREE_SEUILS = {
   COURT: 30,
   MOYEN: 60,
   LONG: 90,

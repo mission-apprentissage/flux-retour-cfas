@@ -17,6 +17,10 @@ const insertTransmissions = async (date: Date) => {
   }
 
   const data = await getAllErrorsTransmissionStatusGroupedByOrganismeForAGivenDay(date);
+  if (data.length === 0) {
+    logger.info({ current_day: formattedDay }, "aucune transmission traitée ce jour-là, rien à enregistrer");
+    return;
+  }
   await transmissionDailyReportDb().insertMany(
     data.map((item) => ({
       _id: new ObjectId(),
@@ -26,18 +30,6 @@ const insertTransmissions = async (date: Date) => {
       error_count: item.error,
     }))
   );
-};
-
-const deleteTransmissions = async (date: Date) => {
-  const formattedDay = formatDateYYYYMMDD(date);
-  if (!formattedDay) {
-    throw new Error("Invalid date format");
-  }
-  const result = await transmissionDailyReportDb().deleteMany({ current_day: formattedDay });
-  if (result.deletedCount === 0) {
-    logger.info(`No transmissions found for date: ${formattedDay}`);
-  }
-  return result;
 };
 
 export const computeDailyTransmissions = async () => {
@@ -62,33 +54,6 @@ export const hydrateAllTransmissions = async () => {
       continue;
     }
     try {
-      await insertTransmissions(new Date(date));
-      errors.ok();
-    } catch (error) {
-      logger.error({ err: error, date }, "Erreur lors du traitement de la date de transmission");
-      errors.record(error);
-    }
-  }
-  errors.finish();
-};
-
-export const forceHydrateAllTransmissions = async () => {
-  const allDates = await getAllTransmissionsDate();
-
-  const errors = createErrorAggregator("force-hydrate-transmissions");
-  for (const date of allDates) {
-    if (!date) {
-      logger.warn({ date }, "Date invalide dans les dates de transmission");
-      continue;
-    }
-    const today = new Date();
-    if (date === formatDateYYYYMMDD(today)) {
-      logger.warn({ date }, "Date du jour ignorée");
-      continue;
-    }
-
-    try {
-      await deleteTransmissions(new Date(date));
       await insertTransmissions(new Date(date));
       errors.ok();
     } catch (error) {

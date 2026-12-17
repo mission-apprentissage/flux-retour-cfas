@@ -66,10 +66,6 @@ export async function register(registration: RegistrationSchema): Promise<{
 
   const orga = registration.organisation;
 
-  if (orga.type === "MISSION_LOCALE") {
-    delete orga.adresse; // Dirty fix, suppression de l'adresse autrement le findOne ne fonctionne pas. A corriger.
-  }
-
   // on s'assure que l'organisme existe pour un OF
   const type = orga.type;
   if (type === "ORGANISME_FORMATION") {
@@ -81,7 +77,15 @@ export async function register(registration: RegistrationSchema): Promise<{
     registrationExtraData.organisme_id = organisme._id.toString();
   }
 
-  const organisation = await organisationsDb().findOne(orga);
+  // Une ML se retrouve par son ml_id : l'UI renvoie une copie prise au moment du choix, dont
+  // derniere_activite ou activated_at ont pu changer, et l'on créait alors un doublon.
+  const organisation =
+    orga.type === "MISSION_LOCALE"
+      ? await organisationsDb().findOne({ type: "MISSION_LOCALE", ml_id: orga.ml_id })
+      : await organisationsDb().findOne(orga);
+  if (orga.type === "MISSION_LOCALE" && !organisation) {
+    throw Boom.badRequest("Mission locale introuvable");
+  }
   const organisationId = organisation
     ? organisation._id
     : await createOrganisation({

@@ -44,12 +44,7 @@ export const whatsappCrons = {
     checkinMargin: 30,
     maxRuntimeInMinutes: 5,
     handler: async () => {
-      const PREQUALIF_DAILY_CRON_ENABLED = true;
       const PREQUALIF_DAILY_CRON_CAP = 500;
-      if (!PREQUALIF_DAILY_CRON_ENABLED) {
-        logger.info("PREQUALIF_DAILY_CRON_ENABLED=false, skip cron WhatsApp préqualif");
-        return 0;
-      }
       if (!config.brevo.whatsapp?.enabled) {
         logger.info("WhatsApp désactivé (kill-switch), skip cron WhatsApp préqualif");
         return 0;

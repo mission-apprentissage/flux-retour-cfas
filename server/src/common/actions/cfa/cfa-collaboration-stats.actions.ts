@@ -1,6 +1,7 @@
 import type { ObjectId } from "bson";
 import { SITUATION_ENUM } from "shared/models/data/missionLocaleEffectif.model";
 import type { CfaInjoignablesSortBy, ICfaInjoignablesRow, ICfaNpsStats } from "shared/models/data/nationalStats.model";
+import { compareText } from "shared/utils/stringUtils";
 
 import { buildDossierEnvoyeMatch } from "@/common/actions/admin/collaborations/collaboration-stats.actions";
 import { missionLocaleEffectifsDb, organismesDb } from "@/common/model/collections";
@@ -58,17 +59,17 @@ export async function getNpsStatsForOrganismes(organismeIds: ObjectId[]): Promis
   };
 }
 
-const compareText = (a: string | null | undefined, b: string | null | undefined) => {
+const compareTextNullable = (a: string | null | undefined, b: string | null | undefined) => {
   if (!a || !b) return a === b ? 0 : a ? -1 : 1;
-  return a.localeCompare(b, "fr", { sensitivity: "base" });
+  return compareText(a, b);
 };
 
 const INJOIGNABLES_COMPARATORS: Record<
   CfaInjoignablesSortBy,
   (a: ICfaInjoignablesRow, b: ICfaInjoignablesRow) => number
 > = {
-  nom: (a, b) => compareText(a.nom, b.nom),
-  localisation: (a, b) => compareText(a.adresse?.commune, b.adresse?.commune),
+  nom: (a, b) => compareTextNullable(a.nom, b.nom),
+  localisation: (a, b) => compareTextNullable(a.adresse?.commune, b.adresse?.commune),
   taux: (a, b) => a.taux - b.taux,
 };
 
@@ -129,5 +130,5 @@ export async function listCfaInjoignables(
   });
 
   const direction = sort_order === "asc" ? 1 : -1;
-  return rows.sort((a, b) => INJOIGNABLES_COMPARATORS[sort_by](a, b) * direction || compareText(a.nom, b.nom));
+  return rows.sort((a, b) => INJOIGNABLES_COMPARATORS[sort_by](a, b) * direction || compareTextNullable(a.nom, b.nom));
 }

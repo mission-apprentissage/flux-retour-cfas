@@ -16,7 +16,7 @@ const zRegionRow = z.object({
   dossiers_envoyes_cfa: z.number(),
 });
 
-export const zCollaborationStatsResponse = z.object({
+const zCollaborationStatsResponse = z.object({
   evaluation_date: z.date(),
   cutoff_date: z.date(),
   national: z.object({
@@ -86,7 +86,7 @@ const zCollaborationDetailRow = z.object({
   source: z.enum(["DECA", "ERP"]).nullable(),
 });
 
-export const zCollaborationExportResponse = z.object({
+const zCollaborationExportResponse = z.object({
   cfa_compatibles: z.array(zCfaCompatibleExportRow),
   cfa_actives: z.array(zCfaActiveExportRow),
   cfa_with_collab: z.array(zCfaWithCollabExportRow),

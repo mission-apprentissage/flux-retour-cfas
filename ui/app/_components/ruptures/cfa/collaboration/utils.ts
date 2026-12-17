@@ -1,9 +1,8 @@
 import { FormikErrors } from "formik";
-import { ACC_CONJOINT_MOTIF_ENUM } from "shared";
+import { ACC_CONJOINT_MOTIF_ENUM, FREINS_MOTIFS } from "shared";
 
 import { isValidPhone } from "@/app/_utils/phone.utils";
 
-import { FREINS_MOTIFS } from "./constants";
 import { VerifiedInfo } from "./hooks";
 import { FormValues } from "./types";
 

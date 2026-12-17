@@ -1,6 +1,6 @@
 import { z, ZodRawShape } from "zod";
 
-export const paginationFiltersSchema = {
+const paginationFiltersSchema = {
   page: z.coerce.number().int().nonnegative().optional(),
   lastPage: z.coerce.number().int().nonnegative().optional(),
   total: z.coerce.number().int().nonnegative().optional(),
@@ -16,6 +16,6 @@ export function withPaginationSchema<T extends ZodRawShape>(schema: T) {
   };
 }
 
-export type IPaginationFilters = z.infer<z.ZodObject<typeof paginationFiltersSchema>>;
+type IPaginationFilters = z.infer<z.ZodObject<typeof paginationFiltersSchema>>;
 
 export type WithPagination<T extends ZodRawShape> = z.infer<z.ZodObject<T>> & IPaginationFilters;

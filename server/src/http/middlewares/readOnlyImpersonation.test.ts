@@ -40,7 +40,6 @@ describe("restrictReadOnlyImpersonation", () => {
       `/api/v1/organismes/${id}/cfa/effectifs`,
       `/api/v1/organismes/${id}/cfa/unread-notifications-count`,
       `/api/v1/organismes/${id}/cfa/effectif/${id}`,
-      `/api/v1/organismes/${id}/mission-locale/effectifs-per-month`,
       "/api/v1/organisation/mission-locale/effectifs",
       `/api/v1/organisation/mission-locale/effectif/${id}`,
     ];

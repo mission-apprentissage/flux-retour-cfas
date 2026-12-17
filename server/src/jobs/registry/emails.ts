@@ -5,11 +5,6 @@ import { sendMissionLocaleDailyRecap } from "../emails/mission-locale-daily-reca
 import { sendMissionLocaleWeeklyRecap } from "../emails/mission-locale-weekly-recap";
 
 export const emailsJobs = {
-  /*"send-reminder-emails": {
-    handler: async () => {
-      return sendReminderEmails();
-    },
-  },*/
   "send-mission-locale-weekly-recap": {
     handler: async () => {
       return sendMissionLocaleWeeklyRecap();
@@ -28,15 +23,6 @@ export const emailsJobs = {
 } satisfies Record<string, JobDef>;
 
 export const emailsCrons = {
-  // Commenté avec le job "send-reminder-emails" ci-dessus : sans définition de job,
-  // il enfilait une tâche introuvable et échouait tous les jours à 7h.
-  /* "Send reminder emails at 7h": {
-    cron_string: "0 7 * * *",
-    handler: async () => {
-      await addJob({ name: "send-reminder-emails", queued: true });
-      return 0;
-    },
-  }, */
   // 14h30 Paris le lundi — récap hebdomadaire envoyé aux Missions Locales
   // Mesuré sur 13 occurrences : durée max 0,02 s.
   "Send ML weekly recap at 14h30 on Mondays": {

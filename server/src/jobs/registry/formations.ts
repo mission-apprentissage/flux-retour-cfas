@@ -4,13 +4,15 @@ import { hydrateFormationV2 } from "../hydrate/formations/hydrate-formation-v2";
 import { hydrateFormationsCatalogue } from "../hydrate/hydrate-formations-catalogue";
 import { hydrateRNCP } from "../hydrate/hydrate-rncp";
 
+import { payloadBoolean } from "./payload";
+
 export const formationsJobs = {
   "import:formation": {
     handler: hydrateFormationV2,
   },
   "hydrate:formations-catalogue": {
-    handler: async () => {
-      return hydrateFormationsCatalogue();
+    handler: async (job) => {
+      return hydrateFormationsCatalogue({ reprise: payloadBoolean(job.payload, "reprise") ?? false });
     },
   },
   "hydrate:rncp": {

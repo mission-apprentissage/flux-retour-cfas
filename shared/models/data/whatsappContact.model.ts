@@ -1,16 +1,6 @@
 import { z } from "zod";
 
-export const MESSAGE_STATUS = {
-  PENDING: "pending",
-  SENT: "sent",
-  DELIVERED: "delivered",
-  READ: "read",
-  FAILED: "failed",
-  FAILED_SEND: "failed_send",
-} as const;
-
-export const zMessageStatus = z.enum(["pending", "sent", "delivered", "read", "failed", "failed_send"]);
-export type IMessageStatus = z.infer<typeof zMessageStatus>;
+const zMessageStatus = z.enum(["pending", "sent", "delivered", "read", "failed", "failed_send"]);
 
 export const USER_RESPONSE_TYPE = {
   CALLBACK: "callback",
@@ -19,7 +9,7 @@ export const USER_RESPONSE_TYPE = {
   PREQUALIF_NO: "prequalif_no",
 } as const;
 
-export const zUserResponseType = z.enum(["callback", "no_help", "prequalif_yes", "prequalif_no"]);
+const zUserResponseType = z.enum(["callback", "no_help", "prequalif_yes", "prequalif_no"]);
 export type IUserResponseType = z.infer<typeof zUserResponseType>;
 
 export const CONVERSATION_STATE = {
@@ -29,16 +19,15 @@ export const CONVERSATION_STATE = {
   CLOSED: "closed",
 } as const;
 
-export const zConversationState = z.enum(["initial_sent", "user_responded", "callback_requested", "closed"]);
+const zConversationState = z.enum(["initial_sent", "user_responded", "callback_requested", "closed"]);
 export type IConversationState = z.infer<typeof zConversationState>;
 
-export const zWhatsAppTemplateType = z.enum(["injoignables", "prequalif"]);
+const zWhatsAppTemplateType = z.enum(["injoignables", "prequalif"]);
 export type IWhatsAppTemplateType = z.infer<typeof zWhatsAppTemplateType>;
 
-export const zWhatsAppSentVia = z.enum(["backfill", "daily"]);
-export type IWhatsAppSentVia = z.infer<typeof zWhatsAppSentVia>;
+const zWhatsAppSentVia = z.enum(["backfill", "daily"]);
 
-export const zWhatsAppMessageHistory = z.object({
+const zWhatsAppMessageHistory = z.object({
   direction: z.enum(["outbound", "inbound"]),
   content: z.string(),
   sent_at: z.date(),
@@ -47,12 +36,10 @@ export const zWhatsAppMessageHistory = z.object({
 
 export type IWhatsAppMessageHistory = z.infer<typeof zWhatsAppMessageHistory>;
 
-export const zWhatsAppRdvClick = z.object({
+const zWhatsAppRdvClick = z.object({
   clicked_at: z.date(),
   redirect_url: z.string().nullable().describe("URL cible au moment du clic (snapshot), null si fallback"),
 });
-
-export type IWhatsAppRdvClick = z.infer<typeof zWhatsAppRdvClick>;
 
 export const zWhatsAppContact = z.object({
   phone_normalized: z.string(),

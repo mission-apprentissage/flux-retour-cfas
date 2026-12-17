@@ -2,12 +2,14 @@ import * as Boom from "@hapi/boom";
 import { format } from "date-fns";
 import express from "express";
 import { ObjectId } from "mongodb";
+import { SIRET_REGEX } from "shared/constants/validations";
 import { getWarningOnEmail } from "shared/models/data/organisations.model";
 import { UAI_INCONNUE } from "shared/models/data/organismes.model";
 import {
   zPostAdminAddMembreToFranceTravail,
   zPostAdminAddMembreToMissionLocale,
 } from "shared/models/routes/admin/users.api";
+import { escapeRegex } from "shared/utils";
 import { z } from "zod";
 
 import { renvoyerInvitationAdminDemande } from "@/common/actions/admin/demandes-activation.actions";
@@ -180,7 +182,7 @@ export default () => {
 
   const zCfaAdminInvite = {
     email: z.string().email().toLowerCase().trim(),
-    siret: z.string().regex(/^\d{14}$/, "SIRET invalide (14 chiffres attendus)"),
+    siret: z.string().regex(SIRET_REGEX, "SIRET invalide (14 chiffres attendus)"),
     uai: z
       .string()
       .trim()
@@ -209,7 +211,7 @@ export default () => {
         throw Boom.internal("Impossible de créer l'organisation pour cet organisme");
       }
 
-      const emailEsc = email.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+      const emailEsc = escapeRegex(email);
       const existingUser = await usersMigrationDb().findOne(
         { email: { $regex: `^${emailEsc}$`, $options: "i" } },
         { projection: { _id: 1, email: 1, organisation_id: 1 } }
@@ -286,7 +288,7 @@ export default () => {
     returnResult(async (req) => {
       const body = await validateFullZodObjectSchema(req.body, {
         email: z.string().email().toLowerCase().trim(),
-        siret: z.string().regex(/^\d{14}$/, "SIRET invalide (14 chiffres attendus)"),
+        siret: z.string().regex(SIRET_REGEX, "SIRET invalide (14 chiffres attendus)"),
         uai: z.string().trim().optional(),
       });
       const { email, siret, uai } = body;

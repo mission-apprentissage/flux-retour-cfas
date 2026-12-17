@@ -6,8 +6,6 @@ const runDailyJobs = async (queued: boolean) => {
 
   await addJob({ name: "import:formation", queued });
 
-  await addJob({ name: "import:formation", queued });
-
   // # Remplissage des organismes depuis le référentiel
   await addJob({ name: "hydrate:organismes", queued });
 
@@ -69,7 +67,7 @@ export const dailyJobs = {
 
 export const dailyCrons = {
   // 02h30 Paris — enchaîne tous les jobs quotidiens (hydrate, fiabilisation, purge) en file
-  // Enfile 20 jobs puis rend la main : sa durée propre est de 0,3 s, mais sa file
+  // Enfile 19 jobs puis rend la main : sa durée propre est de 0,3 s, mais sa file
   // occupe le worker jusqu'à 04h27 au pire. Tout l'ordonnancement nocturne en découle.
   "Run daily jobs each day at 02h30": {
     cron_string: "30 2 * * *",

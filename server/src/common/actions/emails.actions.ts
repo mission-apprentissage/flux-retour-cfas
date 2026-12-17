@@ -8,12 +8,15 @@ import { usersMigrationDb } from "@/common/model/collections";
 import {
   EmailTemplate,
   getEmailInfos,
+  isTemplateName,
   SendEmailOptions,
   TemplateName,
   TemplatePayloads,
 } from "@/common/services/mailer/mailer";
+import { DOMAINE_AUTORISE_HORS_PRODUCTION, estAutoriseeHorsProduction } from "@/common/utils/emailsHorsProduction";
 import { generateHtml } from "@/common/utils/emailsUtils";
 import { getErrorMessage } from "@/common/utils/errorUtils";
+import config from "@/config";
 import { mailer } from "@/services";
 
 function addEmail(userEmail: string, token: string, templateName: string, payload: unknown) {
@@ -52,12 +55,8 @@ function addEmailError(token: string, e: unknown) {
   return usersMigrationDb().findOneAndUpdate(
     { "emails.token": token },
     {
-      $set: {
-        "emails.$.error": {
-          type: "fatal",
-          message: getErrorMessage(e),
-        },
-      },
+      // Le schéma attend un tableau : un objet est refusé par le validateur de la collection.
+      $set: { "emails.$.error": [{ type: "fatal", message: getErrorMessage(e) }] },
     },
     { returnDocument: "after" }
   );
@@ -90,14 +89,10 @@ export async function unsubscribeUser(id: string) {
 export async function renderEmail(token: string) {
   const user = await usersMigrationDb().findOne({ "emails.token": token });
   const email = user?.emails?.find((e) => e.token === token);
-  if (!user || !email) {
+  if (!user || !email || !isTemplateName(email.templateName)) {
     throw Boom.notFound("Email introuvable");
   }
-  const { templateName, payload } = email;
-  return generateHtml(
-    user.email,
-    getEmailInfos(templateName as TemplateName, payload as TemplatePayloads[TemplateName])
-  );
+  return generateHtml(user.email, getEmailInfos(email.templateName, email.payload as TemplatePayloads[TemplateName]));
 }
 
 export async function checkIfEmailExists(token: string) {
@@ -113,6 +108,14 @@ export async function sendStoredEmail<T extends TemplateName>(
   template: EmailTemplate<T>,
   options?: SendEmailOptions
 ): Promise<void> {
+  if (config.env === "preprod" && !estAutoriseeHorsProduction(recipient)) {
+    logger.warn(
+      { template: templateName, env: config.env },
+      `Email non envoyé : destinataire hors ${DOMAINE_AUTORISE_HORS_PRODUCTION} en preprod`
+    );
+    return;
+  }
+
   const emailToken = randomUUID();
   try {
     template.data.token = emailToken;
@@ -122,6 +125,8 @@ export async function sendStoredEmail<T extends TemplateName>(
   } catch (err) {
     logger.error({ err, template: templateName }, "error sending email");
     captureException(err);
-    await addEmailError(emailToken, err);
+    await addEmailError(emailToken, err).catch((errTrace) => {
+      logger.error({ err: errTrace, template: templateName }, "échec de l'enregistrement de l'erreur d'envoi");
+    });
   }
 }

@@ -2,7 +2,7 @@ import { zPublicStatsPeriod, type StatsSegment } from "shared/models/data/nation
 
 import type { Period } from "../ui/PeriodSelector";
 
-export const PUBLIC_STATS_BASE = "/api/v1/mission-locale/stats";
+const PUBLIC_STATS_BASE = "/api/v1/mission-locale/stats";
 export const INDICATEURS_ML_BASE = "/api/v1/organisation/indicateurs-ml";
 
 /**

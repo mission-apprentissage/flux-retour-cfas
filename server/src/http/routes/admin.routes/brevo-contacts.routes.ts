@@ -3,7 +3,7 @@ import express from "express";
 import { z } from "zod";
 
 import { getContactList, listContactLists } from "@/common/actions/brevo/contacts/registry";
-import { previewContactList, syncContactList } from "@/common/actions/brevo/contacts/sync";
+import { syncContactList } from "@/common/actions/brevo/contacts/sync";
 import { getBrevoSyncSettings, setBrevoSyncSetting } from "@/common/actions/brevo/contacts/sync-settings.actions";
 import { brevoContactListDb } from "@/common/model/collections";
 import { checkBrevoHealth, serializeBrevoAttributes } from "@/common/services/brevo/brevo";
@@ -59,15 +59,6 @@ export default () => {
     returnResult(async (req) => {
       const { field, enabled } = syncSettingsBodySchema.parse(req.body ?? {});
       return await setBrevoSyncSetting(field, enabled, req.user.email);
-    })
-  );
-
-  router.post(
-    "/:slug/preview",
-    returnResult(async (req) => {
-      const { slug } = req.params;
-      ensureContactListExists(slug);
-      return await previewContactList({ slug });
     })
   );
 

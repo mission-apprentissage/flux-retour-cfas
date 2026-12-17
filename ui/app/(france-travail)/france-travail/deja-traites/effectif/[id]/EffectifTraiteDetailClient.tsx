@@ -4,10 +4,8 @@ import { Alert } from "@codegouvfr/react-dsfr/Alert";
 import { useParams, useSearchParams } from "next/navigation";
 import { useMemo, useCallback } from "react";
 
-import { EffectifCoordonnees } from "@/app/_components/france-travail/effectif/EffectifCoordonnees";
 import sharedStyles from "@/app/_components/france-travail/effectif/EffectifDetail.module.css";
-import { EffectifFormationInfo } from "@/app/_components/france-travail/effectif/EffectifFormationInfo";
-import { EffectifPersonalInfo } from "@/app/_components/france-travail/effectif/EffectifPersonalInfo";
+import { EffectifFicheResume } from "@/app/_components/france-travail/effectif/EffectifFicheResume";
 import { FTEffectifPageHeader } from "@/app/_components/france-travail/FTEffectifPageHeader";
 import { FTEffectifParcours } from "@/app/_components/france-travail/FTEffectifParcours";
 import { useEffectifDetail, useArborescence } from "@/app/_components/france-travail/hooks/useFranceTravailQueries";
@@ -132,43 +130,7 @@ export default function EffectifTraiteDetailClient() {
           <FTEffectifParcours effectif={effectif} />
         </div>
 
-        <div className={sharedStyles.leftColumn}>
-          <div className={sharedStyles.headerSection}>
-            <h1 className={sharedStyles.mainTitle}>
-              {effectif.nom} {effectif.prenom}
-            </h1>
-            <div className={sharedStyles.statusBadgeContainer}>
-              <span className={sharedStyles.statusBadge}>INSCRIT SANS CONTRAT DEPUIS {badgeStyle.label}</span>
-            </div>
-          </div>
-
-          <div className={sharedStyles.infoSection}>
-            <EffectifPersonalInfo
-              dateNaissance={effectif.date_de_naissance}
-              adresse={effectif.adresse}
-              rqth={effectif.rqth}
-              infoParaClassName={sharedStyles.infoPara}
-            />
-            <EffectifCoordonnees
-              telephone={effectif.telephone}
-              courriel={effectif.courriel}
-              rqth={effectif.rqth}
-              referentHandicap={effectif.referent_handicap}
-              coordTitleClassName={sharedStyles.coordTitle}
-              infoParaClassName={sharedStyles.infoPara}
-            />
-          </div>
-
-          <div className={sharedStyles.formationSection}>
-            <EffectifFormationInfo
-              dateDebut={effectif.date_inscription}
-              badgeStyle={badgeStyle}
-              organisme={effectif.organisme}
-              formation={effectif.formation}
-              secteurs={secteurs}
-            />
-          </div>
-        </div>
+        <EffectifFicheResume effectif={effectif} badgeStyle={badgeStyle} secteurs={secteurs} />
 
         <div className={sharedStyles.rightColumn}>
           <div className={styles.suiviSection}>

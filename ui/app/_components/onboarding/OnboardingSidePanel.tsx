@@ -6,7 +6,7 @@ import { Fragment, ReactNode, useState } from "react";
 
 import styles from "./OnboardingSidePanel.module.scss";
 
-export type OnboardingBreadcrumbItem = {
+type OnboardingBreadcrumbItem = {
   label: string;
   /** Pas de href → item courant (non cliquable). */
   href?: string;

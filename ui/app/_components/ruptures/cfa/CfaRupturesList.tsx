@@ -2,29 +2,23 @@
 
 import { Button } from "@codegouvfr/react-dsfr/Button";
 import Input from "@codegouvfr/react-dsfr/Input";
-import { Pagination } from "@codegouvfr/react-dsfr/Pagination";
-import { Tag } from "@codegouvfr/react-dsfr/Tag";
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useState } from "react";
 
 import { MultiSelectDropdown } from "@/app/_components/common/MultiSelectDropdown";
-import type {
-  CfaCollaborationStatus,
-  ICfaEffectif,
-  ICfaEffectifsResponse,
-  ICfaRupturesResponse,
-} from "@/common/types/cfaRuptures";
-import { COLLAB_STATUS_FILTER_LABELS, COLLAB_STATUS_FILTER_OPTIONS } from "@/common/types/cfaRuptures";
+import type { ICfaEffectif, ICfaEffectifsResponse, ICfaRupturesResponse } from "@/common/types/cfaRuptures";
+import { COLLAB_STATUS_FILTER_LABELS } from "@/common/types/cfaRuptures";
 
 import { CfaDeclareDateRuptureModal, declareDateRuptureModal } from "./CfaDeclareDateRuptureModal";
 import filterStyles from "./CfaFilters.module.css";
+import { CfaFiltresActifs, OPTIONS_STATUT_COLLAB, useFiltresCfa } from "./CfaFiltres";
+import { CfaPagination } from "./CfaPagination";
 import cardStyles from "./CfaRuptureSegment.module.css";
 import styles from "./CfaRupturesList.module.css";
 import { CfaRuptureTable } from "./CfaRuptureTable";
 import { CfaSearchResults } from "./CfaSearchResults";
-import { highlightHorsCollab } from "./collabFilterLabel";
 import { useDeclareCfaRupture, useSortablePagination } from "./hooks";
 
-interface CfaRupturesListProps {
+export interface CfaRupturesListProps {
   ruptureData: ICfaRupturesResponse | undefined;
   isRuptureLoading: boolean;
   organismeId: string;
@@ -87,29 +81,13 @@ export function CfaRupturesList({
     [organismeId, selectedEffectif, declareRupture]
   );
 
-  const collabStatuses = useMemo(
-    () => (collabStatusFilter ? collabStatusFilter.split(",").filter(Boolean) : []),
-    [collabStatusFilter]
-  );
-
-  const formations = useMemo(
-    () => (formationFilter ? formationFilter.split(",").filter(Boolean) : []),
-    [formationFilter]
-  );
-
-  const collabOptions = useMemo(
-    () =>
-      COLLAB_STATUS_FILTER_OPTIONS.map((value) => ({
-        value,
-        label: COLLAB_STATUS_FILTER_LABELS[value],
-        labelNode: highlightHorsCollab(COLLAB_STATUS_FILTER_LABELS[value]),
-      })),
-    []
-  );
-  const formationOptions = useMemo(
-    () => (ruptureData?.filters.formations ?? []).map((f) => ({ value: f, label: f })),
-    [ruptureData?.filters.formations]
-  );
+  const { collabStatuses, formations, formationOptions, filtrerStatuts, filtrerFormations } = useFiltresCfa({
+    collabStatusFilter,
+    formationFilter,
+    formationsDisponibles: ruptureData?.filters.formations,
+    page: undefined,
+    onParamsChange,
+  });
 
   const { handleSort, handlePageChange } = useSortablePagination(sort, order, onParamsChange);
 
@@ -146,11 +124,9 @@ export function CfaRupturesList({
               <span className={filterStyles.filterLabel}>Filtrer</span>
               <div className={`${filterStyles.selectField} ${filterStyles.selectFieldWide} ${styles.selectFieldWider}`}>
                 <MultiSelectDropdown
-                  options={collabOptions}
+                  options={OPTIONS_STATUT_COLLAB}
                   value={collabStatuses}
-                  onChange={(v) =>
-                    onParamsChange({ collab_status: v.length > 0 ? v.join(",") : undefined, page: undefined })
-                  }
+                  onChange={filtrerStatuts}
                   placeholder="Statut collaboration ML"
                 />
               </div>
@@ -159,55 +135,19 @@ export function CfaRupturesList({
                 <MultiSelectDropdown
                   options={formationOptions}
                   value={formations}
-                  onChange={(v) =>
-                    onParamsChange({ formation: v.length > 0 ? v.join(",") : undefined, page: undefined })
-                  }
+                  onChange={filtrerFormations}
                   placeholder="Toutes les formations"
                 />
               </div>
             </div>
 
-            {(collabStatuses.length > 0 || formations.length > 0) && (
-              <div className={filterStyles.tagsRow}>
-                {collabStatuses.map((status) => (
-                  <Tag
-                    key={status}
-                    pressed
-                    nativeButtonProps={{
-                      onClick: () =>
-                        onParamsChange({
-                          collab_status: collabStatuses.filter((s) => s !== status).join(",") || undefined,
-                          page: undefined,
-                        }),
-                    }}
-                  >
-                    {COLLAB_STATUS_FILTER_LABELS[status as CfaCollaborationStatus] ?? status}
-                  </Tag>
-                ))}
-                {formations.map((f) => (
-                  <Tag
-                    key={f}
-                    pressed
-                    nativeButtonProps={{
-                      onClick: () =>
-                        onParamsChange({
-                          formation: formations.filter((v) => v !== f).join(",") || undefined,
-                          page: undefined,
-                        }),
-                    }}
-                  >
-                    {f}
-                  </Tag>
-                ))}
-                <button
-                  type="button"
-                  className={filterStyles.resetButton}
-                  onClick={() => onParamsChange({ collab_status: undefined, formation: undefined, page: undefined })}
-                >
-                  Réinitialiser les filtres
-                </button>
-              </div>
-            )}
+            <CfaFiltresActifs
+              collabStatuses={collabStatuses}
+              formations={formations}
+              libellesStatut={COLLAB_STATUS_FILTER_LABELS}
+              page={undefined}
+              onParamsChange={onParamsChange}
+            />
           </>
         )}
       </div>
@@ -239,21 +179,12 @@ export function CfaRupturesList({
             <>
               <CfaRuptureTable effectifs={effectifs} sort={sort} order={order} onSort={handleSort} />
               {totalPages > 1 && (
-                <div className={cardStyles.paginationContainer}>
-                  <Pagination
-                    key={`${ruptureData?.pagination.page}-${total}`}
-                    count={totalPages}
-                    defaultPage={ruptureData?.pagination.page ?? 1}
-                    getPageLinkProps={(pageNumber) => ({
-                      href: `#page-${pageNumber}`,
-                      onClick: (e: React.MouseEvent) => {
-                        e.preventDefault();
-                        handlePageChange(pageNumber);
-                      },
-                    })}
-                    showFirstLast
-                  />
-                </div>
+                <CfaPagination
+                  key={`${ruptureData?.pagination.page}-${total}`}
+                  page={ruptureData?.pagination.page ?? 1}
+                  totalPages={totalPages}
+                  onPageChange={handlePageChange}
+                />
               )}
             </>
           )}

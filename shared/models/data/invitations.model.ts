@@ -9,7 +9,7 @@ const indexes: [IndexSpecification, CreateIndexesOptions][] = [
   [{ organisation_id: 1 }, { name: "organisation_id" }],
 ];
 
-const zInvitation = z.object({
+export const zInvitation = z.object({
   _id: zObjectId,
   token: z.string({ description: "Jeton d'invitation" }),
   email: z.string({ description: "Email destinataire" }),

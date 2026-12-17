@@ -1,3 +1,7 @@
+import { formatDistanceToNow } from "date-fns/formatDistanceToNow";
+import { fr } from "date-fns/locale";
+import { calculerAge } from "shared";
+
 export function formatDate(dateString: string | Date | null | undefined) {
   if (!dateString) return "";
   return new Date(dateString).toLocaleDateString("fr-FR");
@@ -5,15 +9,7 @@ export function formatDate(dateString: string | Date | null | undefined) {
 
 export function getAge(dateString: string | Date | null | undefined) {
   if (!dateString) return "";
-  const now = new Date();
-  const dob = new Date(dateString);
-  let age = now.getFullYear() - dob.getFullYear();
-  const hasBirthdayPassed =
-    now.getMonth() > dob.getMonth() || (now.getMonth() === dob.getMonth() && now.getDate() >= dob.getDate());
-  if (!hasBirthdayPassed) {
-    age -= 1;
-  }
-  return age;
+  return calculerAge(dateString);
 }
 
 export function formatRelativeDate(date: Date | string): string {
@@ -24,6 +20,10 @@ export function formatRelativeDate(date: Date | string): string {
   if (diffDays === 0) return "aujourd'hui";
   if (diffDays === 1) return "hier";
   return `il y a ${diffDays} jours`;
+}
+
+export function formatIlYa(date: Date | string): string {
+  return formatDistanceToNow(new Date(date), { locale: fr, addSuffix: true });
 }
 
 export function formatAnnee(annee: number): string {

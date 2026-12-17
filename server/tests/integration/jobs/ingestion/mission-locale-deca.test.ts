@@ -599,7 +599,7 @@ describe("Filtrage DECA pour les snapshots Mission Locale", () => {
       );
 
       const visibles = await missionLocaleEffectifsDb()
-        .aggregate([{ $match: { soft_deleted: { $ne: true } } }, ...matchFromJointOrganisme("MISSION_LOCALE")])
+        .aggregate([{ $match: { soft_deleted: { $ne: true } } }, ...matchFromJointOrganisme()])
         .toArray();
       expect(visibles).toHaveLength(1);
       expect(visibles[0].computed.organisme.ml_beta_activated_at).toBeNull();

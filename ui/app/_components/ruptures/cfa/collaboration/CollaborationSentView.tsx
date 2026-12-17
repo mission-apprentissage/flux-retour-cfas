@@ -56,8 +56,7 @@ export function CollaborationSentView({
 
   const isCurrentUser = isCurrentUserId(od?.acc_conjoint_by, user?._id);
   const senderName =
-    [effectif.acc_conjoint_by_user?.prenom, effectif.acc_conjoint_by_user?.nom].filter(Boolean).join(" ") ||
-    (isCurrentUser ? getUserDisplayName(user) : "");
+    getUserDisplayName(effectif.acc_conjoint_by_user) || (isCurrentUser ? getUserDisplayName(user) : "");
 
   return (
     <>

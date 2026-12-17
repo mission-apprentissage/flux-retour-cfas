@@ -9,10 +9,10 @@ import axios from "axios";
 import { WithoutId } from "mongodb";
 import sax from "sax";
 import { IRncp } from "shared/models/data/rncp.model";
+import { stripEmptyFields } from "shared/utils";
 
 import parentLogger from "@/common/logger";
 import { rncpDb } from "@/common/model/collections";
-import { stripEmptyFields } from "@/common/utils/miscUtils";
 
 interface RncpFicheXml {
   NUMERO_FICHE?: string;
