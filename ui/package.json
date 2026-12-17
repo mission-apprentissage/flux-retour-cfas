@@ -30,7 +30,7 @@
     "@types/qs": "^6.9.18",
     "api-alternance-sdk": "2.14.0",
     "axios": "1.20.0",
-    "bson": "^6.10.4",
+    "bson": "^7.4.0",
     "crisp-sdk-web": "^1.0.27",
     "date-fns": "^3.6.0",
     "formik": "^2.4.6",
