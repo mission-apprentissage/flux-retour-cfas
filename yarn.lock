@@ -13085,10 +13085,10 @@ __metadata:
   languageName: node
   linkType: hard
 
-"rate-limiter-flexible@npm:^2.4.2":
-  version: 2.4.2
-  resolution: "rate-limiter-flexible@npm:2.4.2"
-  checksum: 039e58b664991963ba2668a83d0406a72e5822683103acbe416854deb92ed834b840ce6e0acfea35917d9b49685bd53946ae47435a9f5916c2e7550395dec9dc
+"rate-limiter-flexible@npm:^11.8.0":
+  version: 11.8.0
+  resolution: "rate-limiter-flexible@npm:11.8.0"
+  checksum: baa7132cdd8e0a0fe8c3c27ac29ef9e102be221a76071c7e6a156c9f5d0c5a7ebcc9e637695137f3207b0162ed5cd72a8c295b467c7892fe1734bb97d992daa1
   languageName: node
   linkType: hard
 
@@ -14201,7 +14201,7 @@ __metadata:
     passport-jwt: ^4.0.1
     passport-localapikey: 0.0.3
     randexp: 0.5.3
-    rate-limiter-flexible: ^2.4.2
+    rate-limiter-flexible: ^11.8.0
     sax: ^1.4.3
     sha512crypt-node: 1.0.2
     shared: "workspace:*"

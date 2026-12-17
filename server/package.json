@@ -61,7 +61,7 @@
     "passport": "0.7.0",
     "passport-jwt": "^4.0.1",
     "passport-localapikey": "0.0.3",
-    "rate-limiter-flexible": "^2.4.2",
+    "rate-limiter-flexible": "^11.8.0",
     "sax": "^1.4.3",
     "sha512crypt-node": "1.0.2",
     "shared": "workspace:*",
