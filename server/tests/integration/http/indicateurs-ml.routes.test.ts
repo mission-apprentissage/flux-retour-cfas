@@ -2206,17 +2206,20 @@ describe("Indicateurs ML routes (territoriales)", () => {
       }) => Object.fromEntries(response.data.data.map((row) => [row.nom, row.webinaires_a_venir]));
 
       it.each([
-        ["l'admin", ADMIN],
-        ["la DREETS", DREETS_IDF],
-        ["la DDETS", DDETS_PARIS],
-      ])("montre à %s les webinaires à venir de chaque CFA, avec organisateur et organisation", async (_, profil) => {
-        const parNom = webinairesParNom(await requestAsOrganisation(profil, "get", BASE));
+        ["l'admin", ADMIN, 1],
+        ["la DREETS", DREETS_IDF, 0],
+        ["la DDETS", DDETS_PARIS, 0],
+      ])(
+        "montre à %s les webinaires à venir des CFA de son périmètre, avec organisateur et organisation",
+        async (_, profil, nbWebinairesBeta) => {
+          const parNom = webinairesParNom(await requestAsOrganisation(profil, "get", BASE));
 
-        expect(parNom.Alpha).toEqual([
-          expect.objectContaining({ organisateur: "Alexandra.D", organisation: expect.stringMatching(/^DDETS /) }),
-        ]);
-        expect(parNom.Beta).toHaveLength(1);
-      });
+          expect(parNom.Alpha).toEqual([
+            expect.objectContaining({ organisateur: "Alexandra.D", organisation: expect.stringMatching(/^DDETS /) }),
+          ]);
+          expect(parNom.Beta).toHaveLength(nbWebinairesBeta);
+        }
+      );
 
       it("ne montre rien à l'ARML", async () => {
         const response = await requestAsOrganisation(ARML_IDF, "get", BASE);

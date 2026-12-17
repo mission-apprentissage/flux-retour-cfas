@@ -818,9 +818,11 @@ const getCfaEtablissementsRoute: IndicateursHandler<z.infer<typeof cfaEtablissem
   const { page, limit } = req.query;
   const rows = await findCfaEtablissements(req.query, locals.regions);
   const pageRows = rows.slice((page - 1) * limit, page * limit);
-  const webinaires = peutOrganiserWebinaire(locals)
-    ? await listWebinairesAVenirParCfa(pageRows.map((row) => new ObjectId(row.id)))
-    : new Map();
+  const webinaires = await listWebinairesAVenirParCfa(
+    pageRows
+      .filter((row) => peutAgirSurCfa(locals, { region: row.region, departement: row.departement }))
+      .map((row) => new ObjectId(row.id))
+  );
 
   return {
     data: pageRows.map((row) => ({
