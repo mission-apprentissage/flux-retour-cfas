@@ -4,8 +4,14 @@ import { zCfd, zRncp } from "api-alternance-sdk/internal";
 import type { IEffectif } from "shared/models";
 
 import { getNiveauFormationLibelle } from "@/common/actions/formations.actions";
-import { getCfdInfo, getRncpInfo } from "@/common/apis/apiAlternance/apiAlternance";
+import {
+  getCfdInfo,
+  getRncpInfo,
+  signalerEchecApiAlternance,
+  signalerSuccesApiAlternance,
+} from "@/common/apis/apiAlternance/apiAlternance";
 import { apiAlternanceClient } from "@/common/apis/apiAlternance/client";
+import { estErreurApiAlternance } from "@/common/apis/apiAlternance/clientResilient";
 import logger from "@/common/logger";
 
 type IFormation = {
@@ -230,11 +236,17 @@ export async function getEffectifCertification(formation: IFormation): Promise<I
     }
 
     const certifications = await apiAlternanceClient.certification.index({ identifiant: filter });
+    signalerSuccesApiAlternance("getEffectifCertification");
     const session = getEffectifSession(formation);
 
     return getSessionCertification(session, certifications);
   } catch (err) {
-    captureException(err);
+    if (estErreurApiAlternance(err)) {
+      // Appelé par dossier : une panne d'api-alternance ne doit remonter qu'une fois, pas une fois par dossier.
+      signalerEchecApiAlternance("getEffectifCertification", err);
+    } else {
+      captureException(err);
+    }
     logger.error({ err, formation }, "fiabilisation-certification: error while getting effectif certification");
     return null;
   }
