@@ -27136,6 +27136,7 @@ exports[`validation-schema > should create validation schema for telechargementL
         "ft_a_traiter",
         "ft_traite",
         "indicateurs_collaborations",
+        "indicateurs_cfa_contacts",
         "sifa",
       ],
     },

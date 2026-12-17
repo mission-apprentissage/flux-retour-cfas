@@ -1633,6 +1633,31 @@ describe("Indicateurs ML routes (territoriales)", () => {
         expect(contactsParNom(response)).toEqual({ Alpha: null, Beta: null, Delta: null, Gamma: null });
       });
 
+      describe("journal des téléchargements", () => {
+        const journal = () =>
+          telechargementListesNominativesLogsDb().find({ type: "indicateurs_cfa_contacts" }).toArray();
+
+        it.each([
+          ["l'admin", ADMIN, [CFA_ALPHA, CFA_A, CFA_B]],
+          ["la DREETS", DREETS_IDF, [CFA_ALPHA, CFA_A]],
+          ["la DDETS", DDETS_PARIS, [CFA_A]],
+        ])("journalise pour %s les seuls CFA dont les contacts sortent", async (_, profil, cfa) => {
+          await requestAsOrganisation(profil, "get", `${EXPORT}&national=true`);
+
+          const logs = await journal();
+          expect(logs).toHaveLength(1);
+          expect(logs[0].elementList?.sort()).toEqual(cfa.map(String).sort());
+          expect(logs[0]).toMatchObject({ user_id: expect.anything(), organisation_id: expect.anything() });
+        });
+
+        it("ne journalise rien pour l'ARML ni pour la liste paginée", async () => {
+          await requestAsOrganisation(ARML_IDF, "get", `${EXPORT}&national=true`);
+          await requestAsOrganisation(ADMIN, "get", BASE);
+
+          expect(await journal()).toHaveLength(0);
+        });
+      });
+
       it("ne met aucun contact dans la liste paginée", async () => {
         const response = await requestAsOrganisation(ADMIN, "get", BASE);
 

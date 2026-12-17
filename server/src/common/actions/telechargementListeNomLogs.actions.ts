@@ -26,7 +26,8 @@ export const createTelechargementListeNomLog = async (
     | "arml"
     | "ft_a_traiter"
     | "ft_traite"
-    | "indicateurs_collaborations",
+    | "indicateurs_collaborations"
+    | "indicateurs_cfa_contacts",
   elementList: string[],
   date: Date,
   userId: ObjectId,

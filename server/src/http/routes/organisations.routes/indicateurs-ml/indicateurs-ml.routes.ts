@@ -848,6 +848,17 @@ const getCfaEtablissementsExportRoute: IndicateursHandler<z.infer<typeof cfaEtab
   );
   const contacts = await loadCfaContactsAdmin(visibles.map((row) => new ObjectId(row.id)));
   const idsVisibles = new Set(visibles.map((row) => row.id));
+  const idsAvecContacts = [...contacts].filter(([, emails]) => emails.length > 0).map(([id]) => id);
+  if (idsAvecContacts.length > 0) {
+    await createTelechargementListeNomLog(
+      "indicateurs_cfa_contacts",
+      idsAvecContacts,
+      new Date(),
+      req.user._id,
+      undefined,
+      locals.organisation._id
+    );
+  }
 
   return {
     data: rows.map((row) => ({
