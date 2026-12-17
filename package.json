@@ -82,7 +82,7 @@
     "minimatch@~10.2.4": "^11.0.7",
     "gitleaks-secret-scanner/tar": "^7.5.22",
     "gitleaks-secret-scanner/toml": "^5.0.1",
-    "vite": "^7.3.7",
+    "vite": "^7.3.8",
     "passport-localapikey/passport": "0.7.0",
     "exceljs/uuid": "^11.1.1",
     "exceljs/unzipper": "^0.12.5",
