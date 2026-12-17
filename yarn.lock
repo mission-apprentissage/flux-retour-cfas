@@ -1243,74 +1243,74 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@next/env@npm:15.5.28":
-  version: 15.5.28
-  resolution: "@next/env@npm:15.5.28"
-  checksum: e6ab19d58195775295bb39b2a193f370a455a3d0a43017dd9b99712d61885f2363ac5b627245e25c59405afa9dee462156d8fd175b634f433501d91193ae978c
+"@next/env@npm:15.5.31":
+  version: 15.5.31
+  resolution: "@next/env@npm:15.5.31"
+  checksum: fa72234b2fd4339f1298805d9ee74a9a743c938a1341c63f4a87afcac25e4ef3f3a53573ef356767cbca85fc7786f4f231dabddbb8b58c8768389b153831701e
   languageName: node
   linkType: hard
 
-"@next/eslint-plugin-next@npm:15.5.28":
-  version: 15.5.28
-  resolution: "@next/eslint-plugin-next@npm:15.5.28"
+"@next/eslint-plugin-next@npm:15.5.31":
+  version: 15.5.31
+  resolution: "@next/eslint-plugin-next@npm:15.5.31"
   dependencies:
     fast-glob: 3.3.1
-  checksum: a678945e2ae49c801edef755631961d22e9cc78a21d17788beba6ca4f9f548b66d255f1a9d5d0c77167fd8c6a7f501fec753b7df9f863642100f4d08f48d524e
+  checksum: 2e24fd26afbfc85f4bd58edee1c51fec6417145553b0eb31d1c7f4703f14c7fa9e63e262d71a72e5b0aac14efce3bbd46e1a2befcd16096aa72d6954e1d6a31f
   languageName: node
   linkType: hard
 
-"@next/swc-darwin-arm64@npm:15.5.28":
-  version: 15.5.28
-  resolution: "@next/swc-darwin-arm64@npm:15.5.28"
+"@next/swc-darwin-arm64@npm:15.5.31":
+  version: 15.5.31
+  resolution: "@next/swc-darwin-arm64@npm:15.5.31"
   conditions: os=darwin & cpu=arm64
   languageName: node
   linkType: hard
 
-"@next/swc-darwin-x64@npm:15.5.28":
-  version: 15.5.28
-  resolution: "@next/swc-darwin-x64@npm:15.5.28"
+"@next/swc-darwin-x64@npm:15.5.31":
+  version: 15.5.31
+  resolution: "@next/swc-darwin-x64@npm:15.5.31"
   conditions: os=darwin & cpu=x64
   languageName: node
   linkType: hard
 
-"@next/swc-linux-arm64-gnu@npm:15.5.28":
-  version: 15.5.28
-  resolution: "@next/swc-linux-arm64-gnu@npm:15.5.28"
+"@next/swc-linux-arm64-gnu@npm:15.5.31":
+  version: 15.5.31
+  resolution: "@next/swc-linux-arm64-gnu@npm:15.5.31"
   conditions: os=linux & cpu=arm64 & libc=glibc
   languageName: node
   linkType: hard
 
-"@next/swc-linux-arm64-musl@npm:15.5.28":
-  version: 15.5.28
-  resolution: "@next/swc-linux-arm64-musl@npm:15.5.28"
+"@next/swc-linux-arm64-musl@npm:15.5.31":
+  version: 15.5.31
+  resolution: "@next/swc-linux-arm64-musl@npm:15.5.31"
   conditions: os=linux & cpu=arm64 & libc=musl
   languageName: node
   linkType: hard
 
-"@next/swc-linux-x64-gnu@npm:15.5.28":
-  version: 15.5.28
-  resolution: "@next/swc-linux-x64-gnu@npm:15.5.28"
+"@next/swc-linux-x64-gnu@npm:15.5.31":
+  version: 15.5.31
+  resolution: "@next/swc-linux-x64-gnu@npm:15.5.31"
   conditions: os=linux & cpu=x64 & libc=glibc
   languageName: node
   linkType: hard
 
-"@next/swc-linux-x64-musl@npm:15.5.28":
-  version: 15.5.28
-  resolution: "@next/swc-linux-x64-musl@npm:15.5.28"
+"@next/swc-linux-x64-musl@npm:15.5.31":
+  version: 15.5.31
+  resolution: "@next/swc-linux-x64-musl@npm:15.5.31"
   conditions: os=linux & cpu=x64 & libc=musl
   languageName: node
   linkType: hard
 
-"@next/swc-win32-arm64-msvc@npm:15.5.28":
-  version: 15.5.28
-  resolution: "@next/swc-win32-arm64-msvc@npm:15.5.28"
+"@next/swc-win32-arm64-msvc@npm:15.5.31":
+  version: 15.5.31
+  resolution: "@next/swc-win32-arm64-msvc@npm:15.5.31"
   conditions: os=win32 & cpu=arm64
   languageName: node
   linkType: hard
 
-"@next/swc-win32-x64-msvc@npm:15.5.28":
-  version: 15.5.28
-  resolution: "@next/swc-win32-x64-msvc@npm:15.5.28"
+"@next/swc-win32-x64-msvc@npm:15.5.31":
+  version: 15.5.31
+  resolution: "@next/swc-win32-x64-msvc@npm:15.5.31"
   conditions: os=win32 & cpu=x64
   languageName: node
   linkType: hard
@@ -6538,11 +6538,11 @@ __metadata:
   languageName: node
   linkType: hard
 
-"eslint-config-next@npm:15.5.28":
-  version: 15.5.28
-  resolution: "eslint-config-next@npm:15.5.28"
+"eslint-config-next@npm:15.5.31":
+  version: 15.5.31
+  resolution: "eslint-config-next@npm:15.5.31"
   dependencies:
-    "@next/eslint-plugin-next": 15.5.28
+    "@next/eslint-plugin-next": 15.5.31
     "@rushstack/eslint-patch": ^1.10.3
     "@typescript-eslint/eslint-plugin": ^5.4.2 || ^6.0.0 || ^7.0.0 || ^8.0.0
     "@typescript-eslint/parser": ^5.4.2 || ^6.0.0 || ^7.0.0 || ^8.0.0
@@ -6558,7 +6558,7 @@ __metadata:
   peerDependenciesMeta:
     typescript:
       optional: true
-  checksum: ab4cf226dcc53f0b77832898a0eb41d0efd15575b4ee25699fcec5ef187e836eff65ca13197ec3ec2b724b5ed90edab77c5a4f51f315f5d11e37009321ceaaed
+  checksum: 16dee974b186938eee3f0ed5bf541ddd395133b892b159542185e93a3cf411230dd46f0377a0e886b7648e14da1ac41f0dd4966b6f0af8ec8cbbd2d00c6f17a1
   languageName: node
   linkType: hard
 
@@ -11042,7 +11042,7 @@ __metadata:
     "@typescript-eslint/parser": ^6.21.0
     concurrently: ^9.2.5
     eslint: ^8.57.1
-    eslint-config-next: 15.5.28
+    eslint-config-next: 15.5.31
     eslint-config-prettier: ^9.1.0
     eslint-import-resolver-typescript: ^3.6.3
     eslint-plugin-import: ^2.31.0
@@ -11052,7 +11052,7 @@ __metadata:
     husky: ^8.0.3
     knip: ^5.34.1
     lint-staged: ^15.5.2
-    next: 15.5.28
+    next: 15.5.31
     postcss: ^8.5.30
     postcss-scss: ^4.0.9
     prettier: ^3.3.3
@@ -11265,19 +11265,19 @@ __metadata:
   languageName: node
   linkType: hard
 
-"next@npm:15.5.28":
-  version: 15.5.28
-  resolution: "next@npm:15.5.28"
+"next@npm:15.5.31":
+  version: 15.5.31
+  resolution: "next@npm:15.5.31"
   dependencies:
-    "@next/env": 15.5.28
-    "@next/swc-darwin-arm64": 15.5.28
-    "@next/swc-darwin-x64": 15.5.28
-    "@next/swc-linux-arm64-gnu": 15.5.28
-    "@next/swc-linux-arm64-musl": 15.5.28
-    "@next/swc-linux-x64-gnu": 15.5.28
-    "@next/swc-linux-x64-musl": 15.5.28
-    "@next/swc-win32-arm64-msvc": 15.5.28
-    "@next/swc-win32-x64-msvc": 15.5.28
+    "@next/env": 15.5.31
+    "@next/swc-darwin-arm64": 15.5.31
+    "@next/swc-darwin-x64": 15.5.31
+    "@next/swc-linux-arm64-gnu": 15.5.31
+    "@next/swc-linux-arm64-musl": 15.5.31
+    "@next/swc-linux-x64-gnu": 15.5.31
+    "@next/swc-linux-x64-musl": 15.5.31
+    "@next/swc-win32-arm64-msvc": 15.5.31
+    "@next/swc-win32-x64-msvc": 15.5.31
     "@swc/helpers": 0.5.15
     caniuse-lite: ^1.0.30001579
     postcss: 8.4.31
@@ -11320,7 +11320,7 @@ __metadata:
       optional: true
   bin:
     next: dist/bin/next
-  checksum: de5053e364634b92a441a9e4c577b63b1304bd3e80f64e3db7d75e7351e5d2d190f01c5281affb3248a8851237b5690693046f39489fd1c0b6f39f302e6511b5
+  checksum: a6663f568330fb27c2ed3e8785c44ea8ce35ae7bed4af607d4d08ab1794f931a92afe58013cbb0e1d83528b96bd26be377d1bdc40d3ba01ba9299d6ba9134cae
   languageName: node
   linkType: hard
 
@@ -16080,7 +16080,7 @@ __metadata:
     formik: ^2.4.6
     libphonenumber-js: ^1.12.23
     mime: ^4.0.6
-    next: 15.5.28
+    next: 15.5.31
     next-plausible: ^3.12.2
     notion-client: ^8.0.2
     notion-types: ^8.0.2

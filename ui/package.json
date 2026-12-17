@@ -36,7 +36,7 @@
     "formik": "^2.4.6",
     "libphonenumber-js": "^1.12.23",
     "mime": "^4.0.6",
-    "next": "15.5.28",
+    "next": "15.5.31",
     "next-plausible": "^3.12.2",
     "notion-client": "^8.0.2",
     "notion-types": "^8.0.2",
