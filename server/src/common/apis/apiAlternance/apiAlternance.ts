@@ -1,4 +1,3 @@
-import { captureException } from "@sentry/node";
 import { ApiError, type ICommune, type IMissionLocale } from "api-alternance-sdk";
 import { zCfd } from "api-alternance-sdk/internal";
 import type { CfdInfo, RncpInfo } from "shared/models/apis/@types/ApiAlternance";
@@ -9,6 +8,7 @@ import { reportDependencyHealth } from "@/common/services/sentry/reportOnce";
 import { getErrorMessage } from "@/common/utils/errorUtils";
 
 import { apiAlternanceClient } from "./client";
+import { estLimiteDeDebit } from "./clientResilient";
 import { estRequeteRefusee, reportRequeteRefuseeOnce } from "./requeteRefusee";
 
 /**
@@ -22,23 +22,29 @@ import { estRequeteRefusee, reportRequeteRefuseeOnce } from "./requeteRefusee";
  * événement par effectif. Un 400 n'est pas une panne : il est capturé une fois,
  * avec le corps de la réponse.
  */
-const failed = (operation: string, error: unknown): Error => {
+export function signalerEchecApiAlternance(operation: string, error: unknown): void {
   const cle = `api-alternance:${operation}`;
   if (estRequeteRefusee(error)) {
     reportRequeteRefuseeOnce(cle, error);
-  } else {
-    reportDependencyHealth(cle, false, error, {
-      tier: "jour",
-      errorKind: "upstream",
-      upstream: "api-alternance",
-    });
+    return;
   }
+  reportDependencyHealth(cle, false, error, {
+    tier: "jour",
+    errorKind: estLimiteDeDebit(error) ? "rate-limit" : "upstream",
+    upstream: "api-alternance",
+  });
+}
+
+export function signalerSuccesApiAlternance(operation: string): void {
+  reportDependencyHealth(`api-alternance:${operation}`, true);
+}
+
+const failed = (operation: string, error: unknown): Error => {
+  signalerEchecApiAlternance(operation, error);
   return new Error(`api-alternance: échec de ${operation}`, { cause: error });
 };
 
-const succeeded = (operation: string): void => {
-  reportDependencyHealth(`api-alternance:${operation}`, true);
-};
+const succeeded = signalerSuccesApiAlternance;
 
 const describeApiError = (error: unknown) => {
   if (error instanceof ApiError) {
@@ -203,7 +209,7 @@ export const estCommuneParDefaut = async (codePostal: string, codeInsee: string 
     return communes.find(({ code }) => code.postaux.includes(codePostal))?.code.insee === codeInsee;
   } catch (error) {
     logger.error({ error, codePostal }, "estCommuneParDefaut: échec de la recherche des communes du code postal");
-    captureException(error);
+    signalerEchecApiAlternance("estCommuneParDefaut", error);
     return true;
   }
 };

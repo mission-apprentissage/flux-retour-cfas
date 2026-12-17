@@ -1,11 +1,19 @@
+import { captureException } from "@sentry/node";
 import type { ICertification } from "api-alternance-sdk";
 import { describe, it, expect, vi } from "vitest";
 
 import { apiAlternanceClient } from "@/common/apis/apiAlternance/client";
+import { ApiAlternanceIndisponibleError } from "@/common/apis/apiAlternance/clientResilient";
 import logger from "@/common/logger";
+import { reportDependencyHealth } from "@/common/services/sentry/reportOnce";
 
 import { getSessionCertification, getEffectifCertification, getEffectifSession } from "./fiabilisation-certification";
 
+vi.mock("@/common/services/sentry/reportOnce", () => ({ reportDependencyHealth: vi.fn() }));
+vi.mock("@sentry/node", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@sentry/node")>()),
+  captureException: vi.fn(),
+}));
 vi.mock("@/common/apis/apiAlternance/client", () => {
   return {
     apiAlternanceClient: {
@@ -156,6 +164,45 @@ describe("getEffectifCertification", () => {
   it("should return null when no cfd and rncp are defined", async () => {
     expect(await getEffectifCertification({})).toBe(null);
     expect(apiAlternanceClient.certification.index).not.toHaveBeenCalled();
+  });
+
+  it("signale l'indisponibilité d'api-alternance par la santé de la dépendance, sans capture par dossier", async () => {
+    vi.mocked(reportDependencyHealth).mockClear();
+    vi.mocked(apiAlternanceClient.certification.index).mockRejectedValue(
+      new ApiAlternanceIndisponibleError("api-alternance indisponible", { statut: 503 })
+    );
+
+    expect(await getEffectifCertification({ cfd: "32321014", rncp: null })).toBe(null);
+    expect(reportDependencyHealth).toHaveBeenCalledWith(
+      "api-alternance:getEffectifCertification",
+      false,
+      expect.any(ApiAlternanceIndisponibleError),
+      expect.objectContaining({ tier: "jour", errorKind: "upstream", upstream: "api-alternance" })
+    );
+  });
+
+  it("capture comme avant une erreur de notre code, sans la confondre avec une panne", async () => {
+    vi.mocked(reportDependencyHealth).mockClear();
+    vi.mocked(captureException).mockClear();
+    const defaut = new TypeError("Cannot read properties of undefined (reading 'cfd')");
+    vi.mocked(apiAlternanceClient.certification.index).mockRejectedValue(defaut);
+
+    expect(await getEffectifCertification({ cfd: "32321014", rncp: null })).toBe(null);
+    expect(captureException).toHaveBeenCalledWith(defaut);
+    expect(reportDependencyHealth).not.toHaveBeenCalledWith(
+      "api-alternance:getEffectifCertification",
+      false,
+      expect.anything(),
+      expect.anything()
+    );
+  });
+
+  it("réarme la santé de la dépendance quand la certification répond", async () => {
+    vi.mocked(reportDependencyHealth).mockClear();
+    vi.mocked(apiAlternanceClient.certification.index).mockResolvedValue([]);
+
+    await getEffectifCertification({ cfd: "32321014", rncp: null });
+    expect(reportDependencyHealth).toHaveBeenCalledWith("api-alternance:getEffectifCertification", true);
   });
 
   it("should return null when no certification is found", async () => {

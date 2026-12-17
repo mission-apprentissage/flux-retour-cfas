@@ -9,6 +9,7 @@ import { useMongo } from "@tests/jest/setupMongo";
 
 import { estCommuneParDefaut, getCommune } from "./apiAlternance";
 import { apiAlternanceClient } from "./client";
+import { ApiAlternanceIndisponibleError } from "./clientResilient";
 import { viderRequetesRefuseesSignalees } from "./requeteRefusee";
 
 vi.mock("@/common/apis/apiAlternance/client", () => ({
@@ -135,9 +136,24 @@ describe("getCommune, quand api-alternance échoue", () => {
       "api-alternance:rechercheCommune",
       false,
       expect.anything(),
-      expect.objectContaining({ upstream: "api-alternance" })
+      expect.objectContaining({ upstream: "api-alternance", errorKind: "upstream" })
     );
     expect(captureTiered).not.toHaveBeenCalled();
+  });
+
+  it("classe en limite de débit une indisponibilité due aux 429", async () => {
+    vi.mocked(apiAlternanceClient.geographie.rechercheCommune).mockRejectedValueOnce(
+      new ApiAlternanceIndisponibleError("api-alternance indisponible", { cause: apiError(429, null), statut: 429 })
+    );
+
+    await expect(getCommune({ codePostal: "02100" })).rejects.toThrow("api-alternance: échec de rechercheCommune");
+
+    expect(reportDependencyHealth).toHaveBeenCalledWith(
+      "api-alternance:rechercheCommune",
+      false,
+      expect.anything(),
+      expect.objectContaining({ errorKind: "rate-limit" })
+    );
   });
 });
 
@@ -157,8 +173,15 @@ describe("estCommuneParDefaut", () => {
     expect(await estCommuneParDefaut("02100", "02691")).toBe(false);
   });
 
-  it("considère la commune comme devinée si l'API échoue", async () => {
+  it("considère la commune comme devinée si l'API échoue, et signale la panne une fois par incident", async () => {
+    vi.mocked(reportDependencyHealth).mockClear();
     vi.mocked(apiAlternanceClient.geographie.rechercheCommune).mockRejectedValue(new Error("API indisponible"));
     expect(await estCommuneParDefaut("02100", "02691")).toBe(true);
+    expect(reportDependencyHealth).toHaveBeenCalledWith(
+      "api-alternance:estCommuneParDefaut",
+      false,
+      expect.anything(),
+      expect.objectContaining({ upstream: "api-alternance" })
+    );
   });
 });

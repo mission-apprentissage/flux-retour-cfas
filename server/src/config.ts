@@ -94,6 +94,11 @@ const config = {
   },
   apiAlternance: {
     key: env.get("API_ALTERNANCE_KEY").required().asString(),
+    // Par processus, et seulement après un 429 : api-alternance coupe au-delà de 40 requêtes par seconde et par IP de sortie.
+    debit: env.get("MNA_TDB_API_ALTERNANCE_DEBIT").default("15").asIntPositive(),
+    // File d'ingestion seulement (les jobs attendent 30 min au plus) : durée d'une panne pendant laquelle
+    // on attend api-alternance au lieu d'écrire des données incomplètes. 0 n'attend jamais.
+    attenteMaxHeures: env.get("MNA_TDB_API_ALTERNANCE_ATTENTE_MAX_HEURES").default("6").asIntPositive(),
   },
   disable_processors: env.get("FLUX_RETOUR_CFAS_DISABLE_PROCESSORS").default("false").asBool(),
   bal: {

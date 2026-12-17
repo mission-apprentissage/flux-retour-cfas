@@ -1,6 +1,8 @@
+import { apiAlternanceClient } from "@/common/apis/apiAlternance/client";
 import logger from "@/common/logger";
 import { effectifsQueueDb } from "@/common/model/collections";
 import { reportDependencyHealth } from "@/common/services/sentry/reportOnce";
+import config from "@/config";
 
 /**
  * « Plus rien n'est ingéré » est une **absence** de signal : aucune règle
@@ -13,10 +15,20 @@ import { reportDependencyHealth } from "@/common/services/sentry/reportOnce";
  * envoient vers 19 h met davantage à s'écouler alors que la file avance. On
  * alerte donc quand la file attend **et** n'a rien traité depuis 15 minutes, ou
  * quand le retard dépasse 3 heures.
+ *
+ * Pendant une panne d'api-alternance, la file attend son retour plutôt que
+ * d'ingérer des dossiers incomplets : l'astreinte n'y pouvant rien, on prévient
+ * de jour.
  */
 const STALE_AFTER_MINUTES = 30;
 const PROGRESS_WINDOW_MINUTES = 15;
 const BACKLOG_MAX_MINUTES = 180;
+const CLE_ATTENTE_API_ALTERNANCE = "ingestion:attente-api-alternance";
+/** Au-delà, la file aurait dû repartir en mode dégradé : une panne d'api-alternance n'explique plus le retard. */
+const MARGE_APRES_ATTENTE_MINUTES = 30;
+
+/** Début de la panne vu par ce cron : premier passage où la file attendait et api-alternance ne répondait pas. */
+let premiereSondeMuette: number | null = null;
 
 async function aAvanceRecemment(): Promise<boolean> {
   const depuis = new Date(Date.now() - PROGRESS_WINDOW_MINUTES * 60_000);
@@ -35,6 +47,29 @@ export async function heartbeatIngestion(): Promise<number> {
   const waitingMinutes = waitingSince ? Math.round((Date.now() - waitingSince.getTime()) / 60_000) : 0;
   const healthy =
     waitingMinutes < STALE_AFTER_MINUTES || (waitingMinutes < BACKLOG_MAX_MINUTES && (await aAvanceRecemment()));
+
+  const attenteMaxMinutes = config.apiAlternance.attenteMaxHeures * 60;
+  const apiAlternanceMuette = !healthy && attenteMaxMinutes > 0 && !(await apiAlternanceClient.repond());
+  if (!apiAlternanceMuette) premiereSondeMuette = null;
+  else premiereSondeMuette ??= Date.now();
+  const panneMinutes = premiereSondeMuette === null ? 0 : Math.round((Date.now() - premiereSondeMuette) / 60_000);
+
+  if (apiAlternanceMuette && panneMinutes < attenteMaxMinutes + MARGE_APRES_ATTENTE_MINUTES) {
+    logger.warn(
+      { waitingMinutes, waitingSince, panneMinutes },
+      "[heartbeat] l'ingestion attend le retour d'api-alternance"
+    );
+    reportDependencyHealth(
+      CLE_ATTENTE_API_ALTERNANCE,
+      false,
+      new Error(
+        `Le plus ancien effectif en file attend depuis ${waitingMinutes} minutes : api-alternance ne répond pas`
+      ),
+      { tier: "jour", errorKind: "upstream", upstream: "api-alternance" }
+    );
+    return 1;
+  }
+  reportDependencyHealth(CLE_ATTENTE_API_ALTERNANCE, true);
 
   if (!healthy) {
     logger.error({ waitingMinutes, waitingSince }, "[heartbeat] l'ingestion n'avance plus");
