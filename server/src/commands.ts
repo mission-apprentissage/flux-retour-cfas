@@ -11,6 +11,7 @@ import { lireSaisieMasquee } from "@/common/utils/saisieMasquee";
 
 import { createSipaVnextUser, deleteSipaVnextUser } from "./common/actions/sipa-vnext-comptes.actions";
 import { createSipaUser, deleteSipaUser } from "./common/actions/sipa.actions";
+import { apiAlternanceClient } from "./common/apis/apiAlternance/client";
 import logger from "./common/logger";
 import { modelDescriptors } from "./common/model/collections";
 import { closeMongodbConnection, configureDbSchemaValidation } from "./common/mongodb";
@@ -24,6 +25,14 @@ import { crons, registry } from "./jobs/registry";
 
 async function applyDbSchemaValidation() {
   await configureDbSchemaValidation(modelDescriptors, { level: "strict", onIndexBuild: "warn" });
+}
+
+/** Le worker de jobs est unique : attendre plus longtemps retarderait tous les crons. */
+const ATTENTE_MAX_JOBS_MS = 30 * 60_000;
+
+/** Processus de traitement : pendant une panne d'api-alternance, attendre plutôt qu'écrire des données incomplètes. */
+function attendreLesPannesApiAlternance(plafondMs = Infinity) {
+  apiAlternanceClient.attendreLesPannes(Math.min(config.apiAlternance.attenteMaxHeures * 3_600_000, plafondMs));
 }
 
 async function startJobProcessor(signal: AbortSignal) {
@@ -141,6 +150,7 @@ program
       return;
     }
 
+    attendreLesPannesApiAlternance();
     try {
       return await startEffectifQueueProcessor(signal);
     } catch (err) {
@@ -161,6 +171,7 @@ program
       return;
     }
 
+    attendreLesPannesApiAlternance(ATTENTE_MAX_JOBS_MS);
     await startJobProcessor(signal);
   });
 

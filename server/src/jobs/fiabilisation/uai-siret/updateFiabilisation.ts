@@ -3,6 +3,7 @@ import { STATUT_FIABILISATION_ORGANISME } from "shared/constants";
 import type { IAttributionOrganisme } from "shared/models/data/effectifsQueue.model";
 
 import { apiAlternanceClient } from "@/common/apis/apiAlternance/client";
+import { estLimiteDeDebit } from "@/common/apis/apiAlternance/clientResilient";
 import {
   champsEnErreurDeValidation,
   estRequeteRefusee,
@@ -84,7 +85,7 @@ export async function fiabilisationUaiSiret({
       }
       reportDependencyHealth(HEALTH_KEY, false, error, {
         tier: "jour",
-        errorKind: "upstream",
+        errorKind: estLimiteDeDebit(error) ? "rate-limit" : "upstream",
         upstream: "api-alternance",
       });
 

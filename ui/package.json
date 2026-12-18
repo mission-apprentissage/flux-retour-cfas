@@ -30,17 +30,17 @@
     "@types/qs": "^6.9.18",
     "api-alternance-sdk": "2.14.0",
     "axios": "1.20.0",
-    "bson": "^6.10.4",
+    "bson": "^7.4.0",
     "crisp-sdk-web": "^1.0.27",
     "date-fns": "^3.6.0",
     "formik": "^2.4.6",
     "libphonenumber-js": "^1.12.23",
     "mime": "^4.0.6",
-    "next": "15.5.28",
+    "next": "15.5.31",
     "next-plausible": "^3.12.2",
     "notion-client": "^8.0.2",
     "notion-types": "^8.0.2",
-    "qs": "^6.16.0",
+    "qs": "^6.16.1",
     "react": "^18.3.1",
     "react-dom": "^18.3.1",
     "react-dropzone": "14.2.3",
@@ -63,6 +63,6 @@
     "sass": "^1.85.1",
     "sharp": "^0.35.5",
     "typescript": "^5.6.3",
-    "vitest": "^4.1.11"
+    "vitest": "^4.1.12"
   }
 }
