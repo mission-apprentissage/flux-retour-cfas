@@ -1,6 +1,7 @@
 import { ObjectId } from "bson";
 import { Document } from "mongodb";
 import { getAcademieById } from "shared/constants";
+import { escapeRegex } from "shared/utils";
 
 import logger from "@/common/logger";
 import { effectifsDb, effectifsDECADb, voeuxAffelnetDb } from "@/common/model/collections";
@@ -30,8 +31,8 @@ const lierVoeuxAuxEffectifs = async (
 
     if (voeux?.raw.nom && voeux?.raw.prenom_1 && voeux.organisme_formateur_id) {
       const filter = {
-        "apprenant.nom": { $regex: `^${voeux?.raw.nom.toLowerCase()}$`, $options: "i" }, // case insensitive search
-        "apprenant.prenom": { $regex: `^${voeux?.raw.prenom_1.toLowerCase()}$`, $options: "i" }, // quid des autres prenoms ?
+        "apprenant.nom": { $regex: `^${escapeRegex(voeux.raw.nom)}$`, $options: "i" }, // case insensitive search
+        "apprenant.prenom": { $regex: `^${escapeRegex(voeux.raw.prenom_1)}$`, $options: "i" }, // quid des autres prenoms ?
         organisme_id: voeux.organisme_formateur_id,
         annee_scolaire: {
           $in: computedAnneeScolaire,

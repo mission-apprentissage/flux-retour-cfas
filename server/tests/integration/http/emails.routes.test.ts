@@ -9,12 +9,12 @@ import { initTestApp, testDoc } from "@tests/utils/testUtils";
 
 let httpClient: AxiosInstance;
 
-const insertUserWithEmail = async (token: string, templateName: string, payload: unknown) => {
+const insertUserWithEmail = async (token: string, templateName: string, payload?: unknown) => {
   await usersMigrationDb().insertOne(
     testDoc<IUsersMigration>({
       _id: new ObjectId(),
       email: "cfa@example.fr",
-      emails: [{ token, templateName, payload, sendDates: [new Date()] }],
+      emails: [{ token, templateName, ...(payload === undefined ? {} : { payload }), sendDates: [new Date()] }],
     }),
     { bypassDocumentValidation: true }
   );
@@ -47,6 +47,14 @@ describe("Route GET /api/emails/:token/preview", () => {
     });
 
     const response = await httpClient.get("/api/emails/token-retire/preview");
+
+    expect(response.status).toBe(404);
+  });
+
+  it("répond 404 quand la charge utile a été purgée", async () => {
+    await insertUserWithEmail("sans-charge", "activation_user");
+
+    const response = await httpClient.get("/api/emails/sans-charge/preview");
 
     expect(response.status).toBe(404);
   });

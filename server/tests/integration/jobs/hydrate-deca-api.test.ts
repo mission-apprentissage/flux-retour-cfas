@@ -104,7 +104,6 @@ const voeuAffelnet = (organisme_formateur_id: ObjectId, nom: string, prenom_1: s
     created_at: new Date(),
     updated_at: new Date(),
     is_contacted: false,
-    history: [],
     _computed: { formation: {}, organisme: {} },
   });
 

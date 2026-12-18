@@ -10,7 +10,6 @@ import {
   IEffectif,
   IOrganisationMissionLocale,
   IOrganisationOrganismeFormation,
-  IPersonV2,
   IUpdateMissionLocaleEffectif,
 } from "shared/models";
 import { IEffectifDECA } from "shared/models/data/effectifsDECA.model";
@@ -24,6 +23,7 @@ import {
   SITUATION_ENUM,
 } from "shared/models/data/missionLocaleEffectif.model";
 import { IMissionLocaleStats, IMissionLocaleStatsSegments } from "shared/models/data/missionLocaleStats.model";
+import type { IIdentifiantNormalise } from "shared/models/parts/identifiantNormalise";
 import { IEffectifsParMoisFiltersMissionLocaleSchema } from "shared/models/routes/mission-locale/missionLocale.api";
 import { getAnneeScolaireListFromDateRange, getBornesNaissanceMissionLocale } from "shared/utils";
 
@@ -41,12 +41,13 @@ import {
 import { AuthContext } from "@/common/model/internal/AuthContext";
 import { triggerWhatsAppIfEligible } from "@/common/services/brevo/whatsapp";
 import { extractScoreInput, reportClassifierFailure, scoreEffectifs } from "@/common/services/classifier";
+import { getDateLimiteConservation } from "@/common/utils/conservationUtils";
+import { normalisePersonIdentifiant } from "@/common/utils/identifiantUtils";
 import { cachedInRun } from "@/common/utils/runCache";
 
 import { createDernierStatutFieldPipeline } from "../indicateurs/indicateurs.actions";
 import { getOrganisationOrganismeByOrganismeId } from "../organisations.actions";
 import { getFamilyOrganismeIds } from "../organismes/organismes.actions";
-import { normalisePersonIdentifiant } from "../personV2/personV2.actions";
 import {
   DATE_START_RUPTURES,
   STATUTS_SORTIE_RUPTURE,
@@ -347,12 +348,24 @@ const generateOrganisationMatchStage = (organisation: IOrganisationMissionLocale
   ...matchFromJointOrganisme(),
 ];
 
+const visibleQuelleQueSoitActivationExpr = () => ({
+  $or: [
+    {
+      $ne: [{ $ifNull: ["$situation", null] }, null],
+    },
+    // Collab V2 : un effectif "envoyé" par le CFA reste dans la plage d'activation.
+    cfaForceVisibleExpr(),
+    // Demande de RDV : un jeune ayant sollicité un rendez-vous reste dans la plage d'activation.
+    souhaiteRdvForceVisibleExpr(),
+  ],
+});
+
+export const masquableALActivationExpr = () => ({ $not: [visibleQuelleQueSoitActivationExpr()] });
+
 const addFieldFromActivationDate = () => {
   const IN_ACTIVATION_RANGE_CONDITION = {
     $or: [
-      {
-        $ne: [{ $ifNull: ["$situation", null] }, null],
-      },
+      visibleQuelleQueSoitActivationExpr(),
       {
         $eq: [{ $ifNull: ["$computed.mission_locale.activated_at", null] }, null],
       },
@@ -368,10 +381,6 @@ const addFieldFromActivationDate = () => {
           },
         ],
       },
-      // Collab V2 : un effectif "envoyé" par le CFA reste dans la plage d'activation.
-      cfaForceVisibleExpr(),
-      // Demande de RDV : un jeune ayant sollicité un rendez-vous reste dans la plage d'activation.
-      souhaiteRdvForceVisibleExpr(),
     ],
   };
 
@@ -2175,7 +2184,8 @@ export const DELAI_PREMIERE_ACTIVITE_EXPR = {
 
 export const computeMissionLocaleStats = async (
   organisation: IOrganisationMissionLocale,
-  endDate: Date = new Date()
+  endDate: Date = new Date(),
+  ids?: ObjectId[]
 ): Promise<{ stats: IMissionLocaleStats["stats"]; segments: IMissionLocaleStatsSegments }> => {
   const mineurCondition = {
     $gte: [
@@ -2211,6 +2221,7 @@ export const computeMissionLocaleStats = async (
   const collabWith = (condition: Document) => countIf({ $and: [isCollabCondition, condition] });
 
   const effectifsMissionLocaleAggregation = [
+    ...(ids ? [{ $match: { _id: { $in: ids } } }] : []),
     ...(endDate
       ? [
           {
@@ -2816,7 +2827,7 @@ interface DuplicateCheckResult {
 }
 
 async function checkAndHandleDuplicate(
-  normalizedIdentifiant: IPersonV2["identifiant"],
+  normalizedIdentifiant: IIdentifiantNormalise,
   isNewDeca: boolean,
   newMissionLocaleId: ObjectId,
   effectif: IEffectif | IEffectifDECA
@@ -3064,7 +3075,7 @@ export async function migrateMlRecordEffectifId(
   return { keeperId: mlRecordId };
 }
 
-export function calculerIdentifiantNormalise(effectif: IEffectif | IEffectifDECA): IPersonV2["identifiant"] | null {
+export function calculerIdentifiantNormalise(effectif: IEffectif | IEffectifDECA): IIdentifiantNormalise | null {
   const { nom, prenom, date_de_naissance } = effectif.apprenant;
   return nom && prenom && date_de_naissance ? normalisePersonIdentifiant({ nom, prenom, date_de_naissance }) : null;
 }
@@ -3080,7 +3091,9 @@ export const createMissionLocaleSnapshot = async (
   const ageFilter = effectif?.apprenant?.date_de_naissance
     ? effectif.apprenant.date_de_naissance >= getBornesNaissanceMissionLocale().nesApres
     : false;
-  const rupturantFilter = currentStatus?.valeur === "RUPTURANT";
+  const rupturantFilter =
+    currentStatus?.valeur === "RUPTURANT" &&
+    new Date(currentStatus.date).getTime() >= getDateLimiteConservation(new Date()).getTime();
   const mlFilter = !!effectif.apprenant.adresse?.mission_locale_id;
 
   if (!mlFilter) {

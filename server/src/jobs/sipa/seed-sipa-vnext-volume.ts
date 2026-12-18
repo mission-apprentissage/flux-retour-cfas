@@ -128,7 +128,6 @@ async function documentDe(e: ReturnType<typeof eleve>, source: Source, marqueur:
       date_fin: e.fin,
     },
     contrats,
-    is_lock: false,
     validation_errors: [],
     created_at: ctx.now,
     updated_at: ctx.now,
