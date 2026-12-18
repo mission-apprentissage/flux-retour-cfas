@@ -499,9 +499,9 @@ export interface Organisme {
    */
   qualiopi?: boolean;
   /**
-   * API key pour envoi de données
+   * 4 derniers caractères de la clé API pour envoi de données
    */
-  api_key?: string;
+  api_key_last4?: string;
   api_uai?: string;
   api_siret?: string;
   api_configuration_date?: string;

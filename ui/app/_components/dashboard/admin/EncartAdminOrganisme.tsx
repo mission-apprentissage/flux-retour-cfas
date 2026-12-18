@@ -23,7 +23,7 @@ interface ParametrageTransmission {
   transmission_manuelle_active: boolean;
   parametrage_erp_active: boolean;
   api_key_active: boolean;
-  api_key?: string;
+  api_key_last4?: string;
   api_key_revoked_at?: string;
   api_key_revoked_reason?: string;
   parametrage_erp_date?: string;
@@ -47,8 +47,6 @@ interface InvitationCounts {
 }
 
 export function EncartAdminOrganisme({ organisme }: { organisme: Organisme }) {
-  const [showFullApiKey, setShowFullApiKey] = useState(false);
-  const [copied, setCopied] = useState(false);
   const [inviteFeedback, setInviteFeedback] = useState<string | null>(null);
 
   const { data: parametrage } = useQuery<ParametrageTransmission>({
@@ -67,19 +65,6 @@ export function EncartAdminOrganisme({ organisme }: { organisme: Organisme }) {
   const normalizedUai =
     organisme.uai && organisme.uai.toLowerCase() !== UAI_INCONNUE.toLowerCase() ? organisme.uai : null;
   const organismeNom = organisme.enseigne || organisme.raison_sociale || organisme.nom || "Organisme";
-
-  const apiKeyDisplay = parametrage?.api_key
-    ? showFullApiKey
-      ? parametrage.api_key
-      : parametrage.api_key.replace(/(?<=.{3})./g, "*")
-    : "Aucune clé API disponible";
-
-  const handleCopy = async () => {
-    if (!parametrage?.api_key) return;
-    await navigator.clipboard.writeText(parametrage.api_key);
-    setCopied(true);
-    setTimeout(() => setCopied(false), 2000);
-  };
 
   return (
     <section className={styles.encart}>
@@ -132,20 +117,8 @@ export function EncartAdminOrganisme({ organisme }: { organisme: Organisme }) {
             <div>
               <span className={styles.blockLabel}>Clé API</span>
               <span className={styles.blockValue}>
-                {parametrage?.api_key ? (
-                  <>
-                    <input className={`fr-input ${styles.apiKeyInput}`} value={apiKeyDisplay} readOnly />
-                    <Button
-                      priority="secondary"
-                      size="small"
-                      iconId={showFullApiKey ? "ri-eye-off-line" : "ri-eye-line"}
-                      title={showFullApiKey ? "Masquer la clé API" : "Afficher la clé API"}
-                      onClick={() => setShowFullApiKey(!showFullApiKey)}
-                    />
-                    <Button priority="secondary" size="small" onClick={handleCopy}>
-                      {copied ? "Copié !" : "Copier"}
-                    </Button>
-                  </>
+                {parametrage?.api_key_last4 ? (
+                  <span className={styles.tagInfo}>Se termine par {parametrage.api_key_last4}</span>
                 ) : parametrage?.api_key_revoked_at ? (
                   <Badge severity="error" small>
                     Clé expirée le {new Date(parametrage.api_key_revoked_at).toLocaleDateString()} (inactivité)

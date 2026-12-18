@@ -54,7 +54,6 @@ import {
   generateApiKeyForOrg,
   getOrganisationIndicateursOrganismes,
   getOrganismeByAPIKey,
-  getOrganismeById,
   getPublicOrganismeByUAIAndSIRET,
   getOrganismeDetails,
   listContactsOrganisme,
@@ -800,22 +799,13 @@ function setupRoutes(app: Application) {
       .use(
         "/api-key",
         requireOrganismePermission("manageEffectifs"),
-        express
-          .Router()
-          .get(
-            "/",
-            returnResult<OrganismeLocals>(async (req, res) => {
-              const organisme = await getOrganismeById(res.locals.organismeId);
-              return { apiKey: organisme.api_key };
-            })
-          )
-          .post(
-            "/",
-            returnResult<OrganismeLocals>(async (req, res) => {
-              const generatedApiKey = await generateApiKeyForOrg(res.locals.organismeId);
-              return { apiKey: generatedApiKey };
-            })
-          )
+        express.Router().post(
+          "/",
+          returnResult<OrganismeLocals>(async (req, res) => {
+            const generatedApiKey = await generateApiKeyForOrg(res.locals.organismeId);
+            return { apiKey: generatedApiKey };
+          })
+        )
       )
       .use("/transmission", transmissionRoutes())
       .use("/effectifs", effectifsOrganismeRoutes())

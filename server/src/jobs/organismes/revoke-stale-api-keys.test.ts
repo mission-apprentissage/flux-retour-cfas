@@ -19,6 +19,8 @@ const organismes = {
     siret: "42334912500066",
     uai: "0133336F",
     api_key: "key-active-recent",
+    api_key_hash: "hash-active-recent",
+    api_key_last4: "cent",
     last_transmission_date: recent,
   }),
   // transmise il y a plus de 12 mois → révoquée
@@ -26,6 +28,8 @@ const organismes = {
     siret: "13002975400020",
     uai: "0597114M",
     api_key: "key-stale-transmission",
+    api_key_hash: "hash-stale-transmission",
+    api_key_last4: "sion",
     last_erp_transmission_date: old,
   }),
   // aucun signal d'activité → révoquée (clé orpheline > 12 mois)
@@ -33,19 +37,23 @@ const organismes = {
     siret: "19240007500011",
     uai: "0932751K",
     api_key: "key-no-signal",
+    api_key_hash: "hash-no-signal",
+    api_key_last4: "gnal",
   }),
   // fraîchement générée (jamais transmis) → conservée
   freshlyGenerated: generateOrganismeFixture({
     siret: "19590065900028",
     uai: "0802230P",
     api_key: "key-fresh",
+    api_key_hash: "hash-fresh",
+    api_key_last4: "resh",
     api_key_generated_at: recent,
   }),
   // pas de clé → ignorée
   noKey: generateOrganismeFixture({
     siret: "26220009000278",
     uai: "0133336G",
-    api_key: null,
+    api_key_hash: null,
     last_transmission_date: old,
   }),
 };
@@ -67,18 +75,22 @@ describe("revokeStaleApiKeysJob", () => {
     const noKey = await reload(organismes.noKey._id);
 
     // conservées
-    expect(active?.api_key).toBe("key-active-recent");
+    expect(active?.api_key_hash).toBe("hash-active-recent");
     expect(active?.api_key_revoked_at).toBeFalsy();
-    expect(fresh?.api_key).toBe("key-fresh");
+    expect(fresh?.api_key_hash).toBe("hash-fresh");
     expect(fresh?.api_key_revoked_at).toBeFalsy();
 
-    // révoquées : le secret quitte api_key mais est archivé dans api_key_revoked_value
+    // révoquées : l'empreinte et les 4 derniers caractères sont retirés, le secret est archivé
     expect(staleTransmission?.api_key).toBeFalsy();
     expect(staleTransmission?.api_key_revoked_value).toBe("key-stale-transmission");
+    expect(staleTransmission?.api_key_hash).toBeFalsy();
+    expect(staleTransmission?.api_key_last4).toBeFalsy();
     expect(staleTransmission?.api_key_revoked_at).toBeInstanceOf(Date);
     expect(staleTransmission?.api_key_revoked_reason).toBe("inactif_12_mois");
     expect(staleNoSignal?.api_key).toBeFalsy();
     expect(staleNoSignal?.api_key_revoked_value).toBe("key-no-signal");
+    expect(staleNoSignal?.api_key_hash).toBeFalsy();
+    expect(staleNoSignal?.api_key_last4).toBeFalsy();
     expect(staleNoSignal?.api_key_revoked_at).toBeInstanceOf(Date);
 
     // pas de clé → inchangé
@@ -95,9 +107,9 @@ describe("revokeStaleApiKeysJob", () => {
     const staleTransmission = await reload(organismes.staleOldTransmission._id);
     const staleNoSignal = await reload(organismes.staleNoSignal._id);
 
-    expect(staleTransmission?.api_key).toBe("key-stale-transmission");
+    expect(staleTransmission?.api_key_hash).toBe("hash-stale-transmission");
     expect(staleTransmission?.api_key_revoked_at).toBeFalsy();
-    expect(staleNoSignal?.api_key).toBe("key-no-signal");
+    expect(staleNoSignal?.api_key_hash).toBe("hash-no-signal");
 
     const audits = await auditLogsDb().countDocuments({ action: "organisme_api_key_revoked" });
     expect(audits).toBe(0);

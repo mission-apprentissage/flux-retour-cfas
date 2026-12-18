@@ -1,4 +1,5 @@
 import { strict as assert } from "assert";
+import { randomUUID } from "node:crypto";
 
 import { AxiosInstance } from "axiosist";
 import { addDays } from "date-fns";
@@ -9,6 +10,7 @@ import { it, expect, describe, beforeEach } from "vitest";
 
 import { createComputedStatutObject } from "@/common/actions/effectifs.statut.actions";
 import { effectifsDb, organisationsDb, organismesDb, reseauxDb, usersMigrationDb } from "@/common/model/collections";
+import { hashApiKey } from "@/common/utils/cryptoUtils";
 import { createSampleEffectif, createRandomFormation } from "@tests/data/randomizedSample";
 import { useMongo } from "@tests/jest/setupMongo";
 import { useNock } from "@tests/jest/setupNock";
@@ -223,7 +225,7 @@ describe("Routes /organismes/:id", () => {
       ];
       const manageEffectifsKeys: (keyof IOrganisme)[] = [
         ...infoTransmissionEffectifsKeys,
-        "api_key",
+        "api_key_last4",
         "api_configuration_date",
         "api_siret",
         "api_uai",
@@ -567,7 +569,8 @@ describe("Routes /organismes/:id", () => {
         { _id: organismesByLabel["OF cible"]._id },
         {
           $set: {
-            api_key: "super-secret-api-key",
+            api_key_hash: "empreinte-de-la-cle",
+            api_key_last4: "1234",
             api_uai: "0000000A",
             api_siret: "00000000000018",
             api_configuration_date: new Date(),
@@ -577,17 +580,59 @@ describe("Routes /organismes/:id", () => {
       );
     });
 
-    it("ne divulgue aucun champ sensible (api_key, mode_de_transmission…) à un appelant anonyme", async () => {
+    it("ne divulgue aucun champ sensible (clé API, mode_de_transmission…) à un appelant anonyme", async () => {
       const response = await httpClient.post("/api/v1/organismes/get-by-uai-siret", { uai, siret });
 
       expect(response.status).toStrictEqual(200);
       expect(response.data).toMatchObject({ siret, uai });
       // Aucun secret ne doit fuiter
-      expect(response.data).not.toHaveProperty("api_key");
+      expect(response.data).not.toHaveProperty("api_key_hash");
+      expect(response.data).not.toHaveProperty("api_key_last4");
       expect(response.data).not.toHaveProperty("api_uai");
       expect(response.data).not.toHaveProperty("api_siret");
       expect(response.data).not.toHaveProperty("api_configuration_date");
       expect(response.data).not.toHaveProperty("mode_de_transmission");
+    });
+  });
+
+  describe("POST /organismes/:id/api-key et /verify-user - clé d'échange ERP", () => {
+    const ofCible = profilsPermissionByLabel["OF cible"];
+    const { uai, siret } = organismesByLabel["OF cible"];
+    const genererCle = async () => {
+      const response = await requestAsOrganisation(ofCible, "post", `/api/v1/organismes/${organismeCibleId}/api-key`);
+      expect(response.status).toStrictEqual(200);
+      return response.data.apiKey as string;
+    };
+
+    it("ne renvoie la clé qu'à sa génération, puis seulement ses 4 derniers caractères", async () => {
+      const apiKey = await genererCle();
+
+      const stocke = await organismesDb().findOne({ _id: organismesByLabel["OF cible"]._id });
+      expect(stocke).toMatchObject({
+        api_key: apiKey,
+        api_key_hash: hashApiKey(apiKey),
+        api_key_last4: apiKey.slice(-4),
+      });
+
+      const detail = await requestAsOrganisation(ofCible, "get", `/api/v1/organismes/${organismeCibleId}`);
+      expect(detail.data.api_key_last4).toStrictEqual(apiKey.slice(-4));
+      expect(detail.data).not.toHaveProperty("api_key_hash");
+      expect(JSON.stringify(detail.data)).not.toContain(apiKey);
+    });
+
+    it("compare la clé renvoyée par l'ERP à l'empreinte stockée", async () => {
+      const apiKey = await genererCle();
+      const verifier = (api_key: string) =>
+        requestAsOrganisation(ofCible, "post", `/api/v1/organismes/${organismeCibleId}/verify-user`, {
+          siret,
+          uai,
+          erp: "ymag",
+          api_key,
+        });
+
+      expectForbiddenError(await verifier(randomUUID()));
+      expectForbiddenError(await verifier(hashApiKey(apiKey)));
+      expect((await verifier(apiKey)).status).toStrictEqual(200);
     });
   });
 
@@ -658,7 +703,8 @@ describe("Routes /organismes/:id", () => {
             api_configuration_date: new Date(),
             api_siret: "00000000000018",
             api_uai: "0000000A",
-            api_key: "cle-api",
+            api_key_hash: "empreinte-cle-api",
+            api_key_last4: "-api",
           },
         }
       );
@@ -690,7 +736,8 @@ describe("Routes /organismes/:id", () => {
       expect(response.status).toBe(200);
       const organisme = await organismesDb().findOne({ _id: new ObjectId(organismeCibleId) });
       expect(organisme?.erps).toStrictEqual([]);
-      expect(organisme?.api_key).toBe("cle-api");
+      expect(organisme?.api_key_hash).toBe("empreinte-cle-api");
+      expect(organisme?.api_key_last4).toBe("-api");
       for (const champ of [
         "mode_de_transmission",
         "mode_de_transmission_configuration_date",
