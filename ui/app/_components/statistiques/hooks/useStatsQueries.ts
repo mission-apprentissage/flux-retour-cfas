@@ -1,5 +1,6 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useCallback } from "react";
+import type { WebinaireModele } from "shared/constants/webinaires";
 import type {
   IRechercheResponse,
   CollabCfaOrigineSortBy,
@@ -12,9 +13,11 @@ import type {
   ICfaMembre,
   ICollaborationDossiersResponse,
   CfaEtablissementsSortBy,
+  CfaListe,
   CfaInjoignablesSortBy,
   ICfaInjoignablesRow,
   ICfaNpsStats,
+  ICfaDejaInvite,
   ICfaEtablissementsResponse,
   ICollaborationMensuelStats,
   ICollaborationSegmentStats,
@@ -22,6 +25,7 @@ import type {
   IMlFicheIndicateurs,
   IPrequalifStats,
   ICfaAdoptionStats,
+  ICfaDeploiementStats,
   IDepartementStats,
   IRegionStats,
   IRupturantsSummary,
@@ -29,6 +33,7 @@ import type {
   ITraitementMLStatsResponse,
   ITraitementRegionStats,
   ITraitementStatsResponse,
+  IWebinaireDestinataires,
   IWhatsAppStats,
   StatsSegment,
   TraitementMlSortBy,
@@ -44,7 +49,7 @@ import type {
 } from "shared/models/routes/admin/cfa-invites-sans-collab.api";
 import type { ICollaborationsCfaSyntheseResponse } from "shared/models/routes/admin/collaboration-stats.api";
 
-import { _get, _put } from "@/common/httpClient";
+import { _get, _post, _put } from "@/common/httpClient";
 
 import type { Period } from "../ui/PeriodSelector";
 
@@ -234,10 +239,18 @@ export function useDossiersTraitesStats(params: SegmentStatsParams) {
   });
 }
 
-export function useCfaAdoptionStats(period: Period, scope: StatsScope) {
+export function useCfaAdoptionStats(scope: StatsScope) {
   return useQuery<ICfaAdoptionStats>({
-    queryKey: ["stats", "cfa-adoption", period, scope] as const,
-    queryFn: () => _get(`${INDICATEURS_ML_BASE}/stats/cfa/adoption`, { params: { period, ...scope } }),
+    queryKey: ["stats", "cfa-adoption", scope] as const,
+    queryFn: ({ signal }) => _get(`${INDICATEURS_ML_BASE}/stats/cfa/adoption`, { params: scope, signal }),
+    ...STATS_QUERY_CONFIG_WITH_PREVIOUS_DATA,
+  });
+}
+
+export function useCfaDeploiementStats(scope: StatsScope) {
+  return useQuery<ICfaDeploiementStats>({
+    queryKey: ["stats", "cfa-deploiement", scope] as const,
+    queryFn: ({ signal }) => _get(`${INDICATEURS_ML_BASE}/stats/cfa/deploiement`, { params: scope, signal }),
     ...STATS_QUERY_CONFIG_WITH_PREVIOUS_DATA,
   });
 }
@@ -251,6 +264,9 @@ export interface CfaEtablissementsParams {
   utilisateur?: boolean;
   qualiopi?: boolean;
   collab_active?: boolean;
+  liste?: CfaListe;
+  /** Modèle de webinaire : bascule sur les routes de l'organisateur, qui ne renvoient que des CFA invitables. */
+  modele?: WebinaireModele;
   sort_by: CfaEtablissementsSortBy;
   sort_order: "asc" | "desc";
 }
@@ -261,14 +277,71 @@ export const buildCfaEtablissementsRequestParams = (params: CfaEtablissementsPar
   natures: params.natures?.join(","),
 });
 
+/** Identifiants de tous les CFA que l'utilisateur peut inviter parmi ceux qui correspondent aux filtres. */
+export const fetchCfaSelectionnables = async (params: CfaEtablissementsParams): Promise<string[]> => {
+  const { ids } = await _get<{ ids: string[] }>(
+    params.modele
+      ? `${INDICATEURS_ML_BASE}/webinaires/selection/cfa/ids`
+      : `${INDICATEURS_ML_BASE}/stats/cfa/etablissements/selectionnables`,
+    { params: buildCfaEtablissementsRequestParams(params) }
+  );
+  return ids;
+};
+
+/** CFA du périmètre déjà invités à un webinaire à venir : l'écran de sélection en retient ceux que l'organisateur coche. */
+export function useCfaDejaInvites(scope: StatsScope) {
+  return useQuery<{ data: ICfaDejaInvite[] }>({
+    queryKey: ["webinaires", "deja-invites", scope] as const,
+    queryFn: ({ signal }) =>
+      _get(`${INDICATEURS_ML_BASE}/webinaires/selection/deja-invites`, { params: scope, signal }),
+    ...STATS_QUERY_CONFIG,
+  });
+}
+
+/** Contacts qui recevront l'invitation, parmi les CFA retenus par l'organisateur. */
+export function useDestinatairesWebinaire(ids: ReadonlySet<string>) {
+  const tries = [...ids].sort();
+  return useQuery<IWebinaireDestinataires>({
+    queryKey: ["webinaires", "destinataires", tries] as const,
+    queryFn: ({ signal }) =>
+      _post<{ ids: string[] }, IWebinaireDestinataires>(
+        `${INDICATEURS_ML_BASE}/webinaires/selection/destinataires`,
+        { ids: tries },
+        { signal }
+      ),
+    enabled: tries.length > 0,
+    ...STATS_QUERY_CONFIG,
+  });
+}
+
+/** CFA invitables de chaque modèle de webinaire, dans le périmètre de l'organisateur. */
+export function useWebinaireModelesCompteurs(scope: StatsScope) {
+  return useQuery<Record<WebinaireModele, number>>({
+    queryKey: ["webinaires", "modeles-compteurs", scope] as const,
+    queryFn: ({ signal }) => _get(`${INDICATEURS_ML_BASE}/webinaires/modeles/compteurs`, { params: scope, signal }),
+    ...STATS_QUERY_CONFIG,
+  });
+}
+
+export function useWebinairesAVenirCount(scope: StatsScope, enabled = true) {
+  return useQuery<{ count: number }>({
+    queryKey: ["webinaires", "a-venir-count", scope] as const,
+    queryFn: ({ signal }) => _get(`${INDICATEURS_ML_BASE}/webinaires/a-venir/count`, { params: scope, signal }),
+    ...STATS_QUERY_CONFIG,
+    enabled,
+  });
+}
+
 export function useCfaEtablissements(params: CfaEtablissementsParams & { page: number; limit: number }) {
   return useQuery<ICfaEtablissementsResponse>({
     queryKey: ["stats", "cfa-etablissements", params] as const,
     queryFn: ({ signal }) =>
-      _get(`${INDICATEURS_ML_BASE}/stats/cfa/etablissements`, {
-        params: buildCfaEtablissementsRequestParams(params),
-        signal,
-      }),
+      _get(
+        params.modele
+          ? `${INDICATEURS_ML_BASE}/webinaires/selection/cfa`
+          : `${INDICATEURS_ML_BASE}/stats/cfa/etablissements`,
+        { params: buildCfaEtablissementsRequestParams(params), signal }
+      ),
     ...STATS_QUERY_CONFIG_WITH_PREVIOUS_DATA,
   });
 }

@@ -45,6 +45,10 @@
   margin: 0;
 }
 
+.variationPlaceholder {
+  min-height: 20px;
+}
+
 .tooltip {
   margin-left: 5px;
 }

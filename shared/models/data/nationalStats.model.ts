@@ -404,19 +404,39 @@ const zPrequalifStats = z.object({
 
 export type IPrequalifStats = z.output<typeof zPrequalifStats>;
 
+const zCfaStatVariationAbsolue = z.object({
+  current: z.number(),
+  variation: z.number().describe("Écart absolu de CFA sur les 30 derniers jours"),
+});
+
 const zCfaAdoptionStats = z.object({
   estimation: z.number(),
-  compatibles: z.number(),
-  avec_compte: zStatWithVariation,
-  avec_collaboration: zStatWithVariation,
-  period: zStatsPeriod,
+  eligibles: z.number(),
+  avec_compte: zCfaStatVariationAbsolue,
+  avec_collaboration: zCfaStatVariationAbsolue,
 });
 
 export type ICfaAdoptionStats = z.output<typeof zCfaAdoptionStats>;
 
-const CFA_ETABLISSEMENTS_SORT_FIELDS = ["nom", "localisation", "compte", "collaborations", "activite"] as const;
+const CFA_LISTES = ["a_acquerir", "a_mobiliser", "a_completer", "a_relancer"] as const;
+export const zCfaListe = z.enum(CFA_LISTES);
+export type CfaListe = z.output<typeof zCfaListe>;
+
+const zCfaDeploiementStats = z.object({
+  a_acquerir: z.number(),
+  a_mobiliser: z.number(),
+  a_completer: z.number(),
+  a_relancer: z.number(),
+});
+
+export type ICfaDeploiementStats = z.output<typeof zCfaDeploiementStats>;
+
+const CFA_ETABLISSEMENTS_SORT_FIELDS = ["nom", "eligible", "compte", "collaborations", "activite"] as const;
 export const zCfaEtablissementsSortBy = z.enum(CFA_ETABLISSEMENTS_SORT_FIELDS);
 export type CfaEtablissementsSortBy = z.output<typeof zCfaEtablissementsSortBy>;
+
+const zCfaEligibilite = z.enum(["oui", "non", "a_completer"]);
+export type CfaEligibilite = z.output<typeof zCfaEligibilite>;
 
 const zCfaEtablissement = z.object({
   id: z.string(),
@@ -425,24 +445,57 @@ const zCfaEtablissement = z.object({
   siret: z.string(),
   nature: z.string().nullable(),
   qualiopi: z.boolean().nullable(),
+  region: z.string().nullable(),
   departement: z.string().nullable(),
   adresse: z
     .object({ code_postal: z.string().nullish(), commune: z.string().nullish(), complete: z.string().nullish() })
     .nullable(),
-  has_account: z.boolean(),
+  eligible_collab: zCfaEligibilite,
+  compte_tba: z.boolean(),
   collab_active: z.boolean(),
   nb_collaborations: z.number(),
   derniere_activite: z.date().nullable(),
 });
 
 export type ICfaEtablissement = z.output<typeof zCfaEtablissement>;
+/** Export : `contacts_admin` vaut `null` quand le périmètre de l'utilisateur ne l'autorise pas à voir les contacts. */
+export type ICfaEtablissementExport = ICfaEtablissement & { contacts_admin: string[] | null };
 
-const zCfaEtablissementExport = zCfaEtablissement.extend({ compatible_collab: z.boolean() });
+export interface IWebinaireAVenir {
+  id: string;
+  date_debut: Date;
+  /** « Alexandra.D » */
+  organisateur: string;
+  /** « DDETS Gironde » */
+  organisation: string;
+}
 
-export type ICfaEtablissementExport = z.output<typeof zCfaEtablissementExport>;
+/** `selectionnable` : le CFA peut être invité à un webinaire par l'utilisateur (éligible « Oui », dans son périmètre). */
+/** Résultat de la création de la salle Visio d'un webinaire ; `lien` vaut `null` quand elle n'a pas pu être créée. */
+export interface IWebinaireVisio {
+  lien: string | null;
+  room_id: string | null;
+  raison: "non_configure" | "domaine_non_autorise" | "utilisateur_inconnu" | "indisponible" | null;
+}
+
+export type ICfaEtablissementListe = ICfaEtablissement & {
+  webinaires_a_venir: IWebinaireAVenir[];
+  selectionnable: boolean;
+};
+
+/** CFA d'une sélection déjà invité à au moins un webinaire à venir : l'organisateur doit trancher. */
+export type ICfaDejaInvite = Pick<ICfaEtablissement, "id" | "nom" | "uai" | "siret" | "adresse"> & {
+  webinaires_a_venir: IWebinaireAVenir[];
+};
+
+/** Destinataires d'une invitation : CFA joignables parmi les CFA retenus, et adresses distinctes de leurs contacts admin. */
+export interface IWebinaireDestinataires {
+  cfa: number;
+  destinataires: number;
+}
 
 export interface ICfaEtablissementsResponse {
-  data: ICfaEtablissement[];
+  data: ICfaEtablissementListe[];
   pagination: { page: number; limit: number; total: number; totalPages: number };
 }
 

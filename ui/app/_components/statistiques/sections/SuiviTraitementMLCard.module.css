@@ -9,6 +9,11 @@
   margin-bottom: 0;
 }
 
+.searchLarge {
+  composes: search;
+  max-width: 600px;
+}
+
 .filters {
   display: flex;
   flex-wrap: wrap;

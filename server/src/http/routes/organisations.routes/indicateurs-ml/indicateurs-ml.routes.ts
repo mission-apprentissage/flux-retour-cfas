@@ -3,16 +3,20 @@ import { ObjectId } from "bson";
 import express from "express";
 import { ORGANISATION_TYPE } from "shared/constants";
 import { DEPARTEMENTS_BY_CODE } from "shared/constants/territoires";
+import { WEBINAIRE_MODELES } from "shared/constants/webinaires";
 import {
   CFA_COLLAB_ML_SORT_BY,
   COLLAB_CFA_ORIGINE_SORT_BY,
   COLLAB_DOSSIER_DELAIS,
   COLLAB_DOSSIER_RESULTATS,
   COLLAB_DOSSIER_STATUTS,
+  type ICfaEtablissement,
+  type IWebinaireVisio,
   type ICollaborationDossier,
   ML_ALERTE_LISTE_SORT_BY,
   ML_ALERTE_LISTE_TYPES,
   zCfaEtablissementsSortBy,
+  zCfaListe,
   zCfaInjoignablesSortBy,
   zStatsPeriod,
   zStatsSegment,
@@ -37,13 +41,13 @@ import {
   getTerritoireCollaborationStats,
   listCfaCollaborationsParMl,
 } from "@/common/actions/cfa/cfa-collaborations.actions";
+import { compterCfaParModele, listCfaEtablissements } from "@/common/actions/cfa/cfa-etablissements.actions";
 import { getCfaFiche, getCfaMembres } from "@/common/actions/cfa/cfa-fiche.actions";
 import {
-  type CfaEtablissementsFilters,
-  exportCfaEtablissements,
   getCfaAdoptionStats,
-  listCfaEtablissements,
-} from "@/common/actions/cfa/cfa-stats.actions";
+  getCfaDeploiementStats,
+  loadCfaContactsAdmin,
+} from "@/common/actions/cfa/cfa-segmentation.actions";
 import { journaliserImposture } from "@/common/actions/impersonation.actions";
 import { listCollaborationsCfaOrigine } from "@/common/actions/mission-locale/collaboration-cfa-origine.actions";
 import { getCollaborationCorrelations } from "@/common/actions/mission-locale/collaboration-correlations.actions";
@@ -71,8 +75,16 @@ import { getOrganisationOrganismeByOrganismeId } from "@/common/actions/organisa
 import { rechercherEtablissements } from "@/common/actions/recherche/recherche-etablissements.actions";
 import { createSession } from "@/common/actions/sessions.actions";
 import { createTelechargementListeNomLog } from "@/common/actions/telechargementListeNomLogs.actions";
+import {
+  countWebinairesAVenir,
+  compterDestinatairesWebinaire,
+  listCfaDejaInvites,
+  listWebinairesAVenirParCfa,
+} from "@/common/actions/webinaires/webinaires.actions";
+import logger from "@/common/logger";
 import { organisationsDb, organismesDb } from "@/common/model/collections";
 import type { AuthContext } from "@/common/model/internal/AuthContext";
+import { creerSalleVisio, ErreurVisio, visioEstConfigure } from "@/common/services/visio/visio";
 import { responseWithCookie } from "@/common/utils/httpUtils";
 import {
   DefaultParams,
@@ -81,6 +93,7 @@ import {
   returnResult,
   RouteHandler,
 } from "@/http/middlewares/helpers";
+import { heavyLimiter } from "@/http/middlewares/rateLimit";
 import validateRequestMiddleware from "@/http/middlewares/validateRequestMiddleware";
 
 export type { OrganisationWithRegions };
@@ -142,6 +155,11 @@ const traitementMlQuery = z.object({
   utilise_service: zBooleanStringSchema.optional(),
   engagee: zBooleanStringSchema.optional(),
 });
+const cfaTerritoireQuery = z.object({
+  region: z.string().optional(),
+  departement: z.string().optional(),
+  national: zBooleanStringSchema.optional(),
+});
 const cfaEtablissementsExportQuery = z.object({
   region: z.string().optional(),
   departement: z.string().optional(),
@@ -152,12 +170,26 @@ const cfaEtablissementsExportQuery = z.object({
   utilisateur: zBooleanStringSchema.optional(),
   qualiopi: zBooleanStringSchema.optional(),
   collab_active: zBooleanStringSchema.optional(),
-  sort_by: zCfaEtablissementsSortBy.default("collaborations"),
+  liste: zCfaListe.optional(),
+  sort_by: zCfaEtablissementsSortBy.default("activite"),
   sort_order: z.enum(["asc", "desc"]).default("desc"),
 });
 const cfaEtablissementsQuery = cfaEtablissementsExportQuery.extend({
   page: z.coerce.number().min(1).default(1),
   limit: z.coerce.number().min(1).max(100).default(10),
+});
+const webinaireSelectionQuery = cfaEtablissementsExportQuery
+  .omit({ liste: true })
+  .extend({ modele: z.enum(WEBINAIRE_MODELES) });
+const webinaireSelectionPageQuery = webinaireSelectionQuery.extend({
+  page: z.coerce.number().min(1).default(1),
+  limit: z.coerce.number().min(1).max(100).default(10),
+});
+const webinaireDestinatairesBody = z.object({
+  ids: z
+    .array(z.string().regex(/^[0-9a-f]{24}$/))
+    .min(1)
+    .max(20000),
 });
 const cfaInvitesQuery = zCfaInvitesSansCollabQuery.extend({
   region: z.string().optional(),
@@ -326,8 +358,13 @@ export default () => {
   );
   router.get(
     "/stats/cfa/adoption",
-    validateRequestMiddleware({ query: syntheseQuery }),
+    validateRequestMiddleware({ query: cfaTerritoireQuery }),
     returnResult(getCfaAdoptionRoute)
+  );
+  router.get(
+    "/stats/cfa/deploiement",
+    validateRequestMiddleware({ query: cfaTerritoireQuery }),
+    returnResult(getCfaDeploiementRoute)
   );
   router.get(
     "/stats/cfa/etablissements",
@@ -335,9 +372,45 @@ export default () => {
     returnResult(getCfaEtablissementsRoute)
   );
   router.get(
+    "/stats/cfa/etablissements/selectionnables",
+    validateRequestMiddleware({ query: cfaEtablissementsExportQuery }),
+    returnResult(getCfaEtablissementsSelectionnablesRoute)
+  );
+  router.get(
     "/stats/cfa/etablissements/export",
     validateRequestMiddleware({ query: cfaEtablissementsExportQuery }),
     returnResult(getCfaEtablissementsExportRoute)
+  );
+  router.post("/webinaires/visio", heavyLimiter, returnResult(postWebinaireVisioRoute));
+  router.get(
+    "/webinaires/modeles/compteurs",
+    validateRequestMiddleware({ query: cfaTerritoireQuery }),
+    returnResult(getWebinaireModelesCompteursRoute)
+  );
+  router.get(
+    "/webinaires/selection/cfa",
+    validateRequestMiddleware({ query: webinaireSelectionPageQuery }),
+    returnResult(getWebinaireSelectionCfaRoute)
+  );
+  router.get(
+    "/webinaires/selection/cfa/ids",
+    validateRequestMiddleware({ query: webinaireSelectionQuery }),
+    returnResult(getWebinaireSelectionCfaIdsRoute)
+  );
+  router.get(
+    "/webinaires/selection/deja-invites",
+    validateRequestMiddleware({ query: cfaTerritoireQuery }),
+    returnResult(getWebinaireDejaInvitesRoute)
+  );
+  router.post(
+    "/webinaires/selection/destinataires",
+    validateRequestMiddleware({ body: webinaireDestinatairesBody }),
+    returnResult(postWebinaireDestinatairesRoute)
+  );
+  router.get(
+    "/webinaires/a-venir/count",
+    validateRequestMiddleware({ query: cfaTerritoireQuery }),
+    returnResult(getWebinairesAVenirCountRoute)
   );
   router.get(
     "/stats/cfa/invites-sans-collab",
@@ -712,22 +785,19 @@ const getTraitementExportRoute: IndicateursHandler<z.infer<typeof exportQuery>> 
   return await getTraitementExportData({ ...scope.territoire, mlId: scope.mlId });
 };
 
-const getCfaAdoptionRoute: IndicateursHandler<z.infer<typeof syntheseQuery>> = async (req, { locals }) => {
-  const scope = await resolveStatsScope(req.query, locals.regions);
+const getCfaAdoptionRoute: IndicateursHandler<z.infer<typeof cfaTerritoireQuery>> = async (req, { locals }) =>
+  getCfaAdoptionStats(resolveTerritoire(req.query, locals.regions));
 
-  return await getCfaAdoptionStats(req.query.period || "30days", scope.territoire);
-};
+const getCfaDeploiementRoute: IndicateursHandler<z.infer<typeof cfaTerritoireQuery>> = async (req, { locals }) =>
+  getCfaDeploiementStats(resolveTerritoire(req.query, locals.regions));
 
-const buildCfaEtablissementsFilters = (
-  query: z.infer<typeof cfaEtablissementsExportQuery>,
-  userRegions: string[]
-): CfaEtablissementsFilters => {
-  const { departements, search, natures, utilisateur, qualiopi, collab_active, sort_by, sort_order } = query;
+const findCfaEtablissements = (query: z.infer<typeof cfaEtablissementsExportQuery>, userRegions: string[]) => {
+  const { departements, search, natures, utilisateur, qualiopi, collab_active, liste, sort_by, sort_order } = query;
 
   assertDepartementsConnus(departements);
   const territoire = resolveTerritoire(query, userRegions);
 
-  return {
+  return listCfaEtablissements({
     regions: territoire.regions,
     departements: territoire.departements ?? departements,
     search,
@@ -735,9 +805,10 @@ const buildCfaEtablissementsFilters = (
     utilisateur,
     qualiopi,
     collabActive: collab_active,
+    liste,
     sortBy: sort_by,
     sortOrder: sort_order,
-  };
+  });
 };
 
 const getCfaEtablissementsRoute: IndicateursHandler<z.infer<typeof cfaEtablissementsQuery>> = async (
@@ -745,18 +816,211 @@ const getCfaEtablissementsRoute: IndicateursHandler<z.infer<typeof cfaEtablissem
   { locals }
 ) => {
   const { page, limit } = req.query;
-  const rows = await listCfaEtablissements(buildCfaEtablissementsFilters(req.query, locals.regions));
+  const rows = await findCfaEtablissements(req.query, locals.regions);
+  const pageRows = rows.slice((page - 1) * limit, page * limit);
+  const webinaires = await listWebinairesAVenirParCfa(
+    pageRows
+      .filter((row) => peutAgirSurCfa(locals, { region: row.region, departement: row.departement }))
+      .map((row) => new ObjectId(row.id))
+  );
 
   return {
-    data: rows.slice((page - 1) * limit, page * limit),
+    data: pageRows.map((row) => ({
+      ...row,
+      webinaires_a_venir: webinaires.get(row.id) ?? [],
+      selectionnable: estSelectionnable(locals, row),
+    })),
     pagination: { page, limit, total: rows.length, totalPages: Math.ceil(rows.length / limit) },
   };
 };
 
+/**
+ * Les emails des contacts admin ne sortent que pour les CFA du périmètre nominatif de l'utilisateur (région de la
+ * DREETS, département de la DDETS, tout pour l'admin, rien pour l'ARML) : ailleurs `contacts_admin` vaut `null`.
+ */
 const getCfaEtablissementsExportRoute: IndicateursHandler<z.infer<typeof cfaEtablissementsExportQuery>> = async (
   req,
   { locals }
-) => ({ data: await exportCfaEtablissements(buildCfaEtablissementsFilters(req.query, locals.regions)) });
+) => {
+  const rows = await findCfaEtablissements(req.query, locals.regions);
+  const visibles = rows.filter((row) =>
+    peutVoirNominatif(locals, { region: row.region, departement: row.departement })
+  );
+  const contacts = await loadCfaContactsAdmin(visibles.map((row) => new ObjectId(row.id)));
+  const idsVisibles = new Set(visibles.map((row) => row.id));
+  const idsAvecContacts = [...contacts].filter(([, emails]) => emails.length > 0).map(([id]) => id);
+  if (idsAvecContacts.length > 0) {
+    await createTelechargementListeNomLog(
+      "indicateurs_cfa_contacts",
+      idsAvecContacts,
+      new Date(),
+      req.user._id,
+      undefined,
+      locals.organisation._id
+    );
+  }
+
+  return {
+    data: rows.map((row) => ({
+      ...row,
+      contacts_admin: idsVisibles.has(row.id) ? (contacts.get(row.id) ?? []) : null,
+    })),
+  };
+};
+
+/** Organiser un webinaire et voir ceux déjà programmés : l'administrateur, la DREETS et la DDETS, jamais l'ARML. */
+const peutOrganiserWebinaire = ({ organisation }: IndicateursMlLocals) =>
+  [ORGANISATION_TYPE.ADMINISTRATEUR, ORGANISATION_TYPE.DREETS, ORGANISATION_TYPE.DDETS].some(
+    (type) => type === organisation.type
+  );
+
+const getWebinairesAVenirCountRoute: IndicateursHandler<z.infer<typeof cfaTerritoireQuery>> = async (
+  req,
+  { locals }
+) => {
+  if (!peutOrganiserWebinaire(locals)) {
+    throw Boom.forbidden("Accès non autorisé aux webinaires");
+  }
+  return { count: await countWebinairesAVenir(resolveTerritoire(req.query, locals.regions)) };
+};
+
+/**
+ * CFA invitables de chaque modèle de webinaire, dans le périmètre de l'organisateur : sa région pour la DREETS, son
+ * département pour la DDETS, le territoire demandé pour l'administrateur.
+ */
+const getWebinaireModelesCompteursRoute: IndicateursHandler<z.infer<typeof cfaTerritoireQuery>> = async (
+  req,
+  { locals }
+) => {
+  if (!peutOrganiserWebinaire(locals)) {
+    throw Boom.forbidden("Accès non autorisé aux webinaires");
+  }
+  const territoire = resolveCfaInvitesExportTerritoire(req.query, locals);
+  return compterCfaParModele(territoire, (row) => estSelectionnable(locals, row));
+};
+
+/**
+ * CFA qu'un organisateur peut inviter à un webinaire d'un modèle donné, dans le même périmètre que les compteurs de
+ * modèles : la liste suggérée de l'étape de sélection compte donc autant de CFA que la carte du modèle.
+ */
+async function findCfaPourWebinaire(query: z.infer<typeof webinaireSelectionQuery>, locals: IndicateursMlLocals) {
+  if (!peutOrganiserWebinaire(locals)) {
+    throw Boom.forbidden("Accès non autorisé aux webinaires");
+  }
+  assertDepartementsConnus(query.departements);
+  const territoire = resolveCfaInvitesExportTerritoire(query, locals);
+  const rows = await listCfaEtablissements({
+    regions: territoire.regions,
+    departements: territoire.departements ?? query.departements,
+    search: query.search,
+    natures: query.natures,
+    utilisateur: query.utilisateur,
+    qualiopi: query.qualiopi,
+    collabActive: query.collab_active,
+    modele: query.modele,
+    sortBy: query.sort_by,
+    sortOrder: query.sort_order,
+  });
+  return rows.filter((row) => estSelectionnable(locals, row));
+}
+
+const getWebinaireSelectionCfaRoute: IndicateursHandler<z.infer<typeof webinaireSelectionPageQuery>> = async (
+  req,
+  { locals }
+) => {
+  const { page, limit } = req.query;
+  const rows = await findCfaPourWebinaire(req.query, locals);
+  const pageRows = rows.slice((page - 1) * limit, page * limit);
+  const webinaires = await listWebinairesAVenirParCfa(pageRows.map((row) => new ObjectId(row.id)));
+
+  return {
+    data: pageRows.map((row) => ({ ...row, webinaires_a_venir: webinaires.get(row.id) ?? [], selectionnable: true })),
+    pagination: { page, limit, total: rows.length, totalPages: Math.ceil(rows.length / limit) },
+  };
+};
+
+const getWebinaireSelectionCfaIdsRoute: IndicateursHandler<z.infer<typeof webinaireSelectionQuery>> = async (
+  req,
+  { locals }
+) => ({ ids: (await findCfaPourWebinaire(req.query, locals)).map((row) => row.id) });
+
+/**
+ * CFA du périmètre de l'organisateur déjà invités à un webinaire à venir : l'écran de sélection en retient ceux que
+ * l'organisateur a cochés pour lui demander de trancher.
+ */
+const getWebinaireDejaInvitesRoute: IndicateursHandler<z.infer<typeof cfaTerritoireQuery>> = async (
+  req,
+  { locals }
+) => {
+  if (!peutOrganiserWebinaire(locals)) {
+    throw Boom.forbidden("Accès non autorisé aux webinaires");
+  }
+  const territoire = resolveCfaInvitesExportTerritoire(req.query, locals);
+  const dansTerritoire = (cfa: { region: string | null; departement: string | null }) =>
+    (!territoire.regions || (!!cfa.region && territoire.regions.includes(cfa.region))) &&
+    (!territoire.departements || (!!cfa.departement && territoire.departements.includes(cfa.departement)));
+
+  return {
+    data: (await listCfaDejaInvites())
+      .filter((cfa) => dansTerritoire(cfa) && peutAgirSurCfa(locals, cfa))
+      .map(({ region: _region, departement: _departement, ...cfa }) => cfa),
+  };
+};
+
+/** Nombre de contacts qui recevront l'invitation, parmi les CFA retenus que l'organisateur peut inviter. */
+const postWebinaireDestinatairesRoute: RouteHandler<
+  IndicateursMlLocals,
+  DefaultParams,
+  DefaultQuery,
+  z.infer<typeof webinaireDestinatairesBody>
+> = async (req, { locals }) => {
+  if (!peutOrganiserWebinaire(locals)) {
+    throw Boom.forbidden("Accès non autorisé aux webinaires");
+  }
+  return compterDestinatairesWebinaire(
+    [...new Set(req.body.ids)].map((id) => new ObjectId(id)),
+    (cfa) => peutAgirSurCfa(locals, cfa)
+  );
+};
+
+/**
+ * Crée la salle Visio du webinaire au nom de l'organisateur. Un refus de Visio ou une panne ne bloque pas le tunnel :
+ * la réponse sans lien l'invite à saisir le sien.
+ */
+const postWebinaireVisioRoute: IndicateursHandler = async (req, { locals }): Promise<IWebinaireVisio> => {
+  if (!peutOrganiserWebinaire(locals)) {
+    throw Boom.forbidden("Accès non autorisé aux webinaires");
+  }
+  if (!visioEstConfigure()) return { lien: null, room_id: null, raison: "non_configure" };
+
+  try {
+    const salle = await creerSalleVisio((req.user as AuthContext).email);
+    return { lien: salle.lien, room_id: salle.id, raison: null };
+  } catch (erreur) {
+    if (!(erreur instanceof ErreurVisio)) throw erreur;
+    logger.warn({ raison: erreur.raison, statut: erreur.statut }, "Création de la salle Visio impossible");
+    return { lien: null, room_id: null, raison: erreur.raison };
+  }
+};
+
+/** Inviter un CFA : l'administrateur partout, la DREETS dans sa région, la DDETS dans son département. */
+const peutAgirSurCfa = (
+  locals: IndicateursMlLocals,
+  structure: { region: string | null; departement: string | null }
+) => peutOrganiserWebinaire(locals) && peutVoirNominatif(locals, structure);
+
+/** Seuls les CFA éligibles « Oui » (contact admin identifié) peuvent être invités, dans le périmètre de l'utilisateur. */
+const estSelectionnable = (locals: IndicateursMlLocals, row: ICfaEtablissement) =>
+  row.eligible_collab === "oui" && peutAgirSurCfa(locals, { region: row.region, departement: row.departement });
+
+/** Tous les CFA que l'utilisateur peut inviter parmi ceux qui correspondent aux filtres, toutes pages confondues. */
+const getCfaEtablissementsSelectionnablesRoute: IndicateursHandler<
+  z.infer<typeof cfaEtablissementsExportQuery>
+> = async (req, { locals }) => ({
+  ids: (await findCfaEtablissements(req.query, locals.regions))
+    .filter((row) => estSelectionnable(locals, row))
+    .map((row) => row.id),
+});
 
 const cfaInvitesOptions = (query: TerritoireQuery, userRegions: string[]) => ({
   territoire: resolveTerritoire(query, userRegions),

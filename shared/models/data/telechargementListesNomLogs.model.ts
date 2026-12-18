@@ -10,6 +10,7 @@ import {
   typesARML,
   typesFranceTravail,
   typesIndicateursCollaborations,
+  typesIndicateursCfaContacts,
 } from "../../constants";
 
 const collectionName = "telechargementListeNomLogs";
@@ -24,6 +25,7 @@ const extendedTypesEffectifNominatif = [
   ...typesARML,
   ...typesFranceTravail,
   ...typesIndicateursCollaborations,
+  ...typesIndicateursCfaContacts,
   "sifa", // historique : fonctionnalité retirée, logs conservés
 ] as const;
 

@@ -14,6 +14,9 @@ interface StatCardProps {
   loading: boolean;
   loadingPercentage?: boolean;
   tooltip?: React.ReactNode;
+  variationTitle?: string;
+  /** Garde la place de la variation quand il n'y en a pas, pour aligner les chiffres des cartes voisines. */
+  reserveVariationSpace?: boolean;
   suffix?: string;
   className?: string;
 }
@@ -26,6 +29,8 @@ export function StatCard({
   loading,
   loadingPercentage = false,
   tooltip,
+  variationTitle = "Évolution par rapport à la période précédente de même durée",
+  reserveVariationSpace = false,
   suffix,
   className,
 }: StatCardProps) {
@@ -61,17 +66,12 @@ export function StatCard({
               </div>
               {loadingPercentage ? (
                 <Skeleton width="40px" height="20px" />
+              ) : percentage && percentage !== "0%" ? (
+                <p className={styles.cardPercentage} style={{ color: percentageColor }} title={variationTitle}>
+                  {percentage}
+                </p>
               ) : (
-                percentage &&
-                percentage !== "0%" && (
-                  <p
-                    className={styles.cardPercentage}
-                    style={{ color: percentageColor }}
-                    title="Évolution par rapport à la période précédente de même durée"
-                  >
-                    {percentage}
-                  </p>
-                )
+                reserveVariationSpace && <div className={styles.variationPlaceholder} aria-hidden="true" />
               )}
             </>
           )}
