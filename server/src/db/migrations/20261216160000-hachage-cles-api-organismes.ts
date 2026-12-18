@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 
-import type { AnyBulkWriteOperation } from "mongodb";
+import type { AnyBulkWriteOperation, ObjectId } from "mongodb";
 import type { IOrganisme } from "shared/models";
 
 import logger from "@/common/logger";
@@ -8,7 +8,10 @@ import { organismesDb } from "@/common/model/collections";
 
 export const up = async () => {
   const organismes = await organismesDb()
-    .find({ api_key: { $type: "string", $ne: "" } }, { projection: { _id: 1, api_key: 1 } })
+    .find<{
+      _id: ObjectId;
+      api_key?: string | null;
+    }>({ api_key: { $type: "string", $ne: "" } }, { projection: { _id: 1, api_key: 1 } })
     .toArray();
 
   const operations = organismes.flatMap<AnyBulkWriteOperation<IOrganisme>>(({ _id, api_key }) =>

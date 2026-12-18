@@ -164,7 +164,6 @@ export const zOrganisme = z
       })
     ),
 
-    api_key: z.string({ description: "Clé API en clair, conservée jusqu'à la validation du hachage" }).nullish(),
     api_key_hash: z.string({ description: "Empreinte SHA-256 de la clé API pour envoi de données" }).nullish(),
     api_key_last4: z.string({ description: "4 derniers caractères de la clé API, pour l'identifier" }).nullish(),
     api_uai: z.string({ description: "Uai envoyé par l'erp" }).optional(),
@@ -174,9 +173,6 @@ export const zOrganisme = z
     api_key_generated_at: z.date({ description: "Date de génération de la clé API" }).nullish(),
     api_key_revoked_at: z.date({ description: "Date de révocation de la clé API (inactivité)" }).nullish(),
     api_key_revoked_reason: z.string({ description: "Raison de la révocation de la clé API" }).nullish(),
-    api_key_revoked_value: z
-      .string({ description: "Ancienne clé API archivée lors de la révocation (n'authentifie plus)" })
-      .nullish(),
 
     fiabilisation_statut: zodEnumFromObjValues(STATUT_FIABILISATION_ORGANISME)
       .describe("Statut de fiabilisation de l'organisme")

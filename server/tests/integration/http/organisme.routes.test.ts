@@ -608,11 +608,8 @@ describe("Routes /organismes/:id", () => {
       const apiKey = await genererCle();
 
       const stocke = await organismesDb().findOne({ _id: organismesByLabel["OF cible"]._id });
-      expect(stocke).toMatchObject({
-        api_key: apiKey,
-        api_key_hash: hashApiKey(apiKey),
-        api_key_last4: apiKey.slice(-4),
-      });
+      expect(stocke).toMatchObject({ api_key_hash: hashApiKey(apiKey), api_key_last4: apiKey.slice(-4) });
+      expect(JSON.stringify(stocke)).not.toContain(apiKey);
 
       const detail = await requestAsOrganisation(ofCible, "get", `/api/v1/organismes/${organismeCibleId}`);
       expect(detail.data.api_key_last4).toStrictEqual(apiKey.slice(-4));
