@@ -960,7 +960,7 @@ export const dedupeFranceTravailEffectifSnapshots = async (identifiant: IIdentif
   }
 
   await franceTravailEffectifsDb().updateMany(
-    { ...actifs, _id: { $ne: survivant._id } },
+    { ...actifs, _id: { $in: autres.map(({ _id }) => _id) } },
     { $set: { soft_deleted: true } }
   );
 };

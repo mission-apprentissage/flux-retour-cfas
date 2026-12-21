@@ -1,7 +1,7 @@
-import { ObjectId } from "mongodb";
+import { Collection, ObjectId } from "mongodb";
 import { STATUT_APPRENANT } from "shared/constants";
 import type { IEffectif } from "shared/models/data/effectifs.model";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import { createFranceTravailEffectifSnapshot } from "@/common/actions/franceTravail/franceTravailEffectif.actions";
 import { franceTravailEffectifsDb } from "@/common/model/collections";
@@ -66,6 +66,37 @@ describe("dédoublonnage des dossiers France Travail sur l'identité", () => {
     await Promise.all([createFranceTravailEffectifSnapshot(premier), createFranceTravailEffectifSnapshot(second)]);
 
     expect(await masques()).toStrictEqual([premier._id.toString()]);
+  });
+
+  it("garde le dossier le plus récent quand un autre arrive entre la lecture et le masquage", async () => {
+    const transmis = (jour: number) => ({ ...effectifInscrit(), transmitted_at: new Date(Date.UTC(2026, 8, jour)) });
+    const existant = transmis(1);
+    const enCours = transmis(2);
+    const dernier = transmis(3);
+    await createFranceTravailEffectifSnapshot(existant);
+    const updateMany = Collection.prototype.updateMany;
+    const espion = vi.spyOn(Collection.prototype, "updateMany").mockImplementationOnce(async function (
+      this: Collection,
+      ...args: Parameters<Collection["updateMany"]>
+    ) {
+      await createFranceTravailEffectifSnapshot(dernier);
+      return updateMany.apply(this, args);
+    });
+
+    await createFranceTravailEffectifSnapshot(enCours);
+    espion.mockRestore();
+
+    expect((await masques()).sort()).toStrictEqual([existant._id.toString(), enCours._id.toString()].sort());
+  });
+
+  it("ne rapproche pas deux homonymes nés un jour différent", async () => {
+    const premier = effectifInscrit();
+    const homonyme = effectifInscrit({ date_de_naissance: new Date("2001-03-20T00:00:00Z") });
+
+    await createFranceTravailEffectifSnapshot(premier);
+    await createFranceTravailEffectifSnapshot(homonyme);
+
+    expect(await masques()).toStrictEqual([]);
   });
 
   it("garde le dossier le plus récemment transmis pour chaque personne", async () => {
