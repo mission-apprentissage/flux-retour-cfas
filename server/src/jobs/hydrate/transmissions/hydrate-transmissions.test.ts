@@ -3,8 +3,10 @@ import { ObjectId } from "mongodb";
 import { EFFECTIF_HORS_CONSERVATION } from "shared/models/data/effectifs.model";
 import { describe, expect, it } from "vitest";
 
-import { effectifsQueueDb, transmissionDailyReportDb } from "@/common/model/collections";
+import { getPaginatedErrorsTransmissionStatusGroupedByOrganismeForAGivenDay } from "@/common/actions/indicateurs/transmissions/transmission.action";
+import { effectifsQueueDb, organismesDb, transmissionDailyReportDb } from "@/common/model/collections";
 import { formatDateYYYYMMDD } from "@/common/utils/dateUtils";
+import { createRandomOrganisme } from "@tests/data/randomizedSample";
 import { useMongo } from "@tests/jest/setupMongo";
 
 import { transmissionsJobs } from "../../registry/transmissions";
@@ -77,7 +79,26 @@ describe("hydrate:transmission-daily", () => {
     expect(await transmissionDailyReportDb().findOne({ organisme_id: organismeId })).toMatchObject({
       success_count: 1,
       error_count: 1,
+      non_conserves_count: 1,
     });
+  });
+
+  it("montre les refus hors conservation dans la page admin du jour, total compris", async () => {
+    const organismeId = new ObjectId();
+    await organismesDb().insertOne({ _id: organismeId, ...createRandomOrganisme({ reseaux: [] }) });
+    const horsConservation = { message: EFFECTIF_HORS_CONSERVATION, path: ["date_fin_formation"] };
+    await insertQueueItems(organismeId, [
+      { has_error: false },
+      { has_error: true, validation_errors: [horsConservation] },
+      { has_error: true, validation_errors: [{ message: "UAI invalide", path: ["uai"] }] },
+    ]);
+    await computeDailyTransmissions();
+
+    const page = await getPaginatedErrorsTransmissionStatusGroupedByOrganismeForAGivenDay(
+      formatDateYYYYMMDD(yesterdayNoon()) as string
+    );
+
+    expect(page).toMatchObject({ data: [{ success: 1, error: 1, non_conserves: 1, total: 3 }] });
   });
 
   it("met la ligne à jour au rejeu au lieu de lever sur le doublon", async () => {

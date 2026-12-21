@@ -23,7 +23,7 @@ const upsertTransmissions = async (date: Date) => {
       updateOne: {
         filter: { organisme_id: item.organisme_id, current_day: formattedDay },
         update: {
-          $set: { success_count: item.success, error_count: item.error },
+          $set: { success_count: item.success, error_count: item.error, non_conserves_count: item.non_conserves },
           $setOnInsert: { _id: new ObjectId() },
         },
         upsert: true,

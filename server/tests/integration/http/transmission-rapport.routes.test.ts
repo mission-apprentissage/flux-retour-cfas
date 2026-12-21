@@ -101,6 +101,30 @@ describe("Rapport de transmission", () => {
     ]);
   });
 
+  it("ne liste pas en échec, dans le détail du jour, les dossiers refusés seulement hors conservation", async () => {
+    const traite = { created_at: new Date("2026-11-05T09:00:00Z"), processed_at: new Date("2026-11-05T09:05:00Z") };
+    const horsConservation = { message: EFFECTIF_HORS_CONSERVATION, path: ["date_fin_formation"] };
+    const mixte = ligne({
+      ...traite,
+      has_error: true,
+      validation_errors: [horsConservation, { message: "Code postal invalide", path: ["code_postal"] }],
+    });
+    await effectifsQueueDb().insertMany(
+      [ligne({ ...traite, has_error: true, validation_errors: [horsConservation] }), mixte],
+      { bypassDocumentValidation: true }
+    );
+
+    const response = await requestAsOrganisation(
+      organisation,
+      "get",
+      `/api/v1/organismes/${organisme._id}/transmission/2026-11-05/error`
+    );
+
+    expect(response.status).toBe(200);
+    expect(response.data.pagination.total).toBe(1);
+    expect(response.data.data.map(({ _id }: { _id: string }) => _id)).toStrictEqual([mixte._id.toString()]);
+  });
+
   it("éteint l'alerte et efface sa date quand le CFA consulte son rapport", async () => {
     const response = await requestAsOrganisation(
       organisation,

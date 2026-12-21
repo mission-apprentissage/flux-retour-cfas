@@ -217,6 +217,7 @@ export const getErrorsTransmissionStatusDetailsForAGivenDay = async (
             $gte: start,
             $lte: end,
           },
+          $expr: { $not: [refuseSeulementHorsConservation] },
           $or: [
             { validation_errors: { $exists: true } },
             {
@@ -378,6 +379,7 @@ export const getErrorsTransmissionStatusDetailsForAGivenDay = async (
             $gte: start,
             $lte: end,
           },
+          $expr: { $not: [refuseSeulementHorsConservation] },
           $or: [
             { validation_errors: { $exists: true } },
             {
@@ -613,6 +615,7 @@ export const getAllErrorsTransmissionStatusGroupedByOrganismeForAGivenDay = asyn
           organisme_id: "$source_organisme_id",
           success: "$success",
           error: "$error",
+          non_conserves: "$non_conserves",
           total: "$total",
         },
       },
@@ -621,6 +624,7 @@ export const getAllErrorsTransmissionStatusGroupedByOrganismeForAGivenDay = asyn
     organisme_id: ObjectId;
     success: number;
     error: number;
+    non_conserves: number;
     total: number;
   }>;
 
@@ -663,6 +667,7 @@ export const getPaginatedErrorsTransmissionStatusGroupedByOrganismeForAGivenDay 
         day: "$current_day",
         success: "$success_count",
         error: "$error_count",
+        non_conserves: { $ifNull: ["$non_conserves_count", 0] },
         organisme: {
           id: "$organisme_id",
           uai: "$source_organisme.uai",
@@ -670,7 +675,7 @@ export const getPaginatedErrorsTransmissionStatusGroupedByOrganismeForAGivenDay 
           nom: "$source_organisme.nom",
         },
         total: {
-          $add: ["$success_count", "$error_count"],
+          $add: ["$success_count", "$error_count", { $ifNull: ["$non_conserves_count", 0] }],
         },
       },
     },
