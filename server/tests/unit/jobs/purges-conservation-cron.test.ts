@@ -22,6 +22,18 @@ describe("cron des purges de conservation", () => {
   afterEach(() => {
     config.env = initial.env;
     config.purgesConservationActives = initial.actives;
+    vi.unstubAllEnvs();
+  });
+
+  it("lève les interrupteurs des purges par défaut", async () => {
+    vi.stubEnv("MNA_TDB_PURGES_CONSERVATION_ACTIVES", undefined);
+    vi.stubEnv("MNA_TDB_PURGE_TRACES_ACTIVE", undefined);
+    vi.resetModules();
+
+    const { default: configParDefaut } = await import("@/config");
+
+    expect(configParDefaut.purgesConservationActives).toBe(true);
+    expect(configParDefaut.purgeTracesActive).toBe(true);
   });
 
   it("n'enfile rien en production tant que l'interrupteur est coupé", async () => {
