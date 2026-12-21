@@ -36,6 +36,7 @@ export type DossierMlACompter = {
   mission_locale_id: ObjectId;
   created_at?: Date | null;
   soft_deleted?: boolean | null;
+  organisme_data?: { acc_conjoint_at?: Date | null } | null;
 };
 
 type Increments = Record<string, number>;
@@ -52,7 +53,7 @@ type Ligne = {
 };
 
 export type ContributionsLot = {
-  photos: Map<string, { missionLocaleId: ObjectId; mois: string; dossiers: number; increments: Increments }>;
+  photos: Map<string, { missionLocaleId: ObjectId; mois: string; ids: Set<string>; increments: Increments }>;
   lignes: Map<string, Ligne[]>;
 };
 
@@ -175,6 +176,9 @@ const compteursWhatsapp = () => ({
   rappel_injoignable: rappelEn([SITUATION_ENUM.INJOIGNABLE_APRES_RELANCES]),
   rappel_coordonnees_incorrect: rappelEn([SITUATION_ENUM.COORDONNEES_INCORRECT]),
   rappel_autre: un({ $and: [RAPPEL, SITUATION_RENSEIGNEE, { $not: [situationIn(SITUATIONS_RAPPEL_CLASSEES)] }] }),
+  rappel_en_attente: un({
+    $and: [RAPPEL, { $in: [{ $ifNull: ["$situation", null] }, [null, SITUATION_ENUM.CONTACTE_SANS_RETOUR]] }],
+  }),
   prequalif_envoyes: prequalif({ $literal: true }),
   prequalif_backfill: prequalif(egal("$whatsapp_contact.sent_via", "backfill")),
   prequalif_daily: prequalif(egal("$whatsapp_contact.sent_via", "daily")),
@@ -326,18 +330,44 @@ const grouperParMl = (dossiers: DossierMlACompter[]) => {
   return groupes;
 };
 
+const PREFIXES_COLLAB = ["segments.collab.", "masques_a_l_activation.segments.collab."];
+const estChampCollab = (champ: string) => PREFIXES_COLLAB.some((prefixe) => champ.startsWith(prefixe));
+
+const garder = (increments: Increments, collab: boolean): Increments =>
+  Object.fromEntries(
+    Object.entries(increments).map(([champ, valeur]) => [champ, estChampCollab(champ) === collab ? valeur : 0])
+  );
+
+const additionner = (cible: Increments, source: Increments) => {
+  for (const [champ, valeur] of Object.entries(source)) cible[champ] = (cible[champ] ?? 0) + valeur;
+  return cible;
+};
+
+const memesIds = (a: ObjectId[], b: ObjectId[]) => {
+  const ids = new Set(a.map(String));
+  return a.length === b.length && b.every((id) => ids.has(id.toString()));
+};
+
+type GroupePhoto = { missionLocaleId: ObjectId; mois: string; creation: ObjectId[]; collab: ObjectId[] };
+
 const grouperParPhoto = (dossiers: DossierMlACompter[]) => {
-  const groupes = new Map<string, { missionLocaleId: ObjectId; mois: string; ids: ObjectId[] }>();
-  for (const { _id, mission_locale_id, created_at, soft_deleted } of dossiers) {
+  const groupes = new Map<string, GroupePhoto>();
+  const ajouter = (missionLocaleId: ObjectId, mois: string, partie: "creation" | "collab", _id: ObjectId) => {
+    const cle = `${missionLocaleId.toString()} ${mois}`;
+    const groupe = groupes.get(cle) ?? { missionLocaleId, mois, creation: [], collab: [] };
+    groupe[partie].push(_id);
+    groupes.set(cle, groupe);
+  };
+  for (const { _id, mission_locale_id, created_at, soft_deleted, organisme_data } of dossiers) {
     if (soft_deleted || !created_at) continue;
-    const mois = moisUTC(created_at);
-    const cle = `${mission_locale_id.toString()} ${mois}`;
-    const groupe = groupes.get(cle);
-    if (groupe) {
-      groupe.ids.push(_id);
-    } else {
-      groupes.set(cle, { missionLocaleId: mission_locale_id, mois, ids: [_id] });
-    }
+    const envoi = organisme_data?.acc_conjoint_at;
+    ajouter(mission_locale_id, moisUTC(created_at), "creation", _id);
+    ajouter(
+      mission_locale_id,
+      moisUTC(envoi instanceof Date && envoi > created_at ? envoi : created_at),
+      "collab",
+      _id
+    );
   }
   return groupes;
 };
@@ -345,7 +375,8 @@ const grouperParPhoto = (dossiers: DossierMlACompter[]) => {
 const calculerPhotos = async (dossiers: DossierMlACompter[]): Promise<ContributionsLot["photos"]> => {
   const photos: ContributionsLot["photos"] = new Map();
   const organisations = new Map<string, IOrganisationMissionLocale | null>();
-  for (const [cle, { missionLocaleId, mois, ids }] of grouperParPhoto(dossiers)) {
+  for (const [cle, { missionLocaleId, mois, creation, collab }] of grouperParPhoto(dossiers)) {
+    const ids = [...new Map([...creation, ...collab].map((id) => [id.toString(), id])).values()];
     const idMl = missionLocaleId.toString();
     if (!organisations.has(idMl)) {
       const organisation = await organisationsDb().findOne({ _id: missionLocaleId, type: "MISSION_LOCALE" });
@@ -360,18 +391,30 @@ const calculerPhotos = async (dossiers: DossierMlACompter[]): Promise<Contributi
       continue;
     }
     const maintenant = new Date();
-    const photo = await computeMissionLocaleStats(organisation, maintenant, ids);
-    const masquables = organisation.activated_at
-      ? []
-      : await missionLocaleEffectifsDb().distinct("_id", { _id: { $in: ids }, $expr: masquableALActivationExpr() });
-    const masques =
-      masquables.length > 0
-        ? prefixer(
-            "masques_a_l_activation",
-            aplatir(await computeMissionLocaleStats(organisation, maintenant, masquables))
-          )
-        : {};
-    photos.set(cle, { missionLocaleId, mois, dossiers: ids.length, increments: { ...aplatir(photo), ...masques } });
+    const masquables = new Set(
+      organisation.activated_at
+        ? []
+        : (
+            await missionLocaleEffectifsDb().distinct("_id", { _id: { $in: ids }, $expr: masquableALActivationExpr() })
+          ).map(String)
+    );
+    const contribution = async (partie: ObjectId[]): Promise<Increments> => {
+      if (partie.length === 0) return {};
+      const masques = partie.filter((id) => masquables.has(id.toString()));
+      return {
+        ...aplatir(await computeMissionLocaleStats(organisation, maintenant, partie)),
+        ...(masques.length > 0
+          ? prefixer(
+              "masques_a_l_activation",
+              aplatir(await computeMissionLocaleStats(organisation, maintenant, masques))
+            )
+          : {}),
+      };
+    };
+    const increments = memesIds(creation, collab)
+      ? await contribution(ids)
+      : additionner(garder(await contribution(creation), false), garder(await contribution(collab), true));
+    photos.set(cle, { missionLocaleId, mois, ids: new Set(ids.map(String)), increments });
   }
   return photos;
 };
@@ -392,13 +435,14 @@ export const retirerRestants = async (
   restants: DossierMlACompter[]
 ): Promise<ContributionsLot> => {
   for (const { _id } of restants) contributions.lignes.delete(_id.toString());
+  const idsRestants = restants.map(({ _id }) => _id.toString());
+  for (const [cle, photo] of contributions.photos) {
+    for (const id of idsRestants) photo.ids.delete(id);
+    if (photo.ids.size === 0) contributions.photos.delete(cle);
+  }
   for (const [cle, restant] of await calculerPhotos(restants)) {
     const photo = contributions.photos.get(cle);
     if (!photo) continue;
-    if (restant.dossiers >= photo.dossiers) {
-      contributions.photos.delete(cle);
-      continue;
-    }
     for (const [champ, valeur] of Object.entries(restant.increments)) {
       photo.increments[champ] = Math.max(0, (photo.increments[champ] ?? 0) - valeur);
     }

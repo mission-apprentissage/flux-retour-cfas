@@ -80,6 +80,7 @@ describe("purgerDossiersSuivi()", () => {
     expect(resultat.missionLocale).toStrictEqual({
       supprimes: 1,
       gardesAnneeActive: 0,
+      gardesSuiviRecent: 0,
       liesSupprimes: 1,
       parAnnee: { "2023-2024": { inconnue: 1 } },
       comptes: 1,
@@ -142,6 +143,27 @@ describe("purgerDossiersSuivi()", () => {
     expect(await idsMl()).toStrictEqual(ids([suiviRecent]));
   });
 
+  it("garde un dossier traité, à recontacter, en attente de rendez-vous ou de rappel, ou au journal récent", async () => {
+    const rupture = { date_rupture: date("2024-09-21") };
+    const traite = dossierMl({ ...rupture, date_traitement: date("2026-10-01") });
+    const aRecontacter = dossierMl({ ...rupture, date_dernier_passage_a_recontacter: date("2026-10-01") });
+    const rdvSouhaite = dossierMl({ ...rupture, souhaite_rdv_at: date("2026-10-01") });
+    const rappelDemande = dossierMl({ ...rupture, whatsapp_callback_requested_at: date("2026-10-01") });
+    const journalRecent = dossierMl(rupture);
+    const journalVide = dossierMl(rupture);
+    const ancien = dossierMl(rupture);
+    await insererMl([traite, aRecontacter, rdvSouhaite, rappelDemande, journalRecent, journalVide, ancien]);
+    await missionLocaleEffectifsLogDb().insertMany([
+      { ...log(journalRecent._id), created_at: date("2026-10-01") },
+      { _id: new ObjectId(), mission_locale_effectif_id: journalVide._id, created_at: date("2026-10-01"), read_by: [] },
+    ]);
+
+    const resultat = await purgerDossiersSuivi({ maintenant });
+
+    expect(resultat.missionLocale).toMatchObject({ supprimes: 2, gardesSuiviRecent: 1 });
+    expect(await idsMl()).toStrictEqual(ids([traite, aRecontacter, rdvSouhaite, rappelDemande, journalRecent]));
+  });
+
   it("supprime aussi les dossiers masqués rompus depuis plus de deux ans", async () => {
     await insererMl([dossierMl({ soft_deleted: true, date_rupture: date("2024-01-05") })]);
 
@@ -162,6 +184,7 @@ describe("purgerDossiersSuivi()", () => {
     expect(resultat.missionLocale).toStrictEqual({
       supprimes: 0,
       gardesAnneeActive: 1,
+      gardesSuiviRecent: 0,
       liesSupprimes: 0,
       parAnnee: {},
       comptes: 0,
@@ -179,6 +202,7 @@ describe("purgerDossiersSuivi()", () => {
     expect(resultat.franceTravail).toStrictEqual({
       supprimes: 1,
       gardesAnneeActive: 0,
+      gardesSuiviRecent: 0,
       liesSupprimes: 0,
       parAnnee: { "2023-2024": { inconnue: 1 } },
     });
@@ -208,6 +232,7 @@ describe("purgerDossiersSuivi()", () => {
     expect(resultat.missionLocale).toStrictEqual({
       supprimes: 1,
       gardesAnneeActive: 0,
+      gardesSuiviRecent: 0,
       liesSupprimes: 1,
       parAnnee: { "2023-2024": { inconnue: 1 } },
       comptes: 1,

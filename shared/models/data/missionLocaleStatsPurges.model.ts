@@ -14,7 +14,9 @@ export const zMissionLocaleStatsPurges = z.object({
   mois: z
     .string()
     .regex(/^\d{4}-\d{2}$/)
-    .describe("Mois, en UTC comme les photos, de la création des dossiers supprimés"),
+    .describe(
+      "Mois, en UTC comme les photos, de la création des dossiers supprimés, ou de l'envoi de leur collaboration pour les segments collab"
+    ),
   stats: zMissionLocaleStatsCompteurs.describe("Contribution des dossiers supprimés aux photos de la mission locale"),
   segments: zMissionLocaleStatsSegments.describe("Contribution des dossiers supprimés aux segments des photos"),
   masques_a_l_activation: z

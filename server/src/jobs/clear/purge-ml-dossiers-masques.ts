@@ -54,7 +54,7 @@ const CHAMPS_LOG = [
   "created_by",
 ] as const;
 
-const FILTRE_LOG_NON_VIDE = {
+export const FILTRE_LOG_NON_VIDE = {
   $or: CHAMPS_LOG.map((champ) => ({ [champ]: { $ne: null } })),
 } as Filter<IMissionLocaleEffectifLog>;
 

@@ -18519,6 +18519,9 @@ exports[`validation-schema > should create validation schema for missionLocaleEf
             "rappel_deja_accompagne": {
               "bsonType": "int",
             },
+            "rappel_en_attente": {
+              "bsonType": "int",
+            },
             "rappel_injoignable": {
               "bsonType": "int",
             },
@@ -18548,6 +18551,7 @@ exports[`validation-schema > should create validation schema for missionLocaleEf
             "rappel_injoignable",
             "rappel_coordonnees_incorrect",
             "rappel_autre",
+            "rappel_en_attente",
             "prequalif_envoyes",
             "prequalif_backfill",
             "prequalif_daily",
@@ -19299,7 +19303,7 @@ exports[`validation-schema > should create validation schema for missionLocaleSt
     },
     "mois": {
       "bsonType": "string",
-      "description": "Mois, en UTC comme les photos, de la création des dossiers supprimés",
+      "description": "Mois, en UTC comme les photos, de la création des dossiers supprimés, ou de l'envoi de leur collaboration pour les segments collab",
       "pattern": "^\\d{4}-\\d{2}$",
     },
     "segments": {
@@ -26575,6 +26579,9 @@ exports[`validation-schema > should create validation schema for transmissionDai
       "bsonType": "string",
     },
     "error_count": {
+      "bsonType": "number",
+    },
+    "non_conserves_count": {
       "bsonType": "number",
     },
     "organisme_id": {

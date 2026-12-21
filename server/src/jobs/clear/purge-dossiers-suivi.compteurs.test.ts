@@ -65,7 +65,9 @@ type Options = {
   softDeleted?: boolean;
   age?: number;
   dejaConnu?: boolean;
+  rqth?: boolean;
   statut?: StatutApprenant;
+  dateStatut?: string;
 };
 
 const dossier = ({
@@ -75,14 +77,16 @@ const dossier = ({
   softDeleted = false,
   age = 20,
   dejaConnu = false,
+  rqth = false,
   statut = STATUT_APPRENANT.RUPTURANT,
+  dateStatut = rupture,
 }: Options = {}) => ({
   _id: new ObjectId(),
   mission_locale_id: ML_ID,
   effectif_id: new ObjectId(),
   created_at: date(rupture),
   date_rupture: date(rupture),
-  current_status: { value: statut, date: date(rupture) },
+  current_status: { value: statut, date: date(dateStatut) },
   situation,
   ...(softDeleted ? { soft_deleted: true } : {}),
   ...(dejaConnu ? { deja_connu: true } : {}),
@@ -95,6 +99,7 @@ const dossier = ({
       nom: "DOE",
       prenom: "John",
       date_de_naissance: new Date(new Date().setFullYear(new Date().getFullYear() - age)),
+      ...(rqth ? { rqth: true } : {}),
     },
     formation: {},
     _computed: { statut: { en_cours: statut } },
@@ -148,6 +153,31 @@ describe("compteurs des photos ML à la purge des dossiers de suivi", () => {
       rupture: { ...avant.segments.rupture, a_traiter: 0, a_recontacter: 0 },
       collab: avant.segments.collab,
     });
+  });
+
+  it("garde les cumuls mineur, RQTH, déjà connu et abandon de la photo du jour", async () => {
+    const { vivant } = jeu();
+    await inserer([
+      vivant,
+      dossier({ age: 17, situation: SITUATION_ENUM.RDV_PRIS }),
+      dossier({ rqth: true, situation: SITUATION_ENUM.NOUVEAU_PROJET }),
+      dossier({ dejaConnu: true, situation: SITUATION_ENUM.DEJA_ACCOMPAGNE }),
+      dossier({ statut: STATUT_APPRENANT.ABANDON, dateStatut: "2026-11-01", situation: SITUATION_ENUM.RDV_PRIS }),
+    ]);
+    const avant = await photoDuJour();
+
+    const resultat = await purgerDossiersSuivi({ maintenant });
+
+    expect(resultat.missionLocale).toMatchObject({ supprimes: 4, comptes: 4 });
+    expect(avant.stats).toMatchObject({
+      mineur: 1,
+      mineur_rdv_pris: 1,
+      rqth: 1,
+      rqth_nouveau_projet: 1,
+      deja_connu: 1,
+      abandon: 1,
+    });
+    expect(await photoDuJour()).toStrictEqual(avant);
   });
 
   it("garde la photo du jour quand les dossiers purgés sont sortis en contrat ou en fin de formation", async () => {
@@ -213,6 +243,59 @@ describe("compteurs des photos ML à la purge des dossiers de suivi", () => {
     );
   });
 
+  it("refuse une activation datée avant ce que les dossiers purgés masqués permettent de retirer", async () => {
+    await getDatabase().command({ collMod: "missionLocaleEffectif", validationLevel: "off" });
+    onTestFinished(async () => {
+      await getDatabase().command({ collMod: "missionLocaleEffectif", validationLevel: "strict" });
+    });
+    await organisationsDb().updateOne({ _id: ML_ID }, { $unset: { activated_at: "" } });
+    const { vivant, jamaisTraite } = jeu();
+    await inserer([vivant, jamaisTraite]);
+    await purgerDossiersSuivi({ maintenant });
+    expect(await missionLocaleStatsPurgesDb().findOne({ mission_locale_id: ML_ID })).toHaveProperty(
+      "masques_a_l_activation"
+    );
+
+    await expect(activateMissionLocale(ML_ID, date("2025-04-01"))).rejects.toMatchObject({
+      output: { statusCode: 400 },
+    });
+
+    expect(await organisationsDb().findOne({ _id: ML_ID })).not.toHaveProperty("activated_at");
+    await activateMissionLocale(ML_ID, new Date());
+    expect(await missionLocaleStatsPurgesDb().findOne({ mission_locale_id: ML_ID })).not.toHaveProperty(
+      "masques_a_l_activation"
+    );
+  });
+
+  it("range les collaborations purgées au mois de leur envoi pour les photos passées", async () => {
+    const collab = {
+      ...dossier({ rupture: "2025-03-10", situation: SITUATION_ENUM.RDV_PRIS }),
+      organisme_data: { acc_conjoint: true, acc_conjoint_at: date("2025-07-01") },
+    };
+    await inserer([collab]);
+    await purgerDossiersSuivi({ maintenant });
+    const avril = date("2025-04-15");
+    const juillet = date("2025-07-15");
+
+    await createMissionLocaleStatsIfMissing(ML_ID, avril);
+    await createMissionLocaleStatsIfMissing(ML_ID, juillet);
+
+    const photos = await missionLocaleStatsDb()
+      .find({}, { sort: { computed_day: 1 } })
+      .toArray();
+    expect(photos.map(({ stats, segments }) => [stats.total, segments?.collab.total])).toStrictEqual([
+      [1, 0],
+      [1, 1],
+    ]);
+    const purges = await missionLocaleStatsPurgesDb()
+      .find({}, { sort: { mois: 1 } })
+      .toArray();
+    expect(purges.map(({ mois, stats, segments }) => [mois, stats.total, segments.collab.total])).toStrictEqual([
+      ["2025-03", 1, 0],
+      ["2025-07", 0, 1],
+    ]);
+  });
+
   it("additionne les purges successives", async () => {
     await inserer([dossier({ situation: SITUATION_ENUM.RDV_PRIS })]);
     await purgerDossiersSuivi({ maintenant });
@@ -271,6 +354,64 @@ describe("compteurs des photos ML à la purge des dossiers de suivi", () => {
     expect(purges?.stats).toMatchObject({ total: 1, traite: 1, rdv_pris: 1 });
     const lignes = await missionLocaleEffectifsPurgesStatsDb().find({ type: "suivi" }).toArray();
     expect(lignes.map(({ compteurs }) => compteurs)).toStrictEqual([{ dossiers: 1, v2_dossiers: 0 }]);
+  });
+
+  it("compte le dossier supprimé, pas celui qu'un conseiller qualifie pendant le lot", async () => {
+    const qualifie = dossier();
+    const part = dossier({ situation: SITUATION_ENUM.RDV_PRIS });
+    await inserer([qualifie, part]);
+    const original = await vi.importActual<typeof import("./compteurs-dossiers-ml")>("./compteurs-dossiers-ml");
+    vi.mocked(compteurs.calculerContributions).mockImplementationOnce(async (dossiers) => {
+      const contributions = await original.calculerContributions(dossiers);
+      await missionLocaleEffectifsDb().updateOne(
+        { _id: qualifie._id },
+        {
+          $set: {
+            situation: SITUATION_ENUM.RDV_PRIS,
+            date_traitement: new Date(),
+            date_derniere_action_ml: new Date(),
+          },
+        },
+        { bypassDocumentValidation: true }
+      );
+      return contributions;
+    });
+
+    const resultat = await purgerDossiersSuivi({ maintenant });
+
+    expect(resultat.missionLocale).toMatchObject({ supprimes: 1, comptes: 1 });
+    const purges = await missionLocaleStatsPurgesDb().findOne({ mission_locale_id: ML_ID });
+    expect(purges?.stats).toMatchObject({ total: 1, a_traiter: 0, traite: 1, rdv_pris: 1 });
+  });
+
+  it("retranche un dossier modifié juste avant la suppression", async () => {
+    const reste = dossier({ situation: SITUATION_ENUM.RDV_PRIS });
+    const part = dossier({ situation: SITUATION_ENUM.RDV_PRIS });
+    await inserer([reste, part]);
+    const deleteMany = Collection.prototype.deleteMany;
+    let modifie = false;
+    const espion = vi.spyOn(Collection.prototype, "deleteMany").mockImplementation(async function (
+      this: Collection,
+      ...args: Parameters<Collection["deleteMany"]>
+    ) {
+      if (!modifie && this.collectionName === "missionLocaleEffectif") {
+        modifie = true;
+        await missionLocaleEffectifsDb().updateOne(
+          { _id: reste._id },
+          { $set: { date_rupture: date("2026-06-01") } },
+          { bypassDocumentValidation: true }
+        );
+      }
+      return deleteMany.apply(this, args);
+    });
+    onTestFinished(() => espion.mockRestore());
+
+    const resultat = await purgerDossiersSuivi({ maintenant });
+
+    expect(resultat.missionLocale).toMatchObject({ supprimes: 1, comptes: 1 });
+    expect(await missionLocaleEffectifsDb().countDocuments({ _id: reste._id })).toBe(1);
+    const purges = await missionLocaleStatsPurgesDb().findOne({ mission_locale_id: ML_ID });
+    expect(purges?.stats).toMatchObject({ total: 1, traite: 1, rdv_pris: 1 });
   });
 
   it("garde le total et le taux de traités des tableaux de suivi et de l'export", async () => {

@@ -18,11 +18,16 @@ import {
   nombreDeDossiersComptes,
   retirerRestants,
 } from "./compteurs-dossiers-ml";
-import { executerPurgeDossiersMlMasques, type ResultatPurgeDossiersMasques } from "./purge-ml-dossiers-masques";
+import {
+  executerPurgeDossiersMlMasques,
+  FILTRE_LOG_NON_VIDE,
+  type ResultatPurgeDossiersMasques,
+} from "./purge-ml-dossiers-masques";
 import { ventiler, type Ventilation } from "./ventilation";
 
 const TAILLE_LOT = 1000;
 const PAUSE_MS = 200;
+const VERIFICATIONS_AVANT_SUPPRESSION = 3;
 const WRITE_CONCERN = { w: "majority", wtimeoutMS: 30_000 } as const;
 const WRITE_CONCERN_APRES_SUPPRESSION = { w: "majority" } as const;
 
@@ -31,6 +36,7 @@ type DossierSuivi = {
   mission_locale_id?: ObjectId;
   created_at?: Date | null;
   soft_deleted?: boolean | null;
+  organisme_data?: { acc_conjoint_at?: Date | null } | null;
   effectif_snapshot?: { annee_scolaire?: string | null; source?: string | null } | null;
 };
 
@@ -41,9 +47,12 @@ type Lies = {
   supprimer: (ids: ObjectId[]) => Promise<number>;
 };
 
+type GardeSuivi = (ids: ObjectId[]) => Promise<Set<string>>;
+
 export type ResultatPurgeSuivi = {
   supprimes: number;
   gardesAnneeActive: number;
+  gardesSuiviRecent: number;
   liesSupprimes: number;
   parAnnee: Ventilation;
 };
@@ -62,6 +71,10 @@ const filtreDossierMlAncien = (limite: Date) =>
     date_rupture: { $not: { $gte: limite } },
     "cfa_rupture_declaration.date_rupture": { $not: { $gte: limite } },
     date_derniere_action_ml: { $not: { $gte: limite } },
+    date_traitement: { $not: { $gte: limite } },
+    date_dernier_passage_a_recontacter: { $not: { $gte: limite } },
+    souhaite_rdv_at: { $not: { $gte: limite } },
+    whatsapp_callback_requested_at: { $not: { $gte: limite } },
     $nor: [{ "current_status.value": STATUT_APPRENANT.RUPTURANT, "current_status.date": { $gte: limite } }],
     $or: [
       { date_rupture: { $lt: limite } },
@@ -81,6 +94,19 @@ const LOGS_ML: Lies = {
       )
     ).deletedCount,
 };
+
+const avecLogRecent =
+  (limite: Date): GardeSuivi =>
+  async (ids) =>
+    new Set(
+      (
+        await missionLocaleEffectifsLogDb().distinct("mission_locale_effectif_id", {
+          mission_locale_effectif_id: { $in: ids },
+          created_at: { $gte: limite },
+          ...FILTRE_LOG_NON_VIDE,
+        })
+      ).map(String)
+    );
 
 const supprimerLogsOrphelins = async (dryRun: boolean): Promise<number> => {
   const orphelins = await missionLocaleEffectifsLogDb()
@@ -116,9 +142,15 @@ const purgerParLots = async (
   collection: Collection<DossierSuivi>,
   filtre: Filter<DossierSuivi>,
   { dryRun, maintenant, dejaComptes }: Contexte,
-  { lies, compteurs = false }: { lies?: Lies; compteurs?: boolean } = {}
+  { lies, compteurs = false, gardeSuivi }: { lies?: Lies; compteurs?: boolean; gardeSuivi?: GardeSuivi } = {}
 ): Promise<{ resultat: ResultatPurgeSuivi; comptes: number }> => {
-  const resultat: ResultatPurgeSuivi = { supprimes: 0, gardesAnneeActive: 0, liesSupprimes: 0, parAnnee: {} };
+  const resultat: ResultatPurgeSuivi = {
+    supprimes: 0,
+    gardesAnneeActive: 0,
+    gardesSuiviRecent: 0,
+    liesSupprimes: 0,
+    parAnnee: {},
+  };
   let comptes = 0;
   let lot: DossierSuivi[] = [];
 
@@ -130,28 +162,43 @@ const purgerParLots = async (
   };
 
   const traiterLot = async () => {
-    const aSupprimer: DossierSuivi[] = [];
-    for (const dossier of lot) {
-      if (dejaComptes?.has(dossier._id.toString())) continue;
+    const candidats = lot.filter(({ _id }) => !dejaComptes?.has(_id.toString()));
+    lot = [];
+    const suiviRecent = gardeSuivi && candidats.length > 0 ? await gardeSuivi(candidats.map(({ _id }) => _id)) : null;
+    let aSupprimer: DossierSuivi[] = [];
+    for (const dossier of candidats) {
       if (estAnneeScolaireActive(dossier.effectif_snapshot?.annee_scolaire ?? "", maintenant)) {
         resultat.gardesAnneeActive++;
+      } else if (suiviRecent?.has(dossier._id.toString())) {
+        resultat.gardesSuiviRecent++;
       } else {
         aSupprimer.push(dossier);
       }
     }
-    lot = [];
     if (aSupprimer.length === 0) return;
-    const ids = aSupprimer.map(({ _id }) => _id);
 
-    const comptables = compteurs ? aCompter(aSupprimer) : [];
-    const contributions = comptables.length > 0 ? await calculerContributions(comptables) : null;
+    let comptables = compteurs ? aCompter(aSupprimer) : [];
+    let contributions = comptables.length > 0 ? await calculerContributions(comptables) : null;
 
     if (dryRun) {
       compterSupprimes(aSupprimer);
       comptes += contributions ? nombreDeDossiersComptes(contributions) : 0;
-      resultat.liesSupprimes += lies ? await lies.compter(ids) : 0;
+      resultat.liesSupprimes += lies ? await lies.compter(aSupprimer.map(({ _id }) => _id)) : 0;
       return;
     }
+
+    for (let verification = 0; contributions && verification < VERIFICATIONS_AVANT_SUPPRESSION; verification++) {
+      const toujoursPurgeables = await collection
+        .find({ ...filtre, _id: { $in: aSupprimer.map(({ _id }) => _id) } }, { projection: { _id: 1 } })
+        .toArray();
+      if (toujoursPurgeables.length === aSupprimer.length) break;
+      const idsPurgeables = new Set(toujoursPurgeables.map(({ _id }) => _id.toString()));
+      aSupprimer = aSupprimer.filter(({ _id }) => idsPurgeables.has(_id.toString()));
+      comptables = aCompter(aSupprimer);
+      contributions = comptables.length > 0 ? await calculerContributions(comptables) : null;
+    }
+    if (aSupprimer.length === 0) return;
+    const ids = aSupprimer.map(({ _id }) => _id);
 
     let supprimes: DossierSuivi[] = [];
     let retard: MongoWriteConcernError | null = null;
@@ -197,7 +244,9 @@ const purgerParLots = async (
       _id: 1,
       "effectif_snapshot.annee_scolaire": 1,
       "effectif_snapshot.source": 1,
-      ...(compteurs ? { mission_locale_id: 1, created_at: 1, soft_deleted: 1 } : {}),
+      ...(compteurs
+        ? { mission_locale_id: 1, created_at: 1, soft_deleted: 1, "organisme_data.acc_conjoint_at": 1 }
+        : {}),
     },
     ...(compteurs ? { sort: { mission_locale_id: 1 } } : {}),
     batchSize: TAILLE_LOT,
@@ -227,7 +276,7 @@ export const purgerDossiersSuivi = async ({
     missionLocaleEffectifsDb() as unknown as Collection<DossierSuivi>,
     filtreDossierMlAncien(limite),
     { ...contexte, dejaComptes: dryRun ? idsSupprimes : undefined },
-    { lies: LOGS_ML, compteurs: true }
+    { lies: LOGS_ML, compteurs: true, gardeSuivi: avecLogRecent(limite) }
   );
   const missionLocale = { ...passeMl.resultat, comptes: passeMl.comptes };
   const { resultat: franceTravail } = await purgerParLots(

@@ -1706,7 +1706,7 @@ export const getWhatsAppStats = async (period: StatsPeriod = "all") => {
     injoignable: purged.rappel_injoignable,
     coordonnees_incorrect: purged.rappel_coordonnees_incorrect,
     autre: purged.rappel_autre,
-    en_attente: 0,
+    en_attente: purged.rappel_en_attente,
   };
 
   const situationMapping: Record<string, string> = {

@@ -71,6 +71,7 @@ export const COMPTEURS_PURGES_ML = {
     "rappel_injoignable",
     "rappel_coordonnees_incorrect",
     "rappel_autre",
+    "rappel_en_attente",
     "prequalif_envoyes",
     "prequalif_backfill",
     "prequalif_daily",

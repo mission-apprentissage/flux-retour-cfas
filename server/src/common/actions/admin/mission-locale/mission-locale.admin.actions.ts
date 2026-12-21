@@ -13,7 +13,10 @@ import {
   updateEffectifMissionLocaleSnapshotAtOrganismeActivation,
 } from "@/jobs/hydrate/mission-locale/hydrate-mission-locale";
 
-import { retirerMasquesALActivation } from "../../mission-locale/mission-locale-purges-stats.actions";
+import {
+  dateActivationMinimale,
+  retirerMasquesALActivation,
+} from "../../mission-locale/mission-locale-purges-stats.actions";
 import { createOrUpdateMissionLocaleStats } from "../../mission-locale/mission-locale-stats.actions";
 import { getOrganisationOrganismeByOrganismeId } from "../../organisations.actions";
 
@@ -50,6 +53,12 @@ export const activateMissionLocaleAtAdminValidation = async (missionLocaleId: Ob
 };
 
 export const activateMissionLocale = async (missionLocaleId: ObjectId, date: Date) => {
+  const minimale = await dateActivationMinimale(new ObjectId(missionLocaleId));
+  if (minimale && date < minimale) {
+    throw Boom.badRequest(
+      `Date d'activation antérieure au ${minimale.toISOString().slice(0, 10)} : des dossiers purgés de cette mission locale ne pourraient plus être remis dans ses compteurs`
+    );
+  }
   await organisationsDb().updateOne(
     { _id: new ObjectId(missionLocaleId) },
     {

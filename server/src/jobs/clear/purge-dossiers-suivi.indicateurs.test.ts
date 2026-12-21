@@ -310,6 +310,22 @@ describe("compteurs des indicateurs ML vivants à la purge des dossiers de suivi
     expect(await lire()).toStrictEqual(avant);
   });
 
+  it("garde les rappels WhatsApp en attente dans la répartition des rappels", async () => {
+    const { collabVivante } = jeu();
+    await inserer([
+      collabVivante,
+      dossier({ whatsapp: true }),
+      dossier({ situation: SITUATION_ENUM.CONTACTE_SANS_RETOUR, whatsapp: true }),
+      dossier({ situation: SITUATION_ENUM.RDV_PRIS, whatsapp: true }),
+    ]);
+    const avant = await getWhatsAppStats("all");
+
+    await purgerDossiersSuivi({ maintenant });
+
+    expect(avant.callbackOutcomes).toMatchObject({ en_attente: 2, rdv_pris: 1 });
+    expect(await getWhatsAppStats("all")).toStrictEqual(avant);
+  });
+
   it("garde les envois WhatsApp d'un dossier masqué, hors préqualif", async () => {
     const { collabVivante } = jeu();
     await inserer([collabVivante, dossier({ situation: SITUATION_ENUM.RDV_PRIS, whatsapp: true, masque: true })]);

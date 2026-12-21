@@ -1,4 +1,5 @@
 import type { ObjectId } from "bson";
+import { addDays } from "date-fns";
 import {
   COMPTEURS_PURGES_ML,
   type CompteursPurgeMl,
@@ -7,6 +8,7 @@ import {
 import type { IMissionLocaleStatsPurges } from "shared/models/data/missionLocaleStatsPurges.model";
 
 import { missionLocaleEffectifsPurgesStatsDb, missionLocaleStatsPurgesDb } from "@/common/model/collections";
+import { getDateLimiteConservation } from "@/common/utils/conservationUtils";
 
 export type PerimetrePurges = {
   regions?: string[];
@@ -173,6 +175,16 @@ const opposesAplatis = (arbre: Arbre, prefixe = ""): Record<string, number> =>
         : Object.entries(opposesAplatis(valeur, `${prefixe}${cle}.`))
     )
   );
+
+export const dateActivationMinimale = async (missionLocaleId: ObjectId): Promise<Date | null> => {
+  const [derniere] = await missionLocaleStatsPurgesDb()
+    .find(
+      { mission_locale_id: missionLocaleId, masques_a_l_activation: { $exists: true } },
+      { projection: { updated_at: 1 }, sort: { updated_at: -1 }, limit: 1 }
+    )
+    .toArray();
+  return derniere ? addDays(getDateLimiteConservation(derniere.updated_at), 180) : null;
+};
 
 export const retirerMasquesALActivation = async (missionLocaleId: ObjectId) => {
   const documents = await missionLocaleStatsPurgesDb()
