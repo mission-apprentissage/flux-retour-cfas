@@ -38,7 +38,8 @@ export const ingestionJobs = {
     },
   },
   "purge:traces": {
-    handler: async () => purgeTraces(new Date(), { simulation: !config.purgeTracesActive }),
+    handler: async () =>
+      purgeTraces(new Date(), { simulation: config.env !== "production" || !config.purgeTracesActive }),
   },
   "clear:queue-orphans": {
     handler: async (job) => {

@@ -17,7 +17,7 @@ export const purgeTraces = async (maintenant = new Date(), { simulation = false 
   const limiteCharges = joursAvant(maintenant, JOURS_CHARGE_COURRIEL);
 
   const connexionAncienne = { $lt: limiteConnexions };
-  const courrielAncien = { sendDates: { $not: { $gte: limiteCourriels } } };
+  const courrielAncien = { "sendDates.0": { $exists: true }, sendDates: { $not: { $gte: limiteCourriels } } };
   const chargeAncienne = { payload: { $exists: true }, sendDates: { $not: { $gte: limiteCharges } } };
 
   const filtreConnexions = { connection_history: connexionAncienne } as Filter<IUsersMigration>;
@@ -37,7 +37,35 @@ export const purgeTraces = async (maintenant = new Date(), { simulation = false 
   const retraitConnexions = { $pull: { connection_history: connexionAncienne } } as UpdateFilter<IUsersMigration>;
   const connexions = await usersMigrationDb().updateMany(filtreConnexions, retraitConnexions);
 
-  const courriels = await usersMigrationDb().updateMany(filtreCourriels, { $pull: { emails: courrielAncien } });
+  const CHAMPS_COURRIEL_GARDES = ["token", "templateName"];
+  const estAncien = {
+    $and: [
+      { $gt: [{ $size: { $ifNull: ["$$courriel.sendDates", []] } }, 0] },
+      { $lt: [{ $max: "$$courriel.sendDates" }, limiteCourriels] },
+    ],
+  };
+  const courriels = await usersMigrationDb().updateMany(filtreCourriels, [
+    {
+      $set: {
+        emails: {
+          $map: {
+            input: "$emails",
+            as: "courriel",
+            in: {
+              $cond: [
+                estAncien,
+                {
+                  ...Object.fromEntries(CHAMPS_COURRIEL_GARDES.map((champ) => [champ, `$$courriel.${champ}`])),
+                  sendDates: [],
+                },
+                "$$courriel",
+              ],
+            },
+          },
+        },
+      },
+    },
+  ]);
 
   const charges = await usersMigrationDb().updateMany(
     filtreCharges,

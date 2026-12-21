@@ -3,6 +3,7 @@ import { ObjectId } from "mongodb";
 import type { IUsersMigration } from "shared/models";
 import { afterEach, describe, expect, it } from "vitest";
 
+import { checkIfEmailExists, unsubscribeUser } from "@/common/actions/emails.actions";
 import { usersMigrationDb } from "@/common/model/collections";
 import config from "@/config";
 import { useMongo } from "@tests/jest/setupMongo";
@@ -59,10 +60,10 @@ describe("purgeTraces", () => {
     expect((await lireCompte(recent))?.connection_history).toEqual([joursAvant(10)]);
   });
 
-  it("retire les courriels envoyés il y a plus de 12 mois et garde ceux renvoyés depuis", async () => {
+  it("réduit au jeton et au modèle les courriels envoyés il y a plus de 12 mois et garde ceux renvoyés depuis", async () => {
     const _id = await insererCompte({
       emails: [
-        courriel("ancien", [joursAvant(400)], { prenom: "Jean" }),
+        { ...courriel("ancien", [joursAvant(400)], { prenom: "Jean" }), openDate: joursAvant(399), messageIds: ["m1"] },
         courriel("renvoye", [joursAvant(400), joursAvant(10)], { prenom: "Jean" }),
         courriel("recent", [joursAvant(10)], { prenom: "Jean" }),
       ],
@@ -71,7 +72,21 @@ describe("purgeTraces", () => {
     await purgeTraces(MAINTENANT);
     await purgeTraces(MAINTENANT);
 
-    expect((await lireCompte(_id))?.emails?.map(({ token }) => token)).toEqual(["renvoye", "recent"]);
+    expect((await lireCompte(_id))?.emails).toEqual([
+      courriel("ancien", []),
+      courriel("renvoye", [joursAvant(400), joursAvant(10)], { prenom: "Jean" }),
+      courriel("recent", [joursAvant(10)], { prenom: "Jean" }),
+    ]);
+  });
+
+  it("garde le lien de désinscription d'un courriel de plus de 12 mois", async () => {
+    const _id = await insererCompte({ emails: [courriel("ancien", [joursAvant(400)], { prenom: "Jean" })] });
+
+    await purgeTraces(MAINTENANT);
+
+    expect(await checkIfEmailExists("ancien")).toBe(true);
+    await unsubscribeUser("ancien");
+    expect((await lireCompte(_id))?.unsubscribe).toBe(true);
   });
 
   it("retire la charge utile des courriels envoyés il y a plus de 30 jours", async () => {
@@ -123,16 +138,19 @@ describe("purgeTraces", () => {
 
 describe("job purge:traces", () => {
   const interrupteurInitial = config.purgeTracesActive;
+  const envInitial = config.env;
   const handler = ingestionJobs["purge:traces"].handler as (job: IJobsSimple, signal: AbortSignal) => Promise<unknown>;
   const job = { name: "purge:traces", payload: {} } as unknown as IJobsSimple;
   const ilYA = (jours: number) => new Date(Date.now() - jours * 24 * 60 * 60 * 1000);
 
   afterEach(() => {
     config.purgeTracesActive = interrupteurInitial;
+    config.env = envInitial;
   });
 
   it("ne purge rien tant que l'interrupteur est coupé", async () => {
     const _id = await insererCompte({ connection_history: [ilYA(400), ilYA(10)] });
+    config.env = "production";
     config.purgeTracesActive = false;
 
     await handler(job, new AbortController().signal);
@@ -140,8 +158,19 @@ describe("job purge:traces", () => {
     expect((await lireCompte(_id))?.connection_history).toHaveLength(2);
   });
 
-  it("purge une fois l'interrupteur posé", async () => {
+  it("ne purge rien hors production, même interrupteur posé", async () => {
     const _id = await insererCompte({ connection_history: [ilYA(400), ilYA(10)] });
+    config.env = "recette";
+    config.purgeTracesActive = true;
+
+    await handler(job, new AbortController().signal);
+
+    expect((await lireCompte(_id))?.connection_history).toHaveLength(2);
+  });
+
+  it("purge en production une fois l'interrupteur posé", async () => {
+    const _id = await insererCompte({ connection_history: [ilYA(400), ilYA(10)] });
+    config.env = "production";
     config.purgeTracesActive = true;
 
     await handler(job, new AbortController().signal);
