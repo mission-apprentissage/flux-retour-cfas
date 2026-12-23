@@ -1,0 +1,49 @@
+---
+- name: Création des services de fermeture et de réouverture
+  ansible.builtin.copy:
+    dest: "/etc/systemd/system/{{ item.name }}.service"
+    mode: "644"
+    content: |
+      [Unit]
+      Description={{ item.description }}
+
+      [Service]
+      Type=oneshot
+      TimeoutStartSec=15min
+      ExecStart=/opt/app/scripts/fermeture.sh {{ item.action }}
+  loop: "{{ fermetures }}"
+
+- name: Programmation des fermetures et des réouvertures
+  ansible.builtin.copy:
+    dest: "/etc/systemd/system/{{ item.name }}.timer"
+    mode: "644"
+    content: |
+      [Unit]
+      Description={{ item.description }}
+
+      [Timer]
+      {% for date in item.dates %}
+      OnCalendar={{ date }} Europe/Paris
+      {% endfor %}
+      AccuracySec=1s
+      Persistent=true
+
+      [Install]
+      WantedBy=timers.target
+  loop: "{{ fermetures }}"
+
+- name: Activation des timers
+  ansible.builtin.systemd:
+    name: "{{ item.name }}.timer"
+    enabled: true
+    state: restarted
+    daemon_reload: true
+  loop: "{{ fermetures }}"
+
+- name: Lecture des bascules programmées
+  ansible.builtin.command: systemctl list-timers --all --no-pager tdb-fermeture.timer tdb-ouverture.timer
+  register: bascules
+  changed_when: false
+
+- debug:
+    var: bascules.stdout_lines
