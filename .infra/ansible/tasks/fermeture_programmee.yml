@@ -9,6 +9,7 @@
 
       [Service]
       Type=oneshot
+      TimeoutStartSec=15min
       ExecStart=/opt/app/scripts/fermeture.sh {{ item.action }}
   loop: "{{ fermetures }}"
 

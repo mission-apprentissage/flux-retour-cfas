@@ -111,7 +111,7 @@
           - name: tdb-fermeture
             description: Fermeture programmée du service
             action: "on"
-            dates: ["2026-12-24 12:00:00", "2026-12-31 12:00:00"]
+            dates: ["2026-12-24 12:00:00", "2026-12-26 06:15:00", "2026-12-31 12:00:00", "2027-01-02 06:15:00"]
           - name: tdb-ouverture
             description: Réouverture programmée du service
             action: "off"
