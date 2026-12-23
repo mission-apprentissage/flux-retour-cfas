@@ -1,12 +1,11 @@
 import type { JobDef } from "job-processor";
 
-import { computeDailyTransmissions, hydrateAllTransmissions } from "../hydrate/transmissions/hydrate-transmissions";
+import { computeDailyTransmissions } from "../hydrate/transmissions/hydrate-transmissions";
+
+import { payloadString } from "./payload";
 
 export const transmissionsJobs = {
   "hydrate:transmission-daily": {
-    handler: computeDailyTransmissions,
-  },
-  "hydrate:transmissions-all": {
-    handler: hydrateAllTransmissions,
+    handler: async (job) => computeDailyTransmissions({ day: payloadString(job.payload, "day") }),
   },
 } satisfies Record<string, JobDef>;

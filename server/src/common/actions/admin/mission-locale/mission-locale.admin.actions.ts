@@ -13,6 +13,10 @@ import {
   updateEffectifMissionLocaleSnapshotAtOrganismeActivation,
 } from "@/jobs/hydrate/mission-locale/hydrate-mission-locale";
 
+import {
+  dateActivationMinimale,
+  retirerMasquesALActivation,
+} from "../../mission-locale/mission-locale-purges-stats.actions";
 import { createOrUpdateMissionLocaleStats } from "../../mission-locale/mission-locale-stats.actions";
 import { getOrganisationOrganismeByOrganismeId } from "../../organisations.actions";
 
@@ -49,6 +53,12 @@ export const activateMissionLocaleAtAdminValidation = async (missionLocaleId: Ob
 };
 
 export const activateMissionLocale = async (missionLocaleId: ObjectId, date: Date) => {
+  const minimale = await dateActivationMinimale(new ObjectId(missionLocaleId));
+  if (minimale && date < minimale) {
+    throw Boom.badRequest(
+      `Date d'activation antérieure au ${minimale.toISOString().slice(0, 10)} : des dossiers purgés de cette mission locale ne pourraient plus être remis dans ses compteurs`
+    );
+  }
   await organisationsDb().updateOne(
     { _id: new ObjectId(missionLocaleId) },
     {
@@ -60,6 +70,7 @@ export const activateMissionLocale = async (missionLocaleId: ObjectId, date: Dat
 
   await updateEffectifMissionLocaleSnapshotAtMLActivation(missionLocaleId);
   await updateMissionLocaleEffectifComputedML(date, new ObjectId(missionLocaleId));
+  await retirerMasquesALActivation(new ObjectId(missionLocaleId));
   await createOrUpdateMissionLocaleStats(new ObjectId(missionLocaleId));
 };
 
@@ -160,8 +171,6 @@ export interface IMissionLocaleDetail {
   ml: IOrganisationMissionLocale;
   activated_at: Date | null;
   is_active: boolean;
-  has_cfa_collaboration: boolean;
-  traites_count: number;
 }
 
 export const getMissionLocaleMembers = async (missionLocaleId: ObjectId): Promise<IMissionLocaleMember[]> => {
@@ -211,25 +220,9 @@ export const getMissionLocaleDetail = async (missionLocaleId: ObjectId): Promise
     throw new Error(`Mission Locale not found: ${missionLocaleId}`);
   }
 
-  const mlEffectifs = await missionLocaleEffectifsDb()
-    .find(
-      { mission_locale_id: missionLocaleId },
-      { projection: { _id: 1, situation: 1, "effectif_snapshot.organisme_id": 1 } }
-    )
-    .toArray();
-
-  const hasCfaCollaboration = await missionLocaleEffectifsDb().countDocuments({
-    mission_locale_id: missionLocaleId,
-    "organisme_data.acc_conjoint": true,
-  });
-
-  const traitesCount = mlEffectifs.filter((e) => e.situation != null).length;
-
   return {
     ml,
     activated_at: ml.activated_at || null,
     is_active: !!ml.activated_at,
-    has_cfa_collaboration: hasCfaCollaboration > 0,
-    traites_count: traitesCount,
   };
 };

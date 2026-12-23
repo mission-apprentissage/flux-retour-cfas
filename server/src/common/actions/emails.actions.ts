@@ -89,7 +89,7 @@ export async function unsubscribeUser(id: string) {
 export async function renderEmail(token: string) {
   const user = await usersMigrationDb().findOne({ "emails.token": token });
   const email = user?.emails?.find((e) => e.token === token);
-  if (!user || !email || !isTemplateName(email.templateName)) {
+  if (!user || !email || email.payload === undefined || !isTemplateName(email.templateName)) {
     throw Boom.notFound("Email introuvable");
   }
   return generateHtml(user.email, getEmailInfos(email.templateName, email.payload as TemplatePayloads[TemplateName]));

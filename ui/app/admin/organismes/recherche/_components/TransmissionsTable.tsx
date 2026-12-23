@@ -45,7 +45,7 @@ export function TransmissionsTable({
     <Table
       caption={`${transmissions.length} journée${transmissions.length > 1 ? "s" : ""} de transmission`}
       bordered
-      headers={["Date", "Total", "En échec", "Réussis", "Formateur", "Transmetteur"]}
+      headers={["Date", "Total", "En échec", "Non conservés", "Réussis", "Formateur", "Transmetteur"]}
       data={transmissions.map((transmission) => [
         formatDate(transmission.date),
         transmission.total,
@@ -54,6 +54,7 @@ export function TransmissionsTable({
         ) : (
           <SupportValue key="error" value={0} />
         ),
+        transmission.non_conserves,
         transmission.success,
         <OrganismeRef key="organisme" organismeRef={transmission.organisme} self={organisme} />,
         <OrganismeRef key="source" organismeRef={transmission.source_organisme} self={organisme} />,

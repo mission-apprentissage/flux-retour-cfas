@@ -14,6 +14,7 @@ const zTransmissionDailyReport = z.object({
   organisme_id: zObjectId,
   success_count: z.number(),
   error_count: z.number(),
+  non_conserves_count: z.number().optional(),
   current_day: z.string(),
 });
 

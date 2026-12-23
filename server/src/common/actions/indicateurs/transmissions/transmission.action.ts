@@ -1,23 +1,45 @@
 import type { ObjectId } from "bson";
 import { startOfDay, endOfDay } from "date-fns";
 import { TransmissionStat } from "shared/models";
+import { EFFECTIF_HORS_CONSERVATION } from "shared/models/data/effectifs.model";
 
 import { effectifsQueueDb, transmissionDailyReportDb } from "@/common/model/collections";
 
 const estEnAttente = { $eq: [{ $ifNull: ["$processed_at", null] }, null] };
+
+const erreursDeValidation = { $ifNull: ["$validation_errors", []] };
+const refuseSeulementHorsConservation = {
+  $and: [
+    { $gt: [{ $size: erreursDeValidation }, 0] },
+    {
+      $allElementsTrue: [
+        {
+          $map: {
+            input: erreursDeValidation,
+            as: "erreur",
+            in: { $eq: ["$$erreur.message", EFFECTIF_HORS_CONSERVATION] },
+          },
+        },
+      ],
+    },
+  ],
+};
 
 const groupPipeline = {
   total: {
     $sum: 1,
   },
   error: {
-    $sum: { $cond: [{ $eq: ["$has_error", true] }, 1, 0] },
+    $sum: { $cond: [{ $and: [{ $eq: ["$has_error", true] }, { $not: [refuseSeulementHorsConservation] }] }, 1, 0] },
   },
   success: {
     $sum: { $cond: [{ $and: [{ $eq: ["$has_error", false] }, { $not: [estEnAttente] }] }, 1, 0] },
   },
   pending: {
     $sum: { $cond: [estEnAttente, 1, 0] },
+  },
+  non_conserves: {
+    $sum: { $cond: [{ $and: [{ $eq: ["$has_error", true] }, refuseSeulementHorsConservation] }, 1, 0] },
   },
 };
 
@@ -83,6 +105,7 @@ export const getTransmissionRelatedToOrganismeByDate = async (organismeId: Objec
           error: 1,
           success: 1,
           pending: 1,
+          non_conserves: 1,
         },
       },
       {
@@ -102,6 +125,7 @@ export const getTransmissionRelatedToOrganismeByDate = async (organismeId: Objec
           error: 1,
           success: 1,
           pending: 1,
+          non_conserves: 1,
         },
       },
       {
@@ -143,6 +167,7 @@ export const getTransmissionStatusByOrganismeGroupedByDate = async (
           success: "$success",
           error: "$error",
           pending: "$pending",
+          non_conserves: "$non_conserves",
           total: "$total",
         },
       },
@@ -192,6 +217,7 @@ export const getErrorsTransmissionStatusDetailsForAGivenDay = async (
             $gte: start,
             $lte: end,
           },
+          $expr: { $not: [refuseSeulementHorsConservation] },
           $or: [
             { validation_errors: { $exists: true } },
             {
@@ -353,6 +379,7 @@ export const getErrorsTransmissionStatusDetailsForAGivenDay = async (
             $gte: start,
             $lte: end,
           },
+          $expr: { $not: [refuseSeulementHorsConservation] },
           $or: [
             { validation_errors: { $exists: true } },
             {
@@ -588,6 +615,7 @@ export const getAllErrorsTransmissionStatusGroupedByOrganismeForAGivenDay = asyn
           organisme_id: "$source_organisme_id",
           success: "$success",
           error: "$error",
+          non_conserves: "$non_conserves",
           total: "$total",
         },
       },
@@ -596,6 +624,7 @@ export const getAllErrorsTransmissionStatusGroupedByOrganismeForAGivenDay = asyn
     organisme_id: ObjectId;
     success: number;
     error: number;
+    non_conserves: number;
     total: number;
   }>;
 
@@ -603,10 +632,6 @@ export const getAllErrorsTransmissionStatusGroupedByOrganismeForAGivenDay = asyn
     return [];
   }
   return transmissionsDetails;
-};
-
-export const getAllTransmissionsDate = () => {
-  return effectifsQueueDb().distinct("computed_day");
 };
 
 export const getPaginatedErrorsTransmissionStatusGroupedByOrganismeForAGivenDay = async (
@@ -642,6 +667,7 @@ export const getPaginatedErrorsTransmissionStatusGroupedByOrganismeForAGivenDay 
         day: "$current_day",
         success: "$success_count",
         error: "$error_count",
+        non_conserves: { $ifNull: ["$non_conserves_count", 0] },
         organisme: {
           id: "$organisme_id",
           uai: "$source_organisme.uai",
@@ -649,7 +675,7 @@ export const getPaginatedErrorsTransmissionStatusGroupedByOrganismeForAGivenDay 
           nom: "$source_organisme.nom",
         },
         total: {
-          $add: ["$success_count", "$error_count"],
+          $add: ["$success_count", "$error_count", { $ifNull: ["$non_conserves_count", 0] }],
         },
       },
     },

@@ -18,6 +18,7 @@ interface TransmissionOrganisme {
   day: string;
   success: number;
   error: number;
+  non_conserves: number;
   total: number;
   organisme: { id: string; uai: string; siret: string; nom: string };
 }
@@ -33,6 +34,7 @@ const TRANSMISSIONS_JOUR_COLUMNS = [
   { label: "UAI", dataKey: "uai", sortable: false },
   { label: "Effectifs transmis", dataKey: "success", sortable: false },
   { label: "Effectifs en échec", dataKey: "error", sortable: false },
+  { label: "Effectifs non conservés", dataKey: "non_conserves", sortable: false },
   { label: "Total effectifs", dataKey: "total", sortable: false },
 ];
 
@@ -58,6 +60,7 @@ function toTableRow(transmission: TransmissionOrganisme) {
       error: (
         <span className={Number(transmission.error) > 0 ? styles.errorCount : undefined}>{transmission.error}</span>
       ),
+      non_conserves: transmission.non_conserves,
       total: transmission.total,
     },
   };

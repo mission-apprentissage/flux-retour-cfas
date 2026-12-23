@@ -23,6 +23,7 @@ export type TransmissionStat = {
   error: number;
   success: number;
   pending: number;
+  non_conserves: number;
 };
 
 export interface OrganismeSupportInfo {
