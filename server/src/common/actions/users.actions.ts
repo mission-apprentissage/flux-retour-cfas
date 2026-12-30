@@ -581,7 +581,10 @@ export async function changePassword(authContext: AuthContext, password: string)
   );
 }
 
-export async function updateUserProfile(ctx: AuthContext, infos: Partial<IUsersMigration>) {
+export async function updateUserProfile(
+  ctx: AuthContext,
+  infos: Partial<Pick<IUsersMigration, "civility" | "prenom" | "nom" | "telephone" | "has_accept_cgu_version">>
+) {
   await usersMigrationDb().findOneAndUpdate(
     { _id: ctx._id },
     {
