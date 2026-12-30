@@ -29,7 +29,7 @@
     "@tanstack/react-table": "^8.20.5",
     "@types/qs": "^6.9.18",
     "api-alternance-sdk": "2.14.0",
-    "axios": "1.20.0",
+    "axios": "1.22.0",
     "bson": "^7.4.0",
     "crisp-sdk-web": "^1.0.27",
     "date-fns": "^3.6.0",

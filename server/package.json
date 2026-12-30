@@ -30,7 +30,7 @@
     "@supercharge/promise-pool": "^2.4.0",
     "adm-zip": "^0.6.1",
     "api-alternance-sdk": "2.14.0",
-    "axios": "1.20.0",
+    "axios": "1.22.0",
     "axios-cache-interceptor": "1.12.3",
     "axios-retry": "4.5.0",
     "bson": "^7.4.0",
