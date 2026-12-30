@@ -211,7 +211,6 @@ export const generateApiKeyForOrg = async (organismeId: ObjectId) => {
     { _id: organismeId },
     {
       $set: {
-        api_key: apiKey,
         api_key_hash: hashApiKey(apiKey),
         api_key_last4: apiKey.slice(-4),
         api_key_generated_at: new Date(),
@@ -236,9 +235,8 @@ export const API_KEY_REVOCATION_REASON_INACTIVE = "inactif_12_mois";
  * (max de last_erp_transmission_date, last_transmission_date, api_configuration_date,
  * api_key_generated_at) est antérieure au seuil, ou totalement absente.
  *
- * La révocation retire l'empreinte de la clé (elle n'authentifie donc plus), déplace le secret de
- * `api_key` vers `api_key_revoked_value` et conserve l'historique sur le document
- * (api_key_revoked_at / api_key_revoked_reason) + une entrée d'audit.
+ * La révocation retire l'empreinte de la clé (elle n'authentifie donc plus) et conserve l'historique
+ * sur le document (api_key_revoked_at / api_key_revoked_reason) + une entrée d'audit.
  */
 export const revokeStaleApiKeys = async ({
   months = 12,
@@ -280,16 +278,13 @@ export const revokeStaleApiKeys = async ({
       continue;
     }
 
-    const { modifiedCount } = await organismesDb().updateOne({ _id: org._id, api_key_hash: { $ne: null } }, [
+    const { modifiedCount } = await organismesDb().updateOne(
+      { _id: org._id, api_key_hash: { $ne: null } },
       {
-        $set: {
-          api_key_revoked_value: "$api_key",
-          api_key_revoked_at: now,
-          api_key_revoked_reason: API_KEY_REVOCATION_REASON_INACTIVE,
-        },
-      },
-      { $unset: ["api_key", "api_key_hash", "api_key_last4"] },
-    ]);
+        $set: { api_key_revoked_at: now, api_key_revoked_reason: API_KEY_REVOCATION_REASON_INACTIVE },
+        $unset: { api_key_hash: "", api_key_last4: "" },
+      }
+    );
 
     if (modifiedCount === 0) {
       continue;
