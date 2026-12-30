@@ -15,6 +15,7 @@ import {
   usersMigrationDb,
 } from "@/common/model/collections";
 import { sendEmail } from "@/common/services/mailer/mailer";
+import { empreinteEmail } from "@/common/utils/cryptoUtils";
 import { createActivationToken, createResetPasswordToken } from "@/common/utils/jwtUtils";
 import { getCurrentTime } from "@/common/utils/timeUtils";
 import { RegistrationCfaSchema } from "@/common/validation/registrationCfaSchema";
@@ -328,7 +329,7 @@ export async function activateUser(ctx: AuthContext) {
 export async function sendForgotPasswordRequest(email: string) {
   const user = await getUserByEmail(email);
   if (!user) {
-    logger.warn({ email }, "forgot-password: missing user");
+    logger.warn({ email: empreinteEmail(email) }, "forgot-password: missing user");
     return;
   }
   const orga = await getOrganisationById(user?.organisation_id);

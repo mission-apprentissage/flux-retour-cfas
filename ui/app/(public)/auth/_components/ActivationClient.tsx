@@ -9,6 +9,7 @@ import { useEffect } from "react";
 import { SUPPORT_PAGE_ACCUEIL } from "shared";
 
 import { _post } from "@/common/httpClient";
+import { getApiErrorMessage, isRateLimited } from "@/common/rateLimit";
 
 import styles from "./activation-client.module.scss";
 import { AuthMessageCard } from "./AuthMessageCard";
@@ -23,7 +24,7 @@ type ActivationResponse = {
 };
 
 function useActivation(activationToken: string | null) {
-  const { data, isLoading, isError } = useQuery<ActivationResponse, Error>({
+  const { data, isLoading, isError, isFetching, error, refetch } = useQuery<ActivationResponse, Error>({
     queryKey: ["useActivation", activationToken],
     queryFn: async () => {
       if (!activationToken) {
@@ -38,6 +39,9 @@ function useActivation(activationToken: string | null) {
   return {
     isLoading,
     isError,
+    isFetching,
+    error,
+    refetch,
     account_status: data?.account_status,
     validationByGestionnaire: data?.validationByGestionnaire,
   };
@@ -54,7 +58,8 @@ export default function ActivationClient() {
   const searchParams = useSearchParams();
   const activationToken = searchParams?.get("activationToken") ?? null;
 
-  const { isLoading, isError, account_status, validationByGestionnaire } = useActivation(activationToken);
+  const { isLoading, isError, isFetching, error, refetch, account_status, validationByGestionnaire } =
+    useActivation(activationToken);
 
   useEffect(() => {
     if (account_status === "CONFIRMED") {
@@ -62,6 +67,24 @@ export default function ActivationClient() {
       return () => clearTimeout(timeout);
     }
   }, [account_status, router]);
+
+  if (isRateLimited(error)) {
+    return (
+      <AuthMessageCard
+        icon="fr-icon-time-line"
+        tone="warning"
+        title="Votre compte n’est pas encore activé"
+        actions={
+          <Button onClick={() => refetch()} disabled={isFetching}>
+            Réessayer
+          </Button>
+        }
+        footer={homeLink}
+      >
+        <p role="alert">{getApiErrorMessage(error)}</p>
+      </AuthMessageCard>
+    );
+  }
 
   if (!activationToken || isError) {
     return (
