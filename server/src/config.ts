@@ -67,6 +67,7 @@ const config = {
   log: {
     type: env.get("MNA_TDB_LOG_TYPE").default("json").asString(),
     level: env.get("MNA_TDB_LOG_LEVEL").default("info").asString(),
+    stderr: env.get("MNA_TDB_LOG_STDERR").default("false").asBool(),
   },
   smtp: {
     host: env.get("MNA_TDB_SMTP_HOST").asString(),
@@ -161,6 +162,9 @@ const config = {
   },
   seedRecette: {
     password: env.get("MNA_TDB_SEED_RECETTE_PASSWORD").default("").asString(),
+  },
+  anonymisation: {
+    secret: env.get("MNA_TDB_ANONYMISATION_SECRET").default("").asString(),
   },
   deca: {
     flechageAuto: env.get("MNA_TDB_DECA_FLECHAGE_AUTO").default("false").asBool(),
