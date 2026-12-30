@@ -54,7 +54,8 @@ function formatRecord(rec: Record<string, unknown>): string {
 }
 
 const createStreams = () => {
-  const { type, level } = config.log;
+  const { type, level, stderr } = config.log;
+  const sortie = stderr ? process.stderr : process.stdout;
 
   if (process.env.NODE_ENV === "test") {
     return [];
@@ -64,7 +65,7 @@ const createStreams = () => {
     return {
       name: "json",
       level,
-      stream: process.stdout,
+      stream: sortie,
     };
   };
 
@@ -73,9 +74,9 @@ const createStreams = () => {
       write(chunk, _encoding, callback) {
         try {
           const rec = JSON.parse(chunk.toString());
-          process.stdout.write(formatRecord(rec));
+          sortie.write(formatRecord(rec));
         } catch {
-          process.stdout.write(chunk);
+          sortie.write(chunk);
         }
         callback();
       },

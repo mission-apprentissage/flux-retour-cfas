@@ -14,13 +14,15 @@ import { createSipaUser, deleteSipaUser } from "./common/actions/sipa.actions";
 import { apiAlternanceClient } from "./common/apis/apiAlternance/client";
 import logger from "./common/logger";
 import { modelDescriptors } from "./common/model/collections";
-import { closeMongodbConnection, configureDbSchemaValidation } from "./common/mongodb";
+import { closeMongodbConnection, configureDbSchemaValidation, getDatabase } from "./common/mongodb";
 import { closeSentry } from "./common/services/sentry/sentry";
 import { sleep } from "./common/utils/asyncUtils";
 import config from "./config";
 import createServer from "./http/server";
 import { createHttpTerminator } from "./http/terminator";
 import { startEffectifQueueProcessor } from "./jobs/ingestion/process-ingestion";
+import { exporterAnonymise } from "./jobs/preprod/anonymisation/export";
+import { FluxRefuse, importerAnonymise } from "./jobs/preprod/anonymisation/import";
 import { crons, registry } from "./jobs/registry";
 
 async function applyDbSchemaValidation() {
@@ -361,6 +363,47 @@ program
   .option("--nb-days-to-keep <number>", "Nombre de jours conservés par source", Number)
   .option("-q, --queued", "Run job asynchronously", false)
   .action(createJobAction("clear:queue-orphans"));
+
+program
+  .command("preprod:export-anonymise")
+  .description("Écrit sur la sortie standard la base anonymisée, pour la synchro de la preprod")
+  .action(async () => {
+    if (!config.log.stderr) {
+      program.error("MNA_TDB_LOG_STDERR=true est requis : la sortie standard est réservée au flux", { exitCode: 2 });
+    }
+    if (process.stdout.isTTY) {
+      program.error("La sortie standard doit être redirigée vers l'import", { exitCode: 2 });
+    }
+    try {
+      const rapport = await exporterAnonymise({
+        db: getDatabase(),
+        sortie: process.stdout,
+        secret: config.anonymisation.secret,
+      });
+      logger.info({ rapport }, "Export anonymisé terminé");
+    } catch (err) {
+      logger.error({ err }, "Export anonymisé en échec");
+      program.error("Export anonymisé en échec", { exitCode: 2 });
+    }
+  });
+
+program
+  .command("preprod:import-anonymise")
+  .description("Remplace la base par le flux anonymisé lu sur l'entrée standard, en preprod")
+  .action(async () => {
+    if (process.stdin.isTTY) {
+      program.error("L'entrée standard doit venir de l'export anonymisé", { exitCode: 3 });
+    }
+    try {
+      const rapport = await importerAnonymise({ db: getDatabase(), entree: process.stdin, env: config.env });
+      await applyDbSchemaValidation();
+      logger.info({ rapport }, "Import anonymisé terminé");
+    } catch (err) {
+      logger.error({ err }, "Import anonymisé en échec");
+      const refus = err instanceof FluxRefuse;
+      program.error(refus ? err.message : "Import anonymisé en échec", { exitCode: refus ? 3 : 2 });
+    }
+  });
 
 program
   .command("hydrate:transmission-daily")
