@@ -11,7 +11,7 @@ import {
 
 const CRITERES_SUPPRESSION = {
   est_dans_le_referentiel: STATUT_PRESENCE_REFERENTIEL.ABSENT,
-  api_key: null,
+  api_key_hash: null,
 };
 
 const TAILLE_LOT = 1000;

@@ -157,7 +157,7 @@ describe("tbaContactsContactList", () => {
       const organisme = buildOrganisme(orgaOf, {
         mode_de_transmission: "API",
         erps: ["ypareo"],
-        api_key: "key-abc",
+        api_key_hash: "hash-abc",
         last_transmission_date: new Date("2026-04-01T00:00:00.000Z"),
         effectifs_current_year_count: 2,
         organismesFormateurs: [

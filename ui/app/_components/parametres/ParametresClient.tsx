@@ -4,8 +4,10 @@ import Alert from "@codegouvfr/react-dsfr/Alert";
 import Button from "@codegouvfr/react-dsfr/Button";
 import Card from "@codegouvfr/react-dsfr/Card";
 import Checkbox from "@codegouvfr/react-dsfr/Checkbox";
+import { createModal } from "@codegouvfr/react-dsfr/Modal";
 import { Select } from "@codegouvfr/react-dsfr/Select";
 import Table from "@codegouvfr/react-dsfr/Table";
+import { useMutation } from "@tanstack/react-query";
 import { useRouter } from "next/navigation";
 import { ReactNode, useEffect, useState } from "react";
 
@@ -21,7 +23,13 @@ import { formatDateDayMonthYear } from "@/common/utils/dateUtils";
 import { useOrganisationOrganisme } from "@/hooks/organismes";
 import { Erp, useErp } from "@/hooks/useErp";
 
+import { CleEchangeGeneree } from "./CleEchangeGeneree";
 import styles from "./parametres.module.scss";
+
+const regenerationModal = createModal({
+  id: "regeneration-cle-echange",
+  isOpenedByDefault: false,
+});
 
 const desiredOrder = [
   "ymag",
@@ -58,12 +66,28 @@ export default function ParametresClient({ effectifsHref, erpV3CleanupHref }: Pa
   );
   const [selectedERPId, setSelectedERPId] = useState("");
   const [unsupportedERPName, setUnsupportedERPName] = useState("");
-  const [regeneratedApiKey, setRegeneratedApiKey] = useState<string | null>(null);
-  const [regeneratedKeyCopied, setRegeneratedKeyCopied] = useState(false);
+  const [keyCopied, setKeyCopied] = useState(false);
 
   const { erps, erpsById } = useErp();
 
   const { organisme, refetch: refetchOrganisme } = useOrganisationOrganisme();
+
+  const {
+    mutate: generateApiKey,
+    data: generatedApiKey,
+    isPending: isGeneratingApiKey,
+    isError: hasGenerationError,
+    reset: forgetGeneratedApiKey,
+  } = useMutation({
+    mutationFn: async () => {
+      const { apiKey } = await _post<unknown, { apiKey: string }>(`/api/v1/organismes/${organisme?._id}/api-key`);
+      return apiKey;
+    },
+    onMutate: () => setKeyCopied(false),
+    onSuccess: () => {
+      refetchOrganisme();
+    },
+  });
 
   const erpV3 =
     typeof window !== "undefined" ? new URLSearchParams(window.location.search).get("erpV3")?.toLowerCase() : null;
@@ -82,11 +106,41 @@ export default function ParametresClient({ effectifsHref, erpV3CleanupHref }: Pa
     return <ContentSkeleton />;
   }
 
+  const generationError = hasGenerationError && (
+    <Alert
+      severity="error"
+      small
+      description={
+        <>
+          La clé d&apos;échange n&apos;a pas pu être générée. Réessayez ou{" "}
+          <a href={`mailto:${CONTACT_ADDRESS}?subject=Erreur de génération de la clé d'échange`}>
+            contactez le support
+          </a>
+          .
+        </>
+      }
+      className="fr-mt-2w fr-mb-2w"
+    />
+  );
+
   const title = "Paramétrage de votre moyen de transmission";
   return (
     <div>
       <SuspenseWrapper fallback={<PageWithSidebarSkeleton />}>
         <PageHeader title={title} />
+
+        <regenerationModal.Component
+          title="Régénérer la clé d'échange"
+          buttons={[
+            { children: "Annuler", priority: "secondary" },
+            { children: "Régénérer la clé", onClick: () => generateApiKey() },
+          ]}
+        >
+          <p>
+            La clé actuelle cessera immédiatement de fonctionner. Votre ERP ne transmettra plus vos effectifs tant que
+            vous n&apos;y aurez pas installé la nouvelle clé.
+          </p>
+        </regenerationModal.Component>
 
         {stepConfigurationERP === "none" &&
           (organisme.mode_de_transmission ? (
@@ -105,76 +159,57 @@ export default function ParametresClient({ effectifsHref, erpV3CleanupHref }: Pa
                           {organisme.mode_de_transmission_configuration_author_fullname})
                         </p>
                       )}
-                      {(organisme.api_key_revoked_at || regeneratedApiKey) && (
+                      {generatedApiKey ? (
+                        <CleEchangeGeneree
+                          apiKey={generatedApiKey}
+                          copied={keyCopied}
+                          onCopied={() => setKeyCopied(true)}
+                        />
+                      ) : organisme.api_key_revoked_at ? (
                         <Alert
-                          severity={regeneratedApiKey ? "success" : "warning"}
+                          severity="warning"
                           className="fr-mt-2w fr-mb-2w"
-                          title={regeneratedApiKey ? "Nouvelle clé d'échange générée" : "Votre clé d'échange a expiré"}
+                          title="Votre clé d'échange a expiré"
                           description={
                             <>
-                              {organisme.api_key_revoked_at && !regeneratedApiKey && (
-                                <p>
-                                  Votre clé d&apos;échange a été désactivée le{" "}
-                                  {formatDate(organisme.api_key_revoked_at)} faute de transmission depuis plus de 12
-                                  mois. Vos effectifs ne sont plus transmis au tableau de bord.
-                                </p>
-                              )}
-                              <p className="fr-mt-1w">
-                                {regeneratedApiKey
-                                  ? "Copiez cette clé et installez-la dans votre ERP pour reprendre les transmissions."
-                                  : "Générez une nouvelle clé, puis installez-la dans votre ERP pour reprendre les transmissions."}
+                              <p>
+                                Votre clé d&apos;échange a été désactivée le {formatDate(organisme.api_key_revoked_at)}{" "}
+                                faute de transmission depuis plus de 12 mois. Vos effectifs ne sont plus transmis au
+                                tableau de bord.
                               </p>
-                              {regeneratedApiKey ? (
-                                <>
-                                  <div className="fr-mt-2w fr-mb-2w">
-                                    <label className="fr-label" htmlFor="regeneratedApiKey">
-                                      Votre nouvelle clé d&apos;échange
-                                    </label>
-                                    <input
-                                      className="fr-input"
-                                      type="text"
-                                      id="regeneratedApiKey"
-                                      name="regeneratedApiKey"
-                                      value={regeneratedApiKey}
-                                      readOnly
-                                    />
-                                  </div>
-                                  <Button
-                                    onClick={async () => {
-                                      await navigator.clipboard.writeText(regeneratedApiKey);
-                                      setRegeneratedKeyCopied(true);
-                                    }}
-                                  >
-                                    Copier la clé
-                                  </Button>
-                                  {regeneratedKeyCopied && (
-                                    <Alert
-                                      severity="success"
-                                      title="Copié !"
-                                      description=""
-                                      small
-                                      className="fr-mt-1w"
-                                    />
-                                  )}
-                                </>
-                              ) : (
-                                <Button
-                                  className="fr-mt-2w"
-                                  onClick={async () => {
-                                    const { apiKey } = await _post<unknown, { apiKey: string }>(
-                                      `/api/v1/organismes/${organisme._id}/api-key`
-                                    );
-                                    setRegeneratedApiKey(apiKey);
-                                    await refetchOrganisme();
-                                  }}
-                                >
-                                  Générer une nouvelle clé d&apos;échange
-                                </Button>
-                              )}
+                              <p className="fr-mt-1w">
+                                Générez une nouvelle clé, puis installez-la dans votre ERP pour reprendre les
+                                transmissions.
+                              </p>
+                              <Button
+                                className="fr-mt-2w"
+                                disabled={isGeneratingApiKey}
+                                onClick={() => generateApiKey()}
+                              >
+                                Générer une nouvelle clé d&apos;échange
+                              </Button>
                             </>
                           }
                         />
+                      ) : (
+                        organisme.api_key_last4 && (
+                          <div className="fr-mb-3w">
+                            <p className="fr-mb-1w">
+                              Votre clé d&apos;échange se termine par <strong>{organisme.api_key_last4}</strong>. Si
+                              vous ne l&apos;avez plus, vous pouvez la régénérer.
+                            </p>
+                            <Button
+                              priority="secondary"
+                              size="small"
+                              disabled={isGeneratingApiKey}
+                              onClick={() => regenerationModal.open()}
+                            >
+                              Régénérer la clé
+                            </Button>
+                          </div>
+                        )
                       )}
+                      {generationError}
                       <DsfrLink href={effectifsHref} className="fr-mt-2w">
                         Mes effectifs
                       </DsfrLink>
@@ -388,10 +423,13 @@ export default function ParametresClient({ effectifsHref, erpV3CleanupHref }: Pa
             erpsById={erpsById}
             organisme={organisme}
             erpId={selectedERPId}
-            onGenerateKey={async () => {
-              await _post(`/api/v1/organismes/${organisme._id}/api-key`);
-              await refetchOrganisme();
-            }}
+            generatedApiKey={generatedApiKey}
+            keyCopied={keyCopied}
+            isGeneratingApiKey={isGeneratingApiKey}
+            generationError={generationError}
+            onGenerateKey={() => generateApiKey()}
+            onRegenerateKey={() => regenerationModal.open()}
+            onKeyCopied={() => setKeyCopied(true)}
             onConfigurationMismatch={async () => {
               setStepConfigurationERP("none");
               setSelectedERPId("");
@@ -406,6 +444,7 @@ export default function ParametresClient({ effectifsHref, erpV3CleanupHref }: Pa
                 erps: [selectedERPId],
               });
               await refetchOrganisme();
+              forgetGeneratedApiKey();
               setStepConfigurationERP("none");
               setSelectedERPId("");
             }}
@@ -419,18 +458,23 @@ export default function ParametresClient({ effectifsHref, erpV3CleanupHref }: Pa
 interface ConfigurationERPV3Props {
   erpId: string;
   organisme: Organisme;
+  generatedApiKey?: string;
+  keyCopied: boolean;
+  isGeneratingApiKey: boolean;
+  generationError: ReactNode;
   onGenerateKey: () => void;
+  onRegenerateKey: () => void;
+  onKeyCopied: () => void;
   onConfigurationMismatch: () => void;
   onBack: () => void;
   onSubmit: () => void;
   erpsById: Record<string, Erp>;
 }
 function ConfigurationERPV3(props: ConfigurationERPV3Props) {
-  const [copied, setCopied] = useState(false);
-  const [keyGenerated, setKeyGenerated] = useState(false);
-
   const erp = props.erpsById[props.erpId];
   const verified = !!props.organisme.api_siret && !!props.organisme.api_uai;
+  const hasExistingKey = !!props.organisme.api_key_last4 && !props.generatedApiKey;
+  const readyForERP = hasExistingKey || props.keyCopied;
 
   if (!erp) {
     return (
@@ -512,14 +556,12 @@ function ConfigurationERPV3(props: ConfigurationERPV3Props) {
             title="Comment générer votre clé d'échange"
             description={
               <ol className="fr-mt-2w">
-                <StepItem active={!props.organisme.api_key}>
+                <StepItem active={!hasExistingKey && !props.generatedApiKey}>
                   Générer la clé en cliquant sur le bouton ci-dessous
                 </StepItem>
-                <StepItem active={!!props.organisme.api_key && !copied && !verified}>Copier la clé</StepItem>
-                <StepItem active={!!props.organisme.api_key && copied && !verified}>
-                  Retourner dans votre compte ERP pour la coller
-                </StepItem>
-                <StepItem active={!!props.organisme.api_key && copied && !verified}>
+                <StepItem active={!!props.generatedApiKey && !props.keyCopied}>Copier la clé</StepItem>
+                <StepItem active={readyForERP}>Retourner dans votre compte ERP pour la coller</StepItem>
+                <StepItem active={readyForERP}>
                   Finaliser en confirmant l&apos;UAI et SIRET de votre établissement
                 </StepItem>
               </ol>
@@ -527,65 +569,44 @@ function ConfigurationERPV3(props: ConfigurationERPV3Props) {
             className="fr-mb-3w"
           />
 
-          {props.organisme.api_key ? (
-            <>
-              {keyGenerated && (
-                <Alert
-                  severity="success"
-                  title="Votre clé d'échange a été correctement générée."
-                  description=""
-                  small
-                  closable
-                  onClose={() => setKeyGenerated(false)}
-                  className="fr-mb-2w"
-                />
-              )}
-              <div className="fr-mb-3w">
-                <label className="fr-label" htmlFor="apiKey">
-                  Votre clé d&apos;échange
-                </label>
-                <input
-                  className="fr-input"
-                  type="text"
-                  id="apiKey"
-                  name="apiKey"
-                  value={props.organisme.api_key}
-                  readOnly
-                />
-              </div>
+          {props.generatedApiKey && (
+            <CleEchangeGeneree apiKey={props.generatedApiKey} copied={props.keyCopied} onCopied={props.onKeyCopied} />
+          )}
 
-              <div className="fr-btns-group fr-btns-group--inline-md">
-                <Button priority="secondary" onClick={props.onBack}>
-                  Revenir en arrière
-                </Button>
+          {hasExistingKey && (
+            <Alert
+              severity="info"
+              title="Une clé d'échange existe déjà"
+              description={
+                <>
+                  Elle se termine par <strong>{props.organisme.api_key_last4}</strong>. Si elle est installée dans votre
+                  ERP, ne la régénérez pas et poursuivez depuis votre compte ERP. Si vous ne l&apos;avez plus,
+                  régénérez-la.
+                </>
+              }
+              className="fr-mb-3w"
+            />
+          )}
 
-                <Button
-                  onClick={async () => {
-                    await navigator.clipboard.writeText(props.organisme.api_key ?? "");
-                    setCopied(true);
-                  }}
-                >
-                  Copier la clé
-                </Button>
-              </div>
-              {copied && <Alert severity="success" title="Copié !" description="" small className="fr-mb-3w" />}
-            </>
-          ) : (
-            <div className="fr-btns-group fr-btns-group--inline-md">
-              <Button priority="secondary" onClick={props.onBack}>
-                Revenir en arrière
+          {props.generationError}
+
+          <div className="fr-btns-group fr-btns-group--inline-md">
+            <Button priority="secondary" onClick={props.onBack}>
+              Revenir en arrière
+            </Button>
+
+            {hasExistingKey && (
+              <Button priority="secondary" disabled={props.isGeneratingApiKey} onClick={props.onRegenerateKey}>
+                Régénérer la clé
               </Button>
+            )}
 
-              <Button
-                onClick={async () => {
-                  await props.onGenerateKey();
-                  setKeyGenerated(true);
-                }}
-              >
+            {!hasExistingKey && !props.generatedApiKey && (
+              <Button disabled={props.isGeneratingApiKey} onClick={props.onGenerateKey}>
                 Générer la clé d&apos;échange
               </Button>
-            </div>
-          )}
+            )}
+          </div>
 
           {erp.helpFilePath && (
             <Card

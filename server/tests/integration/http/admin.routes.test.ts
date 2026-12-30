@@ -679,7 +679,8 @@ describe("Routes administrateur", () => {
         mode_de_transmission: "API",
         api_version: "V2",
         mode_de_transmission_configuration_date: sampleConfigurationDate,
-        api_key: "SAMPLE_API_KEY",
+        api_key_hash: "SAMPLE_API_KEY_HASH",
+        api_key_last4: "4321",
       };
       await organismesDb().insertOne(organismeTransmissionApiTest);
 
@@ -694,7 +695,7 @@ describe("Routes administrateur", () => {
         transmission_api_active: true,
         transmission_api_version: "V2",
         transmission_manuelle_active: false,
-        api_key: "SAMPLE_API_KEY",
+        api_key_last4: "4321",
         api_key_active: true,
         parametrage_erp_active: true,
         parametrage_erp_date: sampleConfigurationDate.toISOString(),
@@ -712,7 +713,8 @@ describe("Routes administrateur", () => {
         last_transmission_date: sampleTransmissionDate,
         mode_de_transmission: "MANUEL",
         mode_de_transmission_configuration_date: sampleConfigurationDate,
-        api_key: "SAMPLE_API_KEY",
+        api_key_hash: "SAMPLE_API_KEY_HASH",
+        api_key_last4: "4321",
       };
       await organismesDb().insertOne(organismeTransmissionManuelleTest);
 
