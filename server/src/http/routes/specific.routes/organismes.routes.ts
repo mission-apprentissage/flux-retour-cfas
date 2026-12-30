@@ -1,12 +1,21 @@
 import express from "express";
-import { pick } from "lodash-es";
-import { Filter } from "mongodb";
-import { IOrganisme } from "shared/models";
-import { z } from "zod";
 
 import { organismesDb } from "@/common/model/collections";
 import { validateFullZodObjectSchema } from "@/common/utils/validationUtils";
+import { organismesConsultationSchema } from "@/common/validation/organismesConsultationSchema";
 import { returnResult } from "@/http/middlewares/helpers";
+
+const PROJECTION = {
+  _id: 0,
+  uai: 1,
+  siret: 1,
+  nom: 1,
+  nature: 1,
+  reseaux: 1,
+  adresse: 1,
+  est_dans_le_referentiel: 1,
+  ferme: 1,
+} as const;
 
 export default () => {
   const router = express.Router();
@@ -18,31 +27,23 @@ export default () => {
   router.post(
     "/",
     returnResult(async (req) => {
-      const params = await validateFullZodObjectSchema(req.query, {
-        query: z.string().optional(),
-        page: z.coerce.number().optional(),
-        limit: z.coerce.number().optional(),
-      });
+      const { query, page, limit } = await validateFullZodObjectSchema(req.query, organismesConsultationSchema);
 
-      const query = params.query ?? "{}";
-      const page = Number(params.page ?? 1);
-      const limit = Number(params.limit ?? 50);
-      const skip = (page - 1) * limit;
-
-      const jsonQuery: Filter<IOrganisme> = JSON.parse(query);
-      const allData = await organismesDb().find(jsonQuery).skip(skip).limit(limit).toArray();
-      const count = await organismesDb().countDocuments(jsonQuery);
-      const omittedData = allData.map((item) =>
-        pick(item, ["uai", "siret", "nom", "nature", "reseaux", "adresse", "est_dans_le_referentiel", "ferme"])
-      );
+      const organismes = await organismesDb()
+        .find(query, { projection: PROJECTION })
+        .sort({ _id: 1 })
+        .skip((page - 1) * limit)
+        .limit(limit)
+        .toArray();
+      const total = await organismesDb().countDocuments(query);
 
       return {
-        organismes: omittedData,
+        organismes,
         pagination: {
           page,
           resultats_par_page: limit,
-          nombre_de_page: Math.ceil(count / limit) || 1,
-          total: count,
+          nombre_de_page: Math.ceil(total / limit) || 1,
+          total,
         },
       };
     })
