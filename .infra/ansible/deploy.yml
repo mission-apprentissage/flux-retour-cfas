@@ -15,10 +15,14 @@
 
     - include_tasks: ./tasks/files_copy.yml
 
-    - name: Suppression de l'ancien script de synchronisation de la preprod
+    - name: Suppression des anciens scripts de synchronisation de la preprod
       file:
-        path: /opt/app/scripts/sync-preprod.sh
+        path: "/opt/app/scripts/{{ item }}"
         state: absent
+      loop:
+        - sync-preprod.sh
+        - mongodb-dump.sh
+        - mongodb-restore.sh
 
     - name: Récupération des images docker
       shell:
