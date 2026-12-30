@@ -5,6 +5,7 @@ import { RateLimiterMemory, RateLimiterMongo, RateLimiterRes } from "rate-limite
 
 import logger from "@/common/logger";
 import { getDatabase, getMongodbClient } from "@/common/mongodb";
+import { empreinteEmail } from "@/common/utils/cryptoUtils";
 import config from "@/config";
 
 const RATE_LIMIT_COLLECTION = "rateLimits";
@@ -21,6 +22,12 @@ export function isPrivateIp(ip: string | undefined): boolean {
   } catch {
     return false;
   }
+}
+
+const CHEMIN_AVEC_JETON = /^(\/api\/v1\/invitations|\/api\/emails)\/[^/]+/;
+
+function routeSansJeton(url: string): string {
+  return url.split("?")[0].replace(CHEMIN_AVEC_JETON, "$1/:token");
 }
 
 const SKIP_PATHS = new Set(["/api", "/api/healthcheck"]);
@@ -40,6 +47,7 @@ interface BuildOpts {
   store: Store;
   config: TierConfig;
   getKey: (req: express.Request, res: express.Response) => string | undefined;
+  masquerCle?: (key: string) => string;
 }
 
 function createMongoLimiter(keyPrefix: string, opts: TierConfig): RateLimiterMongo {
@@ -51,7 +59,6 @@ function createMongoLimiter(keyPrefix: string, opts: TierConfig): RateLimiterMon
     points: opts.points,
     duration: opts.duration,
     inMemoryBlockOnConsumed: opts.points,
-    inMemoryBlockDuration: opts.duration,
     insuranceLimiter: new RateLimiterMemory({
       keyPrefix: `${keyPrefix}_ins`,
       points: opts.points,
@@ -100,7 +107,7 @@ function setRetryAfterHeader(res: express.Response, result: RateLimiterRes) {
   res.setHeader("Retry-After", String(Math.ceil(result.msBeforeNext / 1000)));
 }
 
-function build({ tier, store, config: tierConfig, getKey }: BuildOpts): express.RequestHandler {
+function build({ tier, store, config: tierConfig, getKey, masquerCle }: BuildOpts): express.RequestHandler {
   const isIpKeyed = getKey === byIp;
   return async function rateLimit(req, res, next) {
     if (shouldSkip(req)) return next();
@@ -121,10 +128,10 @@ function build({ tier, store, config: tierConfig, getKey }: BuildOpts): express.
         const enforced = tierConfig.enforce && !config.rateLimit.shadow;
         const meta = {
           tier,
-          key,
+          key: masquerCle ? masquerCle(key) : key,
           ip: req.ip,
           userId: req.user?._id?.toString(),
-          route: req.originalUrl,
+          route: routeSansJeton(req.originalUrl),
           retryAfter: Math.ceil(err.msBeforeNext / 1000),
           enforced,
           would_block: true,
@@ -140,8 +147,6 @@ function build({ tier, store, config: tierConfig, getKey }: BuildOpts): express.
                 scope.setTag("rate_limit_tier", tier);
                 scope.setTag("enforced", String(enforced));
                 scope.setFingerprint(["rate-limit", tier]);
-                // `key` et `ip` restent hors de Sentry : la clé du tier loginEmail
-                // est l'adresse saisie. Le log applicatif, lui, les conserve.
                 scope.setContext("blocage", {
                   tier,
                   userId: meta.userId,
@@ -214,6 +219,7 @@ export const loginEmailLimiter = build({
   store: "mongo",
   config: config.rateLimit.tiers.loginEmail,
   getKey: byEmailLowercased,
+  masquerCle: empreinteEmail,
 });
 
 export const passwordResetLimiter = build({

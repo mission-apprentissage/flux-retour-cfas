@@ -1,5 +1,7 @@
 import { strict as assert } from "assert";
 import { randomUUID } from "node:crypto";
+import { setTimeout } from "node:timers/promises";
+import { inspect } from "node:util";
 
 import { AxiosInstance } from "axiosist";
 import { ObjectId } from "mongodb";
@@ -11,6 +13,7 @@ import { afterEach, beforeEach, describe, it, vi } from "vitest";
 
 import { createSession } from "@/common/actions/sessions.actions";
 import { COOKIE_NAME } from "@/common/constants/cookieName";
+import logger from "@/common/logger";
 import { organisationsDb, organismesDb, usersMigrationDb } from "@/common/model/collections";
 import { hash } from "@/common/utils/passwordUtils";
 import config from "@/config";
@@ -433,8 +436,10 @@ describe("Rate limiting", { timeout: 60_000 }, () => {
     const cfaOrganismeId = new ObjectId(id(2));
     const adminEmail = "ratelimit-heavy-admin@cfa.local";
 
+    const pointsInitiaux = config.rateLimit.tiers.heavy.points;
+
     afterEach(() => {
-      config.rateLimit.tiers.heavy.points = 10;
+      config.rateLimit.tiers.heavy.points = pointsInitiaux;
     });
 
     async function seedCfaAdminCookie(): Promise<string> {
@@ -499,6 +504,124 @@ describe("Rate limiting", { timeout: 60_000 }, () => {
         429,
         "heavy is mongo-backed: the counter must survive a limiter-cache reset"
       );
+    });
+  });
+
+  describe("passwordReset tier", () => {
+    const reglageInitial = { ...config.rateLimit.tiers.passwordReset };
+    const demander = (client: AxiosInstance) =>
+      client.post("/api/v1/password/forgotten-password", { email: "ratelimit-reset@test.fr" });
+
+    afterEach(() => {
+      config.rateLimit.shadow = false;
+      Object.assign(config.rateLimit.tiers.passwordReset, reglageInitial);
+    });
+
+    it("renvoie 429 avec Retry-After au-delà du seuil", async () => {
+      const { points, duration } = config.rateLimit.tiers.passwordReset;
+
+      for (let i = 0; i < points; i++) {
+        assert.strictEqual((await demander(httpClient)).status, 200, `demande #${i + 1}`);
+      }
+
+      const refus = await demander(httpClient);
+      assert.strictEqual(refus.status, 429);
+      const attente = Number(refus.headers["retry-after"]);
+      assert.ok(attente > 0 && attente <= duration, `Retry-After inattendu : ${attente}`);
+    });
+
+    it("laisse passer au-delà du seuil quand shadow est actif", async () => {
+      config.rateLimit.shadow = true;
+
+      for (let i = 0; i < config.rateLimit.tiers.passwordReset.points + 2; i++) {
+        const reponse = await demander(httpClient);
+        assert.strictEqual(reponse.status, 200, `demande #${i + 1}`);
+        assert.strictEqual(reponse.headers["retry-after"], undefined);
+      }
+    });
+
+    it("rouvre l'accès à la fin de la fenêtre, sans la prolonger", async () => {
+      Object.assign(config.rateLimit.tiers.passwordReset, { points: 1, duration: 3 });
+      _resetLimitersForTests();
+
+      assert.strictEqual((await demander(httpClient)).status, 200);
+      await setTimeout(1_500);
+      assert.strictEqual((await demander(httpClient)).status, 429);
+      const refus = await demander(httpClient);
+      assert.strictEqual(refus.status, 429);
+      assert.ok(Number(refus.headers["retry-after"]) <= 2, `Retry-After : ${refus.headers["retry-after"]}`);
+      await setTimeout(1_800);
+      assert.strictEqual((await demander(httpClient)).status, 200);
+    });
+  });
+
+  describe("journal de blocage", () => {
+    const pointsInitiaux = {
+      loginEmail: config.rateLimit.tiers.loginEmail.points,
+      public: config.rateLimit.tiers.public.points,
+    };
+
+    afterEach(() => {
+      config.rateLimit.tiers.loginEmail.points = pointsInitiaux.loginEmail;
+      config.rateLimit.tiers.public.points = pointsInitiaux.public;
+      vi.restoreAllMocks();
+    });
+
+    const blocages = (warn: { mock: { calls: unknown[][] } }, tier: string) =>
+      warn.mock.calls
+        .filter(([, message]) => message === "[rate-limit] blocked")
+        .map(([meta]) => meta as { tier: string; key: string; route: string })
+        .filter((meta) => meta.tier === tier);
+
+    it("remplace l'e-mail par une empreinte stable et propre à chaque adresse", async () => {
+      config.rateLimit.tiers.loginEmail.points = 1;
+      _resetLimitersForTests();
+      const journaux = (["debug", "info", "warn", "error"] as const).map((niveau) => vi.spyOn(logger, niveau));
+      const tenter = (email: string) => httpClient.post("/api/v1/auth/login", { email, password: "wrong" });
+
+      await tenter("Ratelimit-Journal-A@test.fr");
+      assert.strictEqual((await tenter("ratelimit-journal-a@test.fr")).status, 429);
+      assert.strictEqual((await tenter(" RATELIMIT-journal-a@test.fr")).status, 429);
+      await tenter("ratelimit-journal-b@test.fr");
+      assert.strictEqual((await tenter("ratelimit-journal-b@test.fr")).status, 429);
+
+      const cles = blocages(journaux[2], "loginEmail").map(({ key }) => key);
+      assert.strictEqual(cles.length, 3);
+      for (const cle of cles) assert.match(cle, /^[0-9a-f]{12}$/);
+      assert.strictEqual(cles[0], cles[1]);
+      assert.notStrictEqual(cles[0], cles[2]);
+      assert.doesNotMatch(
+        inspect(
+          journaux.map(({ mock }) => mock.calls),
+          { depth: 8 }
+        ),
+        /ratelimit-journal/i
+      );
+    });
+
+    it("retire le jeton du chemin et les paramètres de l'URL", async () => {
+      config.rateLimit.tiers.public.points = 1;
+      _resetLimitersForTests();
+      const warn = vi.spyOn(logger, "warn");
+
+      await httpClient.get("/api/v1/invitations/jeton-secret?email=a@test.fr");
+      assert.strictEqual((await httpClient.get("/api/v1/invitations/jeton-secret?email=a@test.fr")).status, 429);
+      assert.strictEqual((await httpClient.get("/api/emails/jeton-secret/preview")).status, 429);
+
+      assert.deepStrictEqual(
+        blocages(warn, "public").map(({ route }) => route),
+        ["/api/v1/invitations/:token", "/api/emails/:token/preview"]
+      );
+    });
+
+    it("n'écrit pas l'e-mail d'un compte introuvable au mot de passe oublié", async () => {
+      const warn = vi.spyOn(logger, "warn");
+
+      await httpClient.post("/api/v1/password/forgotten-password", { email: "ratelimit-inconnu@test.fr" });
+
+      const [meta] = warn.mock.calls.find(([, message]) => message === "forgot-password: missing user") ?? [];
+      assert.match((meta as unknown as { email: string }).email, /^[0-9a-f]{12}$/);
+      assert.doesNotMatch(inspect(warn.mock.calls, { depth: 8 }), /ratelimit-inconnu/);
     });
   });
 
